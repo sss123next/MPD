@@ -2,8 +2,12 @@
 if(AVAHI_CLIENT_FOUND)
   add_compile_definitions(HAVE_AVAHI=1 HAVE_ZEROCONF=1)
   add_subdirectory(avahi)
-endif()
-
-if(HAVE_BONJOUR)
+  # The zeroconf target wraps avahi_client
+  add_library(zeroconf INTERFACE)
+  target_link_libraries(zeroconf INTERFACE avahi_client)
+elseif(HAVE_BONJOUR)
   add_compile_definitions(HAVE_BONJOUR=1 HAVE_ZEROCONF=1)
+  add_library(zeroconf INTERFACE)
+else()
+  add_library(zeroconf INTERFACE)
 endif()

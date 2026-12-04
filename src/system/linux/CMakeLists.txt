@@ -2,11 +2,22 @@
 if(IS_LINUX)
   include(CheckSymbolExists)
   include(CheckIncludeFile)
+  include(CheckCSourceCompiles)
 
   set(HAVE_NATIVE_OPENAT2 FALSE)
   set(HAVE_OPENAT2 FALSE)
 
-  check_symbol_exists(openat2 fcntl.h HAVE_NATIVE_OPENAT2)
+  # Check if glibc provides openat2() (as inline function, available since glibc 2.39)
+  message(STATUS "Checking for native openat2 support via glibc version check")
+  check_c_source_compiles("
+    #include <features.h>
+    #if defined(__GLIBC_PREREQ) && __GLIBC_PREREQ(2, 39)
+    int main() { return 0; }
+    #else
+    #error glibc too old
+    #endif
+  " HAVE_NATIVE_OPENAT2)
+  message(STATUS "HAVE_NATIVE_OPENAT2=${HAVE_NATIVE_OPENAT2}")
   if(HAVE_NATIVE_OPENAT2)
     set(HAVE_OPENAT2 TRUE)
   else()

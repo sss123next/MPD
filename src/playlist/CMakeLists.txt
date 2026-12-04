@@ -16,7 +16,7 @@ add_library(playlist_glue STATIC
   PlaylistRegistry.cxx
 )
 target_include_directories(playlist_glue PUBLIC ${INC_BASE} ${INC_BUILD})
-target_link_libraries(playlist_glue PUBLIC input_api uri)
+target_link_libraries(playlist_glue PUBLIC input_api uri playlist_api playlist_plugins)
 mpd_add_compile_flags(playlist_glue)
 
 # Generate Features.h

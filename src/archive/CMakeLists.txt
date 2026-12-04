@@ -23,6 +23,8 @@ if(NOT ENABLE_ARCHIVE)
     ${CMAKE_CURRENT_SOURCE_DIR}/Features.h.cmake
     ${CMAKE_CURRENT_BINARY_DIR}/Features.h
   )
+  # Provide an empty target so mpd can link against it
+  add_library(archive_glue INTERFACE)
   return()
 endif()
 

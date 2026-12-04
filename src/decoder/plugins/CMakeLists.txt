@@ -150,6 +150,7 @@ target_link_libraries(decoder_plugins PUBLIC
   decoder_api
   pcm
   crypto
+  tag
 )
 mpd_add_compile_flags(decoder_plugins)
 

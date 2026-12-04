@@ -18,5 +18,5 @@ add_library(filter_glue STATIC
   LoadChain.cxx
 )
 target_include_directories(filter_glue PUBLIC ${INC_BASE} ${INC_BUILD})
-target_link_libraries(filter_glue PUBLIC fmt::fmt)
+target_link_libraries(filter_glue PUBLIC fmt::fmt filter_api filter_plugins)
 mpd_add_compile_flags(filter_glue)

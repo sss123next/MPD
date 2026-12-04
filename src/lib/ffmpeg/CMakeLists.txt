@@ -1,24 +1,22 @@
 if(ENABLE_FFMPEG)
   add_library(ffmpeg STATIC
-    FfmpegInit.cxx
-    FfmpegLog.cxx
-    FfmpegError.cxx
-    FfmpegIo.cxx
-    AvaioStream.cxx
+    Init.cxx
+    LogCallback.cxx
+    Error.cxx
     Domain.cxx
-    FfmpegStream.cxx
+    Interleave.cxx
+    Filter.cxx
+    DetectFilterFormat.cxx
   )
   target_include_directories(ffmpeg PUBLIC ${INC_BASE} ${INC_BUILD})
   target_link_libraries(ffmpeg PUBLIC
-    ${LIBAVFORMAT_LIBRARIES}
-    ${LIBAVCODEC_LIBRARIES}
-    ${LIBAVUTIL_LIBRARIES}
+    ${FFMPEG_LIBRARIES}
+    fmt::fmt
   )
   target_include_directories(ffmpeg SYSTEM PUBLIC
-    ${LIBAVFORMAT_INCLUDE_DIRS}
-    ${LIBAVCODEC_INCLUDE_DIRS}
-    ${LIBAVUTIL_INCLUDE_DIRS}
+    ${FFMPEG_INCLUDE_DIRS}
   )
+  target_link_directories(ffmpeg PUBLIC ${FFMPEG_LIBRARY_DIRS})
   mpd_add_compile_flags(ffmpeg)
   add_compile_definitions(ENABLE_FFMPEG=1 HAVE_LIBAVUTIL=1)
 else()

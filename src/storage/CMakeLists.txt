@@ -19,5 +19,5 @@ add_library(storage_glue STATIC
   Configured.cxx
 )
 target_include_directories(storage_glue PUBLIC ${INC_BASE} ${INC_BUILD})
-target_link_libraries(storage_glue PUBLIC uri log fs_glue)
+target_link_libraries(storage_glue PUBLIC uri log fs_glue storage_api storage_plugins)
 mpd_add_compile_flags(storage_glue)

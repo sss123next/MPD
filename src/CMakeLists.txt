@@ -5,6 +5,7 @@
 # Collected from the root meson.build 'sources' list
 set(MPD_SOURCES
   Main.cxx
+  ${CMAKE_BINARY_DIR}/src/GitVersion.cxx
   protocol/ArgParser.cxx
   protocol/IdleFlags.cxx
   command/CommandError.cxx
@@ -164,6 +165,7 @@ add_subdirectory(uri)
 add_subdirectory(protocol)
 add_subdirectory(cmdline)
 add_subdirectory(time)
+add_subdirectory(lib/fmt)
 add_subdirectory(lib/icu)
 add_subdirectory(io)
 add_subdirectory(io/linux)
@@ -286,19 +288,30 @@ target_link_libraries(mpd PRIVATE
   neighbor_glue
   input_glue
   archive_glue
+  archive_api
   output_glue
   mixer_glue
   decoder_glue
   encoder_glue
   playlist_glue
   db_glue
+  db_plugins
   storage_glue
   song
+  tag
+  time
+  pcm
+  icu
   systemd
   sqlite
   zeroconf
   chromaprint
+  input_plugins
+  filter_glue
+  filter_api
+  filter_plugins
   memory
+  fmt_helpers
   fmt::fmt
   protocol
   uri

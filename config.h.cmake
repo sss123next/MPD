@@ -42,7 +42,6 @@
 #cmakedefine ENABLE_SQLITE
 #cmakedefine ENABLE_SYSTEMD_DAEMON
 #cmakedefine ENABLE_TINYALSA
-#cmakedefine ENABLE_UPNP
 #cmakedefine USING_PUPNP
 #cmakedefine ENABLE_UDISKS
 #cmakedefine ENABLE_WEBDAV
@@ -55,7 +54,6 @@
 #cmakedefine HAVE_ICONV
 #cmakedefine HAVE_MD5
 #cmakedefine HAVE_BASE64
-#cmakedefine HAVE_URING
 #cmakedefine HAVE_NLOHMANN_JSON
 
 /* Protocol version (compile-time constant) */

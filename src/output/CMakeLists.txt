@@ -37,7 +37,7 @@ add_library(output_glue STATIC
   Init.cxx
 )
 target_include_directories(output_glue PUBLIC ${INC_BASE} ${INC_BUILD})
-target_link_libraries(output_glue PUBLIC fmt::fmt output_registry)
+target_link_libraries(output_glue PUBLIC fmt::fmt output_registry output_plugins filter_plugins)
 mpd_add_compile_flags(output_glue)
 
 # Generate Features.h

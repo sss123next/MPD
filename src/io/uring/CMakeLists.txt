@@ -15,8 +15,17 @@ if(HAVE_URING)
     Close.cxx
     ReadOperation.cxx
   )
-  target_include_directories(uring PUBLIC ${INC_BASE} ${INC_BUILD} ${INC_BUILD_SRC})
+  target_include_directories(uring PUBLIC ${INC_BASE} ${INC_BUILD} ${INC_BUILD_SRC}
+    ${URING_INCLUDE_DIRS})
   target_link_libraries(uring PUBLIC io)
+  target_link_directories(uring PUBLIC ${URING_LIBRARY_DIRS})
+  # Use an IMPORTED target for the system liburing to avoid target name collision
+  add_library(_uring_system UNKNOWN IMPORTED)
+  set_target_properties(_uring_system PROPERTIES
+    IMPORTED_LOCATION "${URING_PREFIX}/lib/liburing.so"
+    INTERFACE_INCLUDE_DIRECTORIES "${URING_INCLUDE_DIRS}"
+  )
+  target_link_libraries(uring PUBLIC _uring_system)
   mpd_add_compile_flags(uring)
 else()
   add_library(uring INTERFACE)

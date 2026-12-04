@@ -36,5 +36,5 @@ endif()
 
 add_library(playlist_plugins STATIC ${PLAYLIST_PLUGIN_SOURCES})
 target_include_directories(playlist_plugins PUBLIC ${INC_BASE} ${INC_BUILD})
-target_link_libraries(playlist_plugins PUBLIC ${PLAYLIST_PLUGIN_DEPS})
+target_link_libraries(playlist_plugins PUBLIC ${PLAYLIST_PLUGIN_DEPS} playlist_api)
 mpd_add_compile_flags(playlist_plugins)

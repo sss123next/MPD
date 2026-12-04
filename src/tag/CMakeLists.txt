@@ -5,7 +5,7 @@ target_include_directories(GenParseName PRIVATE ${INC_BASE})
 
 add_custom_command(
   OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/ParseName2.cxx
-  COMMAND GenParseName
+  COMMAND GenParseName "${CMAKE_CURRENT_BINARY_DIR}/ParseName2.cxx"
   DEPENDS GenParseName
   COMMENT "Generating ParseName2.cxx"
 )
@@ -48,7 +48,7 @@ if(ENABLE_ID3TAG)
 endif()
 
 add_library(tag STATIC ${TAG_SOURCES})
-target_include_directories(tag PUBLIC ${INC_BASE} ${INC_BUILD})
+target_include_directories(tag PUBLIC ${INC_BASE} ${INC_BASE}/tag ${INC_BUILD})
 target_link_libraries(tag PUBLIC fmt::fmt protocol)
 if(ENABLE_ID3TAG)
   target_link_libraries(tag PUBLIC ${ID3TAG_LIBRARIES})

@@ -46,7 +46,7 @@ add_library(input_glue STATIC
   cache/Stream.cxx
 )
 target_include_directories(input_glue PUBLIC ${INC_BASE} ${INC_BUILD})
-target_link_libraries(input_glue PUBLIC input_api input_basic log)
+target_link_libraries(input_glue PUBLIC input_api input_basic log input_plugins)
 mpd_add_compile_flags(input_glue)
 
 # Generate Features.h

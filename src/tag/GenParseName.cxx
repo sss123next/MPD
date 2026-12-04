@@ -18,16 +18,25 @@
  */
 
 int
-main(int argc, [[maybe_unused]] char **argv)
+main(int argc, char **argv)
 {
-	if (argc != 1)
+	FILE *out = stdout;
+
+	if (argc == 2) {
+		out = fopen(argv[1], "w");
+		if (out == nullptr) {
+			perror("fopen");
+			return EXIT_FAILURE;
+		}
+	} else if (argc != 1) {
 		return EXIT_FAILURE;
+	}
 
 	std::map<std::string_view, TagType> names;
 	for (unsigned i = 0; i < unsigned(TAG_NUM_OF_ITEM_TYPES); ++i)
 		names[tag_item_names[i]] = TagType(i);
 
-	printf("#include \"ParseName.hxx\"\n"
+	fprintf(out, "#include \"ParseName.hxx\"\n"
 	       "#include \"Type.hxx\"\n"
 	       "\n"
 	       "#include <assert.h>\n"
@@ -45,21 +54,24 @@ main(int argc, [[maybe_unused]] char **argv)
 	for (const auto &[name, tag] : names) {
 		if (name.front() != first) {
 			if (first != 0)
-				printf("    break;\n\n");
+				fprintf(out, "    break;\n\n");
 			first = name.front();
-			printf("  case '%c':\n", first);
+			fprintf(out, "  case '%c':\n", first);
 		}
 
-		printf("    if (strcmp(name, ((const char *)\"%.*s\") + 1) == 0) return TagType(%u);\n",
+		fprintf(out, "    if (strcmp(name, ((const char *)\"%.*s\") + 1) == 0) return TagType(%u);\n",
 		       int(name.size()), name.data(), unsigned(tag));
 	}
 
-	printf("    break;\n\n");
+	fprintf(out, "    break;\n\n");
 
-	printf("  }\n"
+	fprintf(out, "  }\n"
 	       "\n"
 	       "  return TAG_NUM_OF_ITEM_TYPES;\n"
 	       "}\n");
+
+	if (out != stdout)
+		fclose(out);
 
 	return EXIT_SUCCESS;
 }

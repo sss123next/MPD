@@ -20,7 +20,7 @@ add_library(decoder_glue STATIC
   DecoderList.cxx
 )
 target_include_directories(decoder_glue PUBLIC ${INC_BASE} ${INC_BUILD})
-target_link_libraries(decoder_glue PUBLIC log)
+target_link_libraries(decoder_glue PUBLIC log decoder_api decoder_plugins)
 mpd_add_compile_flags(decoder_glue)
 
 # Generate Features.h

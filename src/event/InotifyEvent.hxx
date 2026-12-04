@@ -6,6 +6,7 @@
 
 #include "PipeEvent.hxx"
 
+#include <cstdint>
 #include <exception>
 
 /**

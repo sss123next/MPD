@@ -18,5 +18,5 @@ add_library(mixer_glue STATIC
   All.cxx
 )
 target_include_directories(mixer_glue PUBLIC ${INC_BASE} ${INC_BUILD})
-target_link_libraries(mixer_glue PUBLIC mixer_api log)
+target_link_libraries(mixer_glue PUBLIC mixer_api log mixer_plugins)
 mpd_add_compile_flags(mixer_glue)

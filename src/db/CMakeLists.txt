@@ -58,5 +58,5 @@ endif()
 
 add_library(db_glue STATIC ${DB_GLUE_SOURCES})
 target_include_directories(db_glue PUBLIC ${INC_BASE} ${INC_BUILD})
-target_link_libraries(db_glue PUBLIC fmt::fmt log fs_glue uri)
+target_link_libraries(db_glue PUBLIC fmt::fmt log fs_glue uri db_api)
 mpd_add_compile_flags(db_glue)
