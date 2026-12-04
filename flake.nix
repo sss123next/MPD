@@ -26,7 +26,6 @@
             # Build tools
             nativeBuildInputs = with pkgs; [
               cmake
-              meson
               ninja
               pkg-config
               gcc
@@ -39,7 +38,7 @@
 
             # Core dependencies
             buildInputs = with pkgs; [
-              # Required by meson.build
+              # Required by CMake build system
               fmt
               curl
               expat
@@ -100,7 +99,6 @@
             CPPFLAGS = "-DGNU_SOURCE";
             shellHook = ''
               echo "🚀 MPD development shell (CMake build system)"
-              echo "   Dependencies: cmake, meson, and all MPD libraries"
               echo "   Build: cmake -B build -G Ninja && ninja -C build"
             '';
           };
@@ -110,20 +108,6 @@
         let
           pkgs = nixpkgs.legacyPackages.${system};
           inherit (pkgs) lib;
-
-          # nixpkgs instance with relaxed platform checks
-          # for cross-compilation where deps may not include
-          # Windows in their meta.platforms
-          pkgsAllowUnsupported = import nixpkgs {
-            inherit system;
-            config = {
-              allowUnsupportedSystem = true;
-              allowBroken = true;
-            };
-          };
-
-          # Windows cross-compilation (mingw-w64, x86_64)
-          pkgsMingw = pkgsAllowUnsupported.pkgsCross."mingw-msvcrt-x86_64";
 
           # Dependencies common to Linux and Windows builds
           commonBuildInputs = with pkgs; [
@@ -216,72 +200,6 @@
             };
           };
 
-          mingwW64 = (pkgsMingw.stdenv.mkDerivation {
-            pname = "mpd";
-            version = "0.26";
-
-            src = ./.;
-
-            nativeBuildInputs = with pkgs; [
-              cmake
-              ninja
-              pkg-config
-            ];
-
-            buildInputs = with pkgsMingw; [
-              fmt
-              curl
-              expat
-              flac
-              lame
-              libogg
-              openssl
-              opus
-              pcre2
-              sqlite
-              libvorbis
-              zlib
-              libmad
-              mpg123
-              wavpack
-              soxr
-              libsamplerate
-              faad2
-              twolame
-              libzip
-              zziplib
-              libgcrypt
-              icu
-              nlohmann_json
-              libsndfile
-              libnfs
-              chromaprint
-              fluidsynth
-              libshout
-              ffmpeg
-            ];
-
-            buildPhase = ''
-              cmake -B build -G Ninja \
-                -DCMAKE_BUILD_TYPE=Release \
-                -DCMAKE_INSTALL_PREFIX=$out
-              ninja -C build
-            '';
-
-            installPhase = ''
-              ninja -C build install
-            '';
-
-            meta = {
-              description = "Music Player Daemon (Windows cross-compile)";
-              homepage = "https://www.musicpd.org";
-              license = lib.licenses.gpl2Plus;
-              mainProgram = "mpd.exe";
-            };
-          }).overrideAttrs (old: {
-            # Cross-compiled derivation: buildable from Linux, runs on Windows
-            meta = (old.meta or {}) // { platforms = lib.platforms.all; };
-          });
         });
     };
 }
