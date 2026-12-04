@@ -7,13 +7,9 @@
 #include "output/OutputAPI.hxx"
 #include "output/plugins/WinmmOutputPlugin.hxx"
 
-#include <mmsystem.h>
-
-#include <cassert>
-#include <cmath>
-#include <stdexcept>
-
 #include <windows.h>
+
+#include <mmsystem.h>
 
 class WinmmMixer final : public Mixer {
 	WinmmOutput &output;
