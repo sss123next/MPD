@@ -7,6 +7,7 @@
 #include "ExportedSong.hxx"
 #include "db/Interface.hxx"
 #include "db/Ptr.hxx"
+#include "event/CoarseTimerEvent.hxx"
 #include "fs/AllocatedPath.hxx"
 #include "util/Manual.hxx"
 #include "config.h"
@@ -66,15 +67,45 @@ class SimpleDatabase : public Database {
 	const bool low_memory;
 
 	/**
-	 * Has the database been loaded into memory?
+	 * If true, the database was loaded into memory.
 	 */
 	mutable bool loaded = false;
 
+	/**
+	 * The idle timeout in seconds after which the database is
+	 * unloaded in low_memory mode.  Zero means never unload.
+	 */
+	const unsigned idle_unload_timeout;
+
+	/**
+	 * A timer that unloads the database after an idle period.
+	 * Only created in low_memory mode with a non-zero timeout.
+	 */
+	std::unique_ptr<CoarseTimerEvent> idle_unload_timer;
+
+	/**
+	 * Called when the idle unload timer expires.
+	 */
+	void OnIdleUnload() noexcept {
+		Unload();
+	}
+
+	/**
+	 * Called on every database access to reset the idle
+	 * unload timer.
+	 */
+	void TouchAccess() noexcept {
+		if (idle_unload_timer) {
+			idle_unload_timer->Schedule(
+				std::chrono::seconds(idle_unload_timeout));
+		}
+	}
+
 public:
-	SimpleDatabase(const ConfigBlock &block);
+	SimpleDatabase(const ConfigBlock &block,
+		       EventLoop &main_event_loop);
 	SimpleDatabase(AllocatedPath &&_path, bool _compress,
-		       bool _hide_playlist_targets,
-		       bool _low_memory = false) noexcept;
+		       bool _hide_playlist_targets) noexcept;
 
 	static DatabasePtr Create(EventLoop &main_event_loop,
 				  EventLoop &io_event_loop,

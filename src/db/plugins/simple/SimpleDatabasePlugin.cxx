@@ -43,7 +43,8 @@
 
 static constexpr Domain simple_db_domain("simple_db");
 
-inline SimpleDatabase::SimpleDatabase(const ConfigBlock &block)
+inline SimpleDatabase::SimpleDatabase(const ConfigBlock &block,
+				      EventLoop &main_event_loop)
 	:Database(simple_db_plugin),
 	 path(block.GetPath("path")),
 	 cache_path(block.GetPath("cache_directory")),
@@ -51,12 +52,19 @@ inline SimpleDatabase::SimpleDatabase(const ConfigBlock &block)
 	 compress(block.GetBlockValue("compress", true)),
 #endif
 	 hide_playlist_targets(block.GetBlockValue("hide_playlist_targets", true)),
-	 low_memory(block.GetBlockValue("low_memory", false))
+	 low_memory(block.GetBlockValue("low_memory", false)),
+	 idle_unload_timeout(block.GetPositiveValue("idle_unload_timeout", 0u))
 {
 	if (path.IsNull())
 		throw std::runtime_error("No \"path\" parameter specified");
 
 	path_utf8 = path.ToUTF8();
+
+	if (low_memory && idle_unload_timeout > 0) {
+		idle_unload_timer = std::make_unique<CoarseTimerEvent>(
+			main_event_loop,
+			BIND_THIS_METHOD(OnIdleUnload));
+	}
 }
 
 inline
@@ -65,8 +73,7 @@ SimpleDatabase::SimpleDatabase(AllocatedPath &&_path,
 			       [[maybe_unused]]
 #endif
 			       bool _compress,
-			       bool _hide_playlist_targets,
-			       bool _low_memory) noexcept
+			       bool _hide_playlist_targets) noexcept
 	:Database(simple_db_plugin),
 	 path(std::move(_path)),
 	 path_utf8(path.ToUTF8()),
@@ -75,16 +82,17 @@ SimpleDatabase::SimpleDatabase(AllocatedPath &&_path,
 	 compress(_compress),
 #endif
 	 hide_playlist_targets(_hide_playlist_targets),
-	 low_memory(_low_memory)
+	 low_memory(false),
+	 idle_unload_timeout(0)
 {
 }
 
 DatabasePtr
-SimpleDatabase::Create(EventLoop &, EventLoop &,
+SimpleDatabase::Create(EventLoop &main_event_loop, EventLoop &,
 		       [[maybe_unused]] DatabaseListener &listener,
 		       const ConfigBlock &block)
 {
-	return std::make_unique<SimpleDatabase>(block);
+	return std::make_unique<SimpleDatabase>(block, main_event_loop);
 }
 
 void
@@ -178,6 +186,7 @@ SimpleDatabase::Open()
 		try {
 			Load();
 			loaded = true;
+			TouchAccess();
 		} catch (...) {
 			LogError(std::current_exception());
 
@@ -217,6 +226,7 @@ SimpleDatabase::LoadIfNeeded() const
 	   the caller. */
 	const_cast<SimpleDatabase *>(this)->Load();
 	const_cast<SimpleDatabase *>(this)->loaded = true;
+	const_cast<SimpleDatabase *>(this)->TouchAccess();
 }
 
 void
