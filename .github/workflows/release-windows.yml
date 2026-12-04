@@ -6,7 +6,7 @@
 # recursively collects all DLL dependencies into a portable bundle, and
 # attaches the ZIP archive to the GitHub Release on tag pushes.
 #
-# Architecture matrix: x86_64 (CLANG64), i686 (CLANG32).
+# Architecture: x86_64 (CLANG64).
 # MSYS2 deprecated MINGW64 in favour of CLANG64 as of 2026-03-15.
 
 name: Release Windows
@@ -29,16 +29,12 @@ jobs:
   build-windows:
     strategy:
       matrix:
-        arch: [x86_64, i686]
+        arch: [x86_64]
         include:
           - arch: x86_64
             msystem: CLANG64
             toolchain: clang-x86_64
             suffix: x86_64
-          - arch: i686
-            msystem: CLANG32
-            toolchain: clang-i686
-            suffix: i686
 
     defaults:
       run:
