@@ -1,4 +1,6 @@
 #!/usr/bin/env -S python3 -u
+# TODO: this script was written for the Meson build system.
+# Since MPD now uses CMake, this script needs to be updated.
 
 import os, os.path
 import sys, subprocess

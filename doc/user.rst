@@ -58,8 +58,8 @@ and unpack it (or `clone the git repository
 In any case, you need:
 
 * a C++23 compiler (e.g. GCC 14 or clang 19)
-* `Meson 1.2 <http://mesonbuild.com/>`__ and `Ninja
-  <https://ninja-build.org/>`__
+* `CMake 3.20+ <https://cmake.org/>`__ and `Ninja <https://ninja-build.org/>`__
+  (or alternatively the legacy `Meson 1.2 <http://mesonbuild.com/>`__)
 * pkg-config 
 
 Each plugin usually needs a codec library, which you also need to
@@ -70,7 +70,7 @@ dependencies on Debian Trixie:
 
 .. code-block:: none
 
-    apt install meson g++ pkgconf \
+    apt install cmake ninja-build g++ pkgconf \
       libfmt-dev \
       libpcre2-dev \
       libmad0-dev libmpg123-dev libid3tag0-dev \
@@ -103,7 +103,32 @@ dependencies on Debian Trixie:
       libpipewire-0.3-dev
       
 
-Now configure the source tree:
+Now configure the source tree (CMake is the primary build system):
+
+.. code-block:: none
+
+ cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
+
+The following command shows a list of compile-time options:
+
+.. code-block:: none
+
+ cmake -L build
+
+When everything is ready and configured, compile:
+
+.. code-block:: none
+
+ ninja -C build
+
+And install:
+
+.. code-block:: none
+
+ ninja -C build install
+
+Legacy: building with Meson (deprecated)
+'''''''''''''''''''''''''''''''''''''''
 
 .. code-block:: none
 
@@ -147,9 +172,9 @@ Even though it does not "feel" like a Windows application, :program:`MPD` works 
 
 Basically, there are two ways to compile :program:`MPD` for Windows:
 
-* Build as described above: with :program:`meson` and
-  :program:`ninja`.  To cross-compile from Linux, you need `a Meson
-  cross file <https://mesonbuild.com/Cross-compilation.html>`__.
+* Build as described above: with :program:`cmake` and
+  :program:`ninja`.  To cross-compile from Linux, you need `a CMake
+  toolchain file <https://cmake.org/cmake/help/latest/manual/cmake-toolchains.7.html>`__.
 
   The remaining difficulty is installing all the external libraries.
   And :program:`MPD` usually needs many, making this method cumbersome

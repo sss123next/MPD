@@ -1,11 +1,11 @@
-/* config.h.cmake — generated from meson build configuration */
+/* config.h.cmake — CMake build configuration */
 
 #pragma once
 
 /* Version (from Version.h) */
 /* PACKAGE, PACKAGE_NAME, VERSION, PROTOCOL_VERSION are defined in Version.h */
 
-/* Feature flags from conf.set() calls in meson.build */
+/* Feature flags from cmake configure */
 
 /* Function checks */
 #cmakedefine HAVE_GETPWNAM_R

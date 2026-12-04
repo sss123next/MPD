@@ -1,5 +1,5 @@
 # MPD — Music Player Daemon
-# CMake build system (ported from Meson)
+# CMake build system
 #
 cmake_minimum_required(VERSION 3.20)
 
@@ -20,7 +20,7 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 # ---- Protocol version ----
 set(PROTOCOL_VERSION "0.25.0")
 
-# ---- Options (from meson_options.txt) ----
+# ---- Options ----
 include(CMakeDependentOption)
 
 # Documentation

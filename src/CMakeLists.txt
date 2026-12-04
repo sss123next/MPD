@@ -2,7 +2,7 @@
 # This builds the mpd executable from all module static libraries
 
 # ---- Source files for the main executable ----
-# Collected from the root meson.build 'sources' list
+# Sources collected from the ported CMake modules
 set(MPD_SOURCES
   Main.cxx
   ${CMAKE_BINARY_DIR}/src/GitVersion.cxx
