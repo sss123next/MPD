@@ -14,6 +14,9 @@
 #  ifdef PR_SET_NAME
 #    define HAVE_THREAD_NAME
 #  endif
+#elif defined(_WIN32)
+#  define HAVE_THREAD_NAME
+#  include <windows.h>
 #endif
 
 #ifdef HAVE_THREAD_NAME
@@ -35,6 +38,20 @@ SetThreadName(const char *name) noexcept
 #endif
 #elif defined(HAVE_PRCTL) && defined(PR_SET_NAME)
 	prctl(PR_SET_NAME, (unsigned long)name, 0, 0, 0);
+#elif defined(_WIN32)
+	/* SetThreadDescription is available since Windows 10 1607;
+	   dynamically load for runtime compatibility with older
+	   Windows versions */
+	auto set_thread_desc = (HRESULT (WINAPI *)(HANDLE, PCWSTR))
+		GetProcAddress(GetModuleHandleW(L"kernel32.dll"),
+			       "SetThreadDescription");
+	if (set_thread_desc != nullptr) {
+		wchar_t wname[128];
+		int len = MultiByteToWideChar(CP_UTF8, 0, name, -1,
+					     wname, 128);
+		if (len > 0)
+			set_thread_desc(GetCurrentThread(), wname);
+	}
 #else
 	(void)name;
 #endif

@@ -109,6 +109,77 @@
       packages = forAllSystems (system:
         let
           pkgs = nixpkgs.legacyPackages.${system};
+          inherit (pkgs) lib;
+
+          # nixpkgs instance with relaxed platform checks
+          # for cross-compilation where deps may not include
+          # Windows in their meta.platforms
+          pkgsAllowUnsupported = import nixpkgs {
+            inherit system;
+            config = {
+              allowUnsupportedSystem = true;
+              allowBroken = true;
+            };
+          };
+
+          # Windows cross-compilation (mingw-w64, x86_64)
+          pkgsMingw = pkgsAllowUnsupported.pkgsCross."mingw-msvcrt-x86_64";
+
+          # Dependencies common to Linux and Windows builds
+          commonBuildInputs = with pkgs; [
+            fmt
+            curl
+            expat
+            flac
+            lame
+            libmpdclient
+            libsndfile
+            libogg
+            openssl
+            opus
+            pcre2
+            sqlite
+            libvorbis
+            nlohmann_json
+            zlib
+            libshout
+            libnfs
+            ffmpeg
+            chromaprint
+            fluidsynth
+            libmad
+            mpg123
+            wavpack
+            soxr
+            libsamplerate
+            faad2
+            twolame
+            shine
+            libzip
+            zziplib
+            libgcrypt
+            icu
+            gtest
+          ];
+
+          # Linux-specific dependencies (not available for Windows cross-build)
+          linuxBuildInputs = with pkgs; [
+            liburing
+            dbus
+            libpulseaudio
+            pipewire
+            jack2
+            avahi
+            udisks2
+            glib
+            game-music-emu
+            libopenmpt
+            libmodplug
+            libmikmod
+            sidplayfp
+            wildmidi
+            libcdio-paranoia
+          ];
         in
         {
           default = pkgs.stdenv.mkDerivation {
@@ -123,53 +194,71 @@
               pkg-config
             ];
 
-            buildInputs = with pkgs; [
+            buildInputs = commonBuildInputs ++ linuxBuildInputs;
+
+            buildPhase = ''
+              cmake -B build -G Ninja \
+                -DCMAKE_BUILD_TYPE=Release \
+                -DCMAKE_INSTALL_PREFIX=$out
+              ninja -C build
+            '';
+
+            installPhase = ''
+              ninja -C build install
+            '';
+
+            meta = {
+              description = "Music Player Daemon";
+              homepage = "https://www.musicpd.org";
+              license = lib.licenses.gpl2Plus;
+              platforms = lib.platforms.linux;
+              maintainers = [ ];
+            };
+          };
+
+          mingwW64 = (pkgsMingw.stdenv.mkDerivation {
+            pname = "mpd";
+            version = "0.26";
+
+            src = ./.;
+
+            nativeBuildInputs = with pkgs; [
+              cmake
+              ninja
+              pkg-config
+            ];
+
+            buildInputs = with pkgsMingw; [
               fmt
               curl
               expat
               flac
               lame
-              libmpdclient
-              libsndfile
-              liburing
               libogg
               openssl
               opus
               pcre2
               sqlite
               libvorbis
-              nlohmann_json
               zlib
-              dbus
-              libpulseaudio
-              pipewire
-              jack2
-              libshout
-              libnfs
-              ffmpeg
-              libcdio-paranoia
-              chromaprint
-              fluidsynth
-              game-music-emu
               libmad
               mpg123
               wavpack
               soxr
               libsamplerate
-              libopenmpt
-              libmodplug
-              libmikmod
-              sidplayfp
-              wildmidi
               faad2
               twolame
-              shine
               libzip
               zziplib
               libgcrypt
-              avahi
               icu
-              gtest
+              nlohmann_json
+              libsndfile
+              libnfs
+              chromaprint
+              fluidsynth
+              libshout
+              ffmpeg
             ];
 
             buildPhase = ''
@@ -183,14 +272,16 @@
               ninja -C build install
             '';
 
-            meta = with nixpkgs.lib; {
-              description = "Music Player Daemon";
+            meta = {
+              description = "Music Player Daemon (Windows cross-compile)";
               homepage = "https://www.musicpd.org";
-              license = licenses.gpl2Plus;
-              platforms = platforms.unix;
-              maintainers = [ ];
+              license = lib.licenses.gpl2Plus;
+              mainProgram = "mpd.exe";
             };
-          };
+          }).overrideAttrs (old: {
+            # Cross-compiled derivation: buildable from Linux, runs on Windows
+            meta = (old.meta or {}) // { platforms = lib.platforms.all; };
+          });
         });
     };
 }
