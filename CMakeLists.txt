@@ -254,11 +254,13 @@ if(NOT CMAKE_BUILD_TYPE STREQUAL "Debug")
   set(MPD_LD_OPT_FLAGS -Wl,--gc-sections)
 endif()
 
-# Harden flags
+# Harden flags (ELF/Linux only — not supported by MSYS2/CLANG64 LLD)
+if(NOT IS_WINDOWS)
 set(MPD_LD_FLAGS
   -Wl,-z,relro
   -Wl,-z,now
 )
+endif()
 
 # Suppress bogus warnings
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU")
