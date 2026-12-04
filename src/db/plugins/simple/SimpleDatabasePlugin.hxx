@@ -54,10 +54,27 @@ class SimpleDatabase : public Database {
 
 	const bool hide_playlist_targets;
 
+	/**
+	 * If true, the database is not loaded into memory at
+	 * startup.  Instead, it is loaded on the first access
+	 * (e.g. a client request).  After an idle timeout, it may
+	 * be unloaded again to free memory.
+	 *
+	 * This conserves significant memory when MPD is running
+	 * but no client is actively browsing the database.
+	 */
+	const bool low_memory;
+
+	/**
+	 * Has the database been loaded into memory?
+	 */
+	mutable bool loaded = false;
+
 public:
 	SimpleDatabase(const ConfigBlock &block);
 	SimpleDatabase(AllocatedPath &&_path, bool _compress,
-		       bool _hide_playlist_targets) noexcept;
+		       bool _hide_playlist_targets,
+		       bool _low_memory = false) noexcept;
 
 	static DatabasePtr Create(EventLoop &main_event_loop,
 				  EventLoop &io_event_loop,
@@ -70,6 +87,32 @@ public:
 
 		return *root;
 	}
+
+	/**
+	 * Is the database loaded into memory?
+	 */
+	bool IsLoaded() const noexcept {
+		return loaded;
+	}
+
+	/**
+	 * Ensure the database is loaded into memory.  If
+	 * #low_memory is true and it hasn't been loaded yet (or
+	 * has been unloaded), this triggers a load from disk.
+	 *
+	 * Call this at the beginning of every method that
+	 * accesses the song/directory tree.
+	 */
+	void LoadIfNeeded() const;
+
+	/**
+	 * Unload the database from memory.  The on-disk file
+	 * is preserved and will be reloaded on the next access.
+	 *
+	 * Has no effect if the database is not loaded or if
+	 * #low_memory is false.
+	 */
+	void Unload() noexcept;
 
 	bool HasCache() const noexcept {
 		return !cache_path.IsNull();

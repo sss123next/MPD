@@ -50,7 +50,8 @@ inline SimpleDatabase::SimpleDatabase(const ConfigBlock &block)
 #ifdef ENABLE_ZLIB
 	 compress(block.GetBlockValue("compress", true)),
 #endif
-	 hide_playlist_targets(block.GetBlockValue("hide_playlist_targets", true))
+	 hide_playlist_targets(block.GetBlockValue("hide_playlist_targets", true)),
+	 low_memory(block.GetBlockValue("low_memory", false))
 {
 	if (path.IsNull())
 		throw std::runtime_error("No \"path\" parameter specified");
@@ -64,7 +65,8 @@ SimpleDatabase::SimpleDatabase(AllocatedPath &&_path,
 			       [[maybe_unused]]
 #endif
 			       bool _compress,
-			       bool _hide_playlist_targets) noexcept
+			       bool _hide_playlist_targets,
+			       bool _low_memory) noexcept
 	:Database(simple_db_plugin),
 	 path(std::move(_path)),
 	 path_utf8(path.ToUTF8()),
@@ -72,7 +74,8 @@ SimpleDatabase::SimpleDatabase(AllocatedPath &&_path,
 #ifdef ENABLE_ZLIB
 	 compress(_compress),
 #endif
-	 hide_playlist_targets(_hide_playlist_targets)
+	 hide_playlist_targets(_hide_playlist_targets),
+	 low_memory(_low_memory)
 {
 }
 
@@ -170,17 +173,64 @@ SimpleDatabase::Open()
 	borrowed_song_count = 0;
 #endif
 
-	try {
-		Load();
-	} catch (...) {
-		LogError(std::current_exception());
+	if (!low_memory) {
+		/* normal mode: load everything at startup */
+		try {
+			Load();
+			loaded = true;
+		} catch (...) {
+			LogError(std::current_exception());
 
-		delete root;
+			delete root;
 
-		Check();
+			Check();
 
-		root = Directory::NewRoot();
+			root = Directory::NewRoot();
+		}
+	} else {
+		/* low memory mode: load on first access.
+		   Just verify the file exists. */
+		try {
+			Check();
+		} catch (...) {
+			/* if there's no file yet, that's OK --
+			   it will be created on first save */
+		}
 	}
+}
+
+void
+SimpleDatabase::LoadIfNeeded() const
+{
+	if (loaded)
+		return;
+
+	if (!low_memory) {
+		/* should never happen: in normal mode, Load()
+		   was called in Open() */
+		assert(false);
+		return;
+	}
+
+	/* this method is "const" but modifies mutable members.
+	   That's acceptable because loading is transparent to
+	   the caller. */
+	const_cast<SimpleDatabase *>(this)->Load();
+	const_cast<SimpleDatabase *>(this)->loaded = true;
+}
+
+void
+SimpleDatabase::Unload() noexcept
+{
+	if (!loaded)
+		return;
+
+	delete root;
+	root = Directory::NewRoot();
+	mtime = std::chrono::system_clock::time_point::min();
+	loaded = false;
+
+	LogDebug(simple_db_domain, "unloaded database from memory");
 }
 
 void
@@ -190,7 +240,7 @@ SimpleDatabase::Close() noexcept
 	assert(prefixed_light_song == nullptr);
 	assert(borrowed_song_count == 0);
 
-	delete root;
+	Unload();
 }
 
 const LightSong *
@@ -199,6 +249,8 @@ SimpleDatabase::GetSong(std::string_view uri) const
 	assert(root != nullptr);
 	assert(prefixed_light_song == nullptr);
 	assert(borrowed_song_count == 0);
+
+	LoadIfNeeded();
 
 	ScopeDatabaseLock protect;
 
@@ -278,6 +330,8 @@ SimpleDatabase::Visit(const DatabaseSelection &selection,
 		      VisitSong visit_song,
 		      VisitPlaylist visit_playlist) const
 {
+	LoadIfNeeded();
+
 	ScopeDatabaseLock protect;
 
 	auto r = root->LookupDirectory(selection.uri);
@@ -332,18 +386,21 @@ RecursiveMap<std::string>
 SimpleDatabase::CollectUniqueTags(const DatabaseSelection &selection,
 				  std::span<const TagType> tag_types) const
 {
+	LoadIfNeeded();
 	return ::CollectUniqueTags(*this, selection, tag_types);
 }
 
 DatabaseStats
 SimpleDatabase::GetStats(const DatabaseSelection &selection) const
 {
+	LoadIfNeeded();
 	return ::GetStats(*this, selection);
 }
 
 void
 SimpleDatabase::Save()
 {
+	LoadIfNeeded();
 	{
 		const ScopeDatabaseLock protect;
 
@@ -398,6 +455,8 @@ SimpleDatabase::Mount(const char *uri, DatabasePtr db)
 	assert(db != nullptr);
 	assert(*uri != 0);
 
+	LoadIfNeeded();
+
 	ScopeDatabaseLock protect;
 
 	auto r = root->LookupDirectory(uri);
@@ -428,6 +487,8 @@ IsUnsafeChar(char ch)
 bool
 SimpleDatabase::Mount(const char *local_uri, const char *storage_uri)
 {
+	LoadIfNeeded();
+
 	if (cache_path.IsNull())
 		throw DatabaseError(DatabaseErrorCode::NOT_FOUND,
 				    "No 'cache_directory' configured");
