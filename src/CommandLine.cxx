@@ -153,7 +153,7 @@ static void version()
 
 		if (plugin.suffixes_function != nullptr)
 			for (const auto &i : plugin.suffixes_function())
-				printf(" %s", i.c_str());
+				fmt::print(" {}", i);
 
 		if (plugin.protocols != nullptr)
 			for (const auto &i : plugin.protocols())
@@ -274,14 +274,14 @@ static void version()
 static void PrintOption(const OptionDef &opt)
 {
 	if (opt.HasShortOption())
-		printf("  -%c, --%-12s%s\n",
-		       opt.GetShortOption(),
-		       opt.GetLongOption(),
-		       opt.GetDescription());
+		fmt::print("  -{c}, --{:<12}{}\n",
+			   fmt::arg("c", opt.GetShortOption()),
+			   opt.GetLongOption(),
+			   opt.GetDescription());
 	else
-		printf("  --%-16s%s\n",
-		       opt.GetLongOption(),
-		       opt.GetDescription());
+		fmt::print("  --{:<16}{}\n",
+			   opt.GetLongOption(),
+			   opt.GetDescription());
 }
 
 [[noreturn]]

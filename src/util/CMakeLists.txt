@@ -18,4 +18,5 @@ add_library(util STATIC
   Serial.cxx
 )
 target_include_directories(util PUBLIC ${INC_BASE} ${INC_BUILD})
+target_link_libraries(util PUBLIC fmt::fmt)
 mpd_add_compile_flags(util)
