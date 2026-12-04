@@ -41,6 +41,11 @@ target_link_libraries(output_glue PUBLIC fmt::fmt output_registry output_plugins
 mpd_add_compile_flags(output_glue)
 
 # Generate Features.h
+if(IS_WINDOWS)
+  set(ENABLE_WINMM_OUTPUT 1)
+  set(ENABLE_WASAPI_OUTPUT 1)
+endif()
+
 configure_file(
   ${CMAKE_CURRENT_SOURCE_DIR}/Features.h.cmake
   ${CMAKE_CURRENT_BINARY_DIR}/Features.h
