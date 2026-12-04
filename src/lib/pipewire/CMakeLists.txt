@@ -1,0 +1,6 @@
+if(ENABLE_PIPEWIRE)
+  add_library(pipewire INTERFACE)
+  target_link_libraries(pipewire INTERFACE ${PIPEWIRE_LIBRARIES})
+  target_include_directories(pipewire SYSTEM INTERFACE ${PIPEWIRE_INCLUDE_DIRS})
+  add_compile_definitions(ENABLE_PIPEWIRE=1)
+endif()

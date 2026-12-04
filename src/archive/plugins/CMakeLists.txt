@@ -1,0 +1,32 @@
+# Archive plugins
+set(ARCHIVE_PLUGIN_SOURCES)
+
+if(ENABLE_ISO9660)
+  list(APPEND ARCHIVE_PLUGIN_SOURCES Iso9660ArchivePlugin.cxx)
+endif()
+
+if(ENABLE_BZIP2)
+  list(APPEND ARCHIVE_PLUGIN_SOURCES Bzip2ArchivePlugin.cxx)
+endif()
+
+if(ENABLE_ZZIP)
+  list(APPEND ARCHIVE_PLUGIN_SOURCES ZzipArchivePlugin.cxx)
+endif()
+
+if(ARCHIVE_PLUGIN_SOURCES)
+  add_library(archive_plugins STATIC ${ARCHIVE_PLUGIN_SOURCES})
+  target_include_directories(archive_plugins PUBLIC ${INC_BASE} ${INC_BUILD})
+  target_link_libraries(archive_plugins PUBLIC fmt::fmt protocol)
+  if(ENABLE_BZIP2)
+    target_link_libraries(archive_plugins PUBLIC bz2)
+  endif()
+  if(ENABLE_ISO9660)
+    target_link_libraries(archive_plugins PUBLIC ${ISO9660_LIBRARIES})
+  endif()
+  if(ENABLE_ZZIP)
+    target_link_libraries(archive_plugins PUBLIC ${ZZIP_LIBRARIES})
+  endif()
+  mpd_add_compile_flags(archive_plugins)
+else()
+  add_library(archive_plugins INTERFACE)
+endif()

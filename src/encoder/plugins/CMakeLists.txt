@@ -1,0 +1,65 @@
+# Encoder plugins
+set(ENCODER_PLUGIN_SOURCES
+  NullEncoderPlugin.cxx
+)
+
+if(OGG_FOUND)
+  list(APPEND ENCODER_PLUGIN_SOURCES OggEncoder.cxx)
+endif()
+
+if(ENABLE_FLAC)
+  list(APPEND ENCODER_PLUGIN_SOURCES FlacEncoderPlugin.cxx)
+endif()
+
+if(ENABLE_OPUS)
+  list(APPEND ENCODER_PLUGIN_SOURCES OpusEncoderPlugin.cxx)
+endif()
+
+if(ENABLE_VORBISENC)
+  list(APPEND ENCODER_PLUGIN_SOURCES VorbisEncoderPlugin.cxx)
+endif()
+
+if(ENABLE_LAME)
+  list(APPEND ENCODER_PLUGIN_SOURCES LameEncoderPlugin.cxx)
+endif()
+
+if(ENABLE_TWOLAME)
+  list(APPEND ENCODER_PLUGIN_SOURCES TwolameEncoderPlugin.cxx)
+endif()
+
+if(ENABLE_SHINE)
+  list(APPEND ENCODER_PLUGIN_SOURCES ShineEncoderPlugin.cxx)
+endif()
+
+if(ENABLE_WAVE_ENCODER OR NEED_WAVE_ENCODER)
+  list(APPEND ENCODER_PLUGIN_SOURCES WaveEncoderPlugin.cxx)
+endif()
+
+add_library(encoder_plugins STATIC ${ENCODER_PLUGIN_SOURCES})
+target_include_directories(encoder_plugins PUBLIC ${INC_BASE} ${INC_BUILD})
+target_link_libraries(encoder_plugins PUBLIC
+  pcm_basic
+  log
+)
+if(ENABLE_FLAC)
+  target_link_libraries(encoder_plugins PUBLIC flac)
+endif()
+if(OGG_FOUND)
+  target_link_libraries(encoder_plugins PUBLIC ogg)
+endif()
+if(ENABLE_OPUS)
+  target_link_libraries(encoder_plugins PUBLIC ${OPUS_LIBRARIES})
+endif()
+if(ENABLE_VORBISENC)
+  target_link_libraries(encoder_plugins PUBLIC ${VORBISENC_LIBRARIES} ${VORBIS_LIBRARIES})
+endif()
+if(ENABLE_LAME)
+  target_link_libraries(encoder_plugins PUBLIC ${LAME_LIBRARY} mp3lame)
+endif()
+if(ENABLE_TWOLAME)
+  target_link_libraries(encoder_plugins PUBLIC ${TWOLAME_LIBRARIES})
+endif()
+if(ENABLE_SHINE)
+  target_link_libraries(encoder_plugins PUBLIC ${SHINE_LIBRARIES})
+endif()
+mpd_add_compile_flags(encoder_plugins)

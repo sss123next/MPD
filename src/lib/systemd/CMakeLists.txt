@@ -1,0 +1,6 @@
+if(ENABLE_SYSTEMD)
+  add_library(systemd INTERFACE)
+  target_link_libraries(systemd INTERFACE ${LIBSYSTEMD_LIBRARIES})
+  target_include_directories(systemd SYSTEM INTERFACE ${LIBSYSTEMD_INCLUDE_DIRS})
+  add_compile_definitions(ENABLE_SYSTEMD_DAEMON=1)
+endif()

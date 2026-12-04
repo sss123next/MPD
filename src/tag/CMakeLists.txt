@@ -1,0 +1,57 @@
+# Tag library
+# Generate ParseName2.cxx at build time
+add_executable(GenParseName GenParseName.cxx Names.cxx)
+target_include_directories(GenParseName PRIVATE ${INC_BASE})
+
+add_custom_command(
+  OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/ParseName2.cxx
+  COMMAND GenParseName
+  DEPENDS GenParseName
+  COMMENT "Generating ParseName2.cxx"
+)
+
+set(TAG_SOURCES
+  Tag.cxx
+  Builder.cxx
+  Handler.cxx
+  Settings.cxx
+  Sort.cxx
+  Config.cxx
+  ParseName.cxx
+  ${CMAKE_CURRENT_BINARY_DIR}/ParseName2.cxx
+  Names.cxx
+  Pool.cxx
+  Table.cxx
+  Format.cxx
+  VorbisComment.cxx
+  ReplayGainInfo.cxx
+  ReplayGainParser.cxx
+  MixRampParser.cxx
+  Generic.cxx
+  Id3MusicBrainz.cxx
+  Id3Picture.cxx
+  ApeLoader.cxx
+  ApeReplayGain.cxx
+  ApeTag.cxx
+)
+
+if(ENABLE_ID3TAG)
+  list(APPEND TAG_SOURCES
+    Id3Load.cxx
+    Id3Scan.cxx
+    Id3MixRamp.cxx
+    Id3ReplayGain.cxx
+    Rva2.cxx
+    RiffId3.cxx
+    Aiff.cxx
+  )
+endif()
+
+add_library(tag STATIC ${TAG_SOURCES})
+target_include_directories(tag PUBLIC ${INC_BASE} ${INC_BUILD})
+target_link_libraries(tag PUBLIC fmt::fmt protocol)
+if(ENABLE_ID3TAG)
+  target_link_libraries(tag PUBLIC ${ID3TAG_LIBRARIES})
+  target_include_directories(tag SYSTEM PUBLIC ${ID3TAG_INCLUDE_DIRS})
+endif()
+mpd_add_compile_flags(tag)

@@ -1,0 +1,5 @@
+if(ENABLE_NLOHMANN_JSON)
+  add_library(nlohmann_json INTERFACE)
+  target_include_directories(nlohmann_json SYSTEM INTERFACE ${NLOHMANN_JSON_INCLUDE_DIRS})
+  add_compile_definitions(HAVE_NLOHMANN_JSON=1)
+endif()

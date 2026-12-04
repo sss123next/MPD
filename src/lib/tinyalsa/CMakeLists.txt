@@ -1,0 +1,6 @@
+if(ENABLE_TINYALSA)
+  add_library(tinyalsa INTERFACE)
+  target_link_libraries(tinyalsa INTERFACE ${TINYALSA_LIBRARIES})
+  target_include_directories(tinyalsa SYSTEM INTERFACE ${TINYALSA_INCLUDE_DIRS})
+  add_compile_definitions(ENABLE_TINYALSA=1)
+endif()

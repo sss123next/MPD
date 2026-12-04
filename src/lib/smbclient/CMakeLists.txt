@@ -1,0 +1,6 @@
+if(ENABLE_SMBCLIENT)
+  add_library(smbclient INTERFACE)
+  target_link_libraries(smbclient INTERFACE ${SMBCLIENT_LIBRARIES})
+  target_include_directories(smbclient SYSTEM INTERFACE ${SMBCLIENT_INCLUDE_DIRS})
+  add_compile_definitions(ENABLE_SMBCLIENT=1)
+endif()

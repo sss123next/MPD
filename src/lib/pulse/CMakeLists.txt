@@ -1,0 +1,6 @@
+if(ENABLE_PULSE)
+  add_library(pulse INTERFACE)
+  target_link_libraries(pulse INTERFACE ${PULSE_LIBRARIES})
+  target_include_directories(pulse SYSTEM INTERFACE ${PULSE_INCLUDE_DIRS})
+  add_compile_definitions(ENABLE_PULSE=1)
+endif()

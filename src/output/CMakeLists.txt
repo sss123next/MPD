@@ -1,0 +1,47 @@
+# Output library
+
+# output_api
+add_library(output_api STATIC
+  OutputPlugin.cxx
+  Interface.cxx
+  Timer.cxx
+)
+target_include_directories(output_api PUBLIC ${INC_BASE} ${INC_BUILD})
+mpd_add_compile_flags(output_api)
+
+# Plugins
+add_subdirectory(plugins)
+
+# output_registry
+add_library(output_registry STATIC
+  Registry.cxx
+)
+target_include_directories(output_registry PUBLIC ${INC_BASE} ${INC_BUILD})
+target_link_libraries(output_registry PUBLIC fmt::fmt)
+mpd_add_compile_flags(output_registry)
+
+# output_glue
+add_library(output_glue STATIC
+  Defaults.cxx
+  Filtered.cxx
+  AllOutputs.cxx
+  MultipleOutputs.cxx
+  SharedPipeConsumer.cxx
+  Source.cxx
+  Thread.cxx
+  Domain.cxx
+  Control.cxx
+  State.cxx
+  Print.cxx
+  OutputCommand.cxx
+  Init.cxx
+)
+target_include_directories(output_glue PUBLIC ${INC_BASE} ${INC_BUILD})
+target_link_libraries(output_glue PUBLIC fmt::fmt output_registry)
+mpd_add_compile_flags(output_glue)
+
+# Generate Features.h
+configure_file(
+  ${CMAKE_CURRENT_SOURCE_DIR}/Features.h.cmake
+  ${CMAKE_CURRENT_BINARY_DIR}/Features.h
+)

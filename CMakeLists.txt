@@ -1,0 +1,632 @@
+# MPD — Music Player Daemon
+# CMake build system (ported from Meson)
+#
+cmake_minimum_required(VERSION 3.20)
+
+# ---- Project ----
+project(mpd
+  VERSION 0.26
+  DESCRIPTION "Music Player Daemon"
+  LANGUAGES C CXX
+)
+
+# ---- C++ Standard ----
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_STANDARD 23)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+
+# ---- Protocol version ----
+set(PROTOCOL_VERSION "0.25.0")
+
+# ---- Options (from meson_options.txt) ----
+include(CMakeDependentOption)
+
+# Documentation
+option(ENABLE_DOCUMENTATION "Build documentation" ON)
+option(HTML_MANUAL "Build the HTML manual" ON)
+option(MANPAGES "Build manual pages" ON)
+option(DOXYGEN "Build doxygen source documentation" OFF)
+
+# System features
+cmake_dependent_option(ENABLE_SYSLOG "syslog support" ON "NOT WIN32" OFF)
+option(ENABLE_INOTIFY "inotify support" ON)
+option(IO_URING "Linux io_uring support" ON)
+option(ENABLE_SYSTEMD "systemd support" OFF)
+
+# Developer options
+option(BUILD_TESTING "Build the unit tests" OFF)
+option(BUILD_FUZZER "Build fuzzers" OFF)
+option(LIBFUZZER "Enable libFuzzer support" ON)
+
+# System call support
+option(ENABLE_EPOLL "Use epoll on Linux" ON)
+option(ENABLE_EVENTFD "Use eventfd() on Linux" ON)
+option(ENABLE_SIGNALFD "Use signalfd() on Linux" ON)
+
+# Network support
+option(ENABLE_TCP "Support for clients connecting via TCP" ON)
+option(ENABLE_IPV6 "Support for IPv6" ON)
+option(ENABLE_LOCAL_SOCKET "Support for clients via local sockets" ON)
+
+# Audio formats
+option(ENABLE_DSD "Support the DSD audio format" ON)
+
+# Database
+option(ENABLE_DATABASE "Enable music database" ON)
+set(ENABLE_UPNP "auto" CACHE STRING "UPnP support: auto/pupnp/npupnp/disabled")
+
+# Neighbor
+option(ENABLE_NEIGHBOR "Enable neighbor discovery" ON)
+
+# Storage plugins
+option(ENABLE_UDISKS "Support for removable media using udisks2" OFF)
+option(ENABLE_WEBDAV "WebDAV support" OFF)
+
+# Playlist plugins
+option(ENABLE_CUE "CUE sheet support" ON)
+
+# Input plugins
+option(ENABLE_CDIO_PARANOIA "libcdio_paranoia input plugin" OFF)
+option(ENABLE_CURL "HTTP client using CURL" OFF)
+option(ENABLE_NFS "NFS protocol support using libnfs" OFF)
+option(ENABLE_SMBCLIENT "SMB support using libsmbclient" OFF)
+
+# Commercial services
+option(ENABLE_QOBUZ "Qobuz client" OFF)
+
+# Archive plugins
+option(ENABLE_BZIP2 "bzip2 support using libbz2" OFF)
+option(ENABLE_ISO9660 "ISO9660 support using libiso9660" OFF)
+option(ENABLE_ZZIP "ZIP support using zziplib" OFF)
+
+# Tag plugins
+option(ENABLE_ID3TAG "ID3 support using libid3tag" OFF)
+option(ENABLE_CHROMAPRINT "ChromaPrint / AcoustID support" OFF)
+
+# Decoder plugins
+option(ENABLE_ADPLUG "AdPlug decoder plugin" OFF)
+option(ENABLE_AUDIOFILE "libaudiofile decoder plugin" OFF)
+option(ENABLE_FAAD "AAC decoder using libfaad" OFF)
+option(ENABLE_FFMPEG "FFmpeg codec support" OFF)
+option(ENABLE_FLAC "FLAC decoder plugin" OFF)
+option(ENABLE_FLUIDSYNTH "fluidsynth MIDI decoder plugin" OFF)
+option(ENABLE_GME "Game Music Emulator decoder plugin" OFF)
+option(ENABLE_MAD "MP3 decoder using libmad" OFF)
+option(ENABLE_MIKMOD "MikMod decoder plugin" OFF)
+option(ENABLE_MODPLUG "Modplug decoder plugin" OFF)
+option(ENABLE_OPENMPT "OpenMPT decoder plugin" OFF)
+option(ENABLE_MPCDEC "Musepack decoder plugin" OFF)
+option(ENABLE_MPG123 "MP3 decoder using libmpg123" OFF)
+option(ENABLE_OPUS "Opus decoder plugin" OFF)
+option(ENABLE_SIDPLAY "C64 SID support via libsidplayfp" OFF)
+option(ENABLE_PSGPLAY "Atari SNDH support via PSG play" OFF)
+option(ENABLE_SNDFILE "libsndfile decoder plugin" OFF)
+option(ENABLE_TREMOR "Fixed-point vorbis decoder plugin" OFF)
+option(ENABLE_VGMSTREAM "vgmstream decoder plugin" OFF)
+option(ENABLE_VORBIS_DECODER "Vorbis decoder plugin" OFF)
+option(ENABLE_WAVPACK "WavPack decoder plugin" OFF)
+option(ENABLE_WILDMIDI "WildMidi decoder plugin" OFF)
+
+# Encoder plugins
+option(ENABLE_VORBISENC "Vorbis encoder plugin" OFF)
+option(ENABLE_LAME "LAME MP3 encoder plugin" OFF)
+option(ENABLE_TWOLAME "TwoLAME MP2 encoder plugin" OFF)
+option(ENABLE_SHINE "shine MP3 encoder plugin" OFF)
+option(ENABLE_WAVE_ENCODER "PCM wave encoder plugin" ON)
+
+# Filter plugins
+option(ENABLE_LIBSAMPLERATE "libsamplerate resampler" OFF)
+option(ENABLE_SOXR "libsoxr resampler" OFF)
+
+# Output plugins
+option(ENABLE_ALSA "ALSA support" OFF)
+option(ENABLE_AO "libao output plugin" OFF)
+option(ENABLE_FIFO "FIFO output plugin" ON)
+option(ENABLE_HTTPD "HTTP streaming output plugin" ON)
+option(ENABLE_JACK "JACK output plugin" OFF)
+option(ENABLE_OPENAL "OpenAL output plugin" OFF)
+option(ENABLE_OSS "Open Sound System support" OFF)
+option(ENABLE_PIPE "Pipe output plugin" ON)
+option(ENABLE_PIPEWIRE "PipeWire support" OFF)
+option(ENABLE_PULSE "PulseAudio support" OFF)
+option(ENABLE_RECORDER "Recorder output plugin" ON)
+option(ENABLE_SHOUT "Shoutcast streaming support" OFF)
+option(ENABLE_SNAPCAST "Snapcast output plugin" ON)
+option(ENABLE_SNDIO "sndio output plugin" OFF)
+option(ENABLE_SOLARIS_OUTPUT "Solaris /dev/audio support" OFF)
+option(ENABLE_TINYALSA "tinyalsa output plugin" OFF)
+
+# Misc libraries
+option(ENABLE_DBUS "D-Bus support" OFF)
+option(ENABLE_EXPAT "Expat XML support" OFF)
+option(ENABLE_ICU "Use libicu for Unicode" OFF)
+option(ENABLE_ICONV "Use iconv() for character set conversion" OFF)
+option(ENABLE_NLOHMANN_JSON "nlohmann_json for JSON support" OFF)
+option(ENABLE_PCRE "Regular expression support (using libpcre)" OFF)
+option(ENABLE_SQLITE "SQLite database support" OFF)
+option(ENABLE_ZLIB "zlib support" OFF)
+
+set(ENABLE_ZEROCONF "auto" CACHE STRING "Zeroconf: auto/avahi/bonjour/disabled")
+set(ENABLE_UPNP_CHOICE "auto" CACHE STRING "UPnP: auto/pupnp/npupnp/disabled")
+
+# ---- Platform detection ----
+if(WIN32)
+  set(IS_WINDOWS TRUE)
+  set(IS_LINUX FALSE)
+  set(IS_ANDROID FALSE)
+  set(IS_DARWIN FALSE)
+elseif(APPLE)
+  set(IS_WINDOWS FALSE)
+  set(IS_LINUX FALSE)
+  set(IS_ANDROID FALSE)
+  set(IS_DARWIN TRUE)
+elseif(CMAKE_SYSTEM_NAME MATCHES "Linux|Android")
+  set(IS_WINDOWS FALSE)
+  set(IS_LINUX TRUE)
+  if(CMAKE_SYSTEM_NAME STREQUAL "Android")
+    set(IS_ANDROID TRUE)
+  else()
+    set(IS_ANDROID FALSE)
+  endif()
+  set(IS_DARWIN FALSE)
+else()
+  set(IS_WINDOWS FALSE)
+  set(IS_LINUX FALSE)
+  set(IS_ANDROID FALSE)
+  set(IS_DARWIN FALSE)
+endif()
+
+# ---- Compile definitions ----
+add_compile_definitions(
+  $<$<BOOL:${IS_LINUX}>:_GNU_SOURCE>
+  $<$<BOOL:${IS_ANDROID}>:ANDROID>
+)
+
+if(IS_WINDOWS)
+  add_compile_definitions(
+    WINVER=0x0600 _WIN32_WINNT=0x0600
+    UNICODE _UNICODE
+    STRICT
+    WIN32_LEAN_AND_MEAN
+    NOGDI NOBITMAP NOCOMM NOUSER
+    COM_NO_WINDOWS_H
+    _WIN32_IE=0
+  )
+endif()
+
+# ---- Compiler flags ----
+include(CheckCCompilerFlag)
+include(CheckCXXCompilerFlag)
+
+# Common warning flags
+set(MPD_C_WARN_FLAGS
+  -Wcast-qual -Wdouble-promotion -Wmissing-declarations
+  -Wmissing-prototypes -Wstrict-prototypes
+  -Wshadow -Wunused -Wvla -Wwrite-strings
+)
+
+set(MPD_CXX_WARN_FLAGS
+  -Wcast-qual -Wdouble-promotion -Wmissing-declarations
+  -Wshadow -Wunused -Wvla -Wwrite-strings
+  -Wcomma-subscript -Wextra-semi -Wmismatched-tags
+  -Woverloaded-virtual -Wsign-promo -Wsuggest-override
+  -Wvolatile -Wvirtual-inheritance
+  -Wno-missing-field-initializers
+  -Wno-non-virtual-dtor
+)
+
+# Clang-specific
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+  list(APPEND MPD_CXX_WARN_FLAGS
+    -Wunreachable-code-aggressive
+    -Wused-but-marked-unused
+    -Wcomma -Wheader-hygiene
+    -Winconsistent-missing-destructor-override
+  )
+endif()
+
+# Optimization flags
+set(MPD_CXX_OPT_FLAGS
+  -ffast-math -ftree-vectorize
+  -fno-threadsafe-statics
+  -fmerge-all-constants
+)
+
+# Non-debug flags: function-sections, data-sections
+if(NOT CMAKE_BUILD_TYPE STREQUAL "Debug")
+  list(APPEND MPD_CXX_OPT_FLAGS -ffunction-sections -fdata-sections)
+  set(MPD_C_OPT_FLAGS -ffunction-sections -fdata-sections)
+  set(MPD_LD_OPT_FLAGS -Wl,--gc-sections)
+endif()
+
+# Harden flags
+set(MPD_LD_FLAGS
+  -Wl,-z,relro
+  -Wl,-z,now
+)
+
+# Suppress bogus warnings
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU")
+  set(MPD_CXX_SUPPRESS_FLAGS
+    -Wno-stringop-overflow
+    -Wno-nan-infinity-disabled
+  )
+elseif(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+  set(MPD_CXX_SUPPRESS_FLAGS
+    -Wno-nan-infinity-disabled
+  )
+endif()
+
+# Visibility
+set(CMAKE_C_VISIBILITY_PRESET hidden)
+set(CMAKE_CXX_VISIBILITY_PRESET hidden)
+
+# Apply flags
+function(mpd_add_compile_flags target)
+  foreach(flag ${MPD_CXX_WARN_FLAGS} ${MPD_CXX_OPT_FLAGS} ${MPD_CXX_SUPPRESS_FLAGS})
+    target_compile_options(${target} PRIVATE $<$<COMPILE_LANGUAGE:CXX>:${flag}>)
+  endforeach()
+  foreach(flag ${MPD_C_WARN_FLAGS} ${MPD_C_OPT_FLAGS})
+    target_compile_options(${target} PRIVATE $<$<COMPILE_LANGUAGE:C>:${flag}>)
+  endforeach()
+  target_link_options(${target} PRIVATE ${MPD_LD_FLAGS} ${MPD_LD_OPT_FLAGS})
+endfunction()
+
+# ---- Include directories ----
+set(INC_BASE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+set(INC_BUILD ${CMAKE_CURRENT_BINARY_DIR})
+set(INC_BUILD_SRC ${CMAKE_CURRENT_BINARY_DIR}/src)
+
+# Global include paths (applied to all targets in this directory and below)
+include_directories(${INC_BASE} ${INC_BUILD} ${INC_BUILD_SRC})
+
+# ---- Package search ----
+find_program(PKG_CONFIG_EXECUTABLE pkg-config)
+if(PKG_CONFIG_EXECUTABLE)
+  set(PKG_CONFIG_USE_CMAKE_PREFIX_PATH ON)
+endif()
+
+include(FindPkgConfig)
+include(CheckIncludeFile)
+include(CheckFunctionExists)
+include(CheckSymbolExists)
+include(CheckTypeSize)
+include(CheckStructHasMember)
+
+# ---- Function checks ----
+check_function_exists(getpwnam_r HAVE_GETPWNAM_R)
+check_function_exists(fnmatch HAVE_FNMATCH)
+check_function_exists(strndup HAVE_STRNDUP)
+check_function_exists(strcasestr HAVE_STRCASESTR)
+
+if(IS_LINUX)
+  set(HAVE_PRCTL TRUE)
+endif()
+
+if(ENABLE_SYSLOG)
+  check_function_exists(syslog HAVE_SYSLOG)
+endif()
+
+if(IS_LINUX AND ENABLE_INOTIFY AND ENABLE_DATABASE)
+  set(ENABLE_INOTIFY_ACTUAL TRUE)
+else()
+  set(ENABLE_INOTIFY_ACTUAL FALSE)
+endif()
+
+# ---- Version.h generation ----
+set(SYSTEM_CONFIG_FILE_LOCATION "${CMAKE_INSTALL_SYSCONFDIR}/mpd.conf")
+set(VERSION_H_CONTENT
+  "/* Generated by cmake */\n"
+  "#pragma once\n"
+  "#define PACKAGE \"mpd\"\n"
+  "#define PACKAGE_NAME \"mpd\"\n"
+  "#define VERSION \"${PROJECT_VERSION}\"\n"
+  "#define PROTOCOL_VERSION \"${PROTOCOL_VERSION}\"\n"
+  "#define SYSTEM_CONFIG_FILE_LOCATION \"${SYSTEM_CONFIG_FILE_LOCATION}\"\n"
+)
+file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/Version.h ${VERSION_H_CONTENT})
+
+# GitVersion handling - use current git describe or fallback
+find_package(Git QUIET)
+if(Git_FOUND)
+  # Try to get git describe, but use a fallback string
+  execute_process(
+    COMMAND ${GIT_EXECUTABLE} describe --always --dirty --abbrev=7
+    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+    OUTPUT_VARIABLE GIT_DESCRIBE
+    OUTPUT_STRIP_TRAILING_WHITESPACE
+    ERROR_QUIET
+  )
+endif()
+if(NOT GIT_DESCRIBE)
+  set(GIT_DESCRIBE "v${PROJECT_VERSION}")
+endif()
+
+configure_file(
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/GitVersion.cxx.in
+  ${CMAKE_CURRENT_BINARY_DIR}/src/GitVersion.cxx
+)
+configure_file(
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/GitVersion.hxx
+  ${CMAKE_CURRENT_BINARY_DIR}/src/GitVersion.hxx
+  COPYONLY
+)
+
+# ---- Global config.h ----
+set(CONFIG_H_DEFINES
+  "PACKAGE=\"mpd\""
+  "PACKAGE_NAME=\"mpd\""
+  "VERSION=\"${PROJECT_VERSION}\""
+  "PROTOCOL_VERSION=\"${PROTOCOL_VERSION}\""
+  "SYSTEM_CONFIG_FILE_LOCATION=\"${CMAKE_INSTALL_SYSCONFDIR}/mpd.conf\""
+  "HAVE_GETPWNAM_R=${HAVE_GETPWNAM_R}"
+  "HAVE_FNMATCH=${HAVE_FNMATCH}"
+  "HAVE_STRNDUP=${HAVE_STRNDUP}"
+  "HAVE_STRCASESTR=${HAVE_STRCASESTR}"
+  "HAVE_PRCTL=${HAVE_PRCTL}"
+  "HAVE_SYSLOG=${HAVE_SYSLOG}"
+  "ENABLE_INOTIFY=${ENABLE_INOTIFY_ACTUAL}"
+)
+
+# ---- Feature detection via pkg-config ----
+macro(mpd_find_package var pkg_name)
+  string(TOUPPER ${var} VAR_UPPER)
+  if(ENABLE_${VAR_UPPER})
+    pkg_check_modules(${var} ${pkg_name})
+    if(${var}_FOUND)
+      add_compile_definitions(ENABLE_${VAR_UPPER}=1)
+    else()
+      message(STATUS "${pkg_name} not found")
+      add_compile_definitions(ENABLE_${VAR_UPPER}=0)
+    endif()
+  else()
+    add_compile_definitions(ENABLE_${VAR_UPPER}=0)
+  endif()
+endmacro()
+
+# Threads
+set(THREADS_PREFER_PTHREAD_FLAG ON)
+find_package(Threads REQUIRED)
+check_function_exists(pthread_setname_np HAVE_PTHREAD_SETNAME_NP)
+
+# fmt library (header-only in some versions, but we need the target)
+pkg_check_modules(FMT fmt)
+if(FMT_FOUND)
+  add_library(fmt::fmt INTERFACE IMPORTED)
+  set_target_properties(fmt::fmt PROPERTIES
+    INTERFACE_INCLUDE_DIRECTORIES "${FMT_INCLUDE_DIRS}"
+    INTERFACE_LINK_LIBRARIES "${FMT_LIBRARIES}"
+  )
+else()
+  message(FATAL_ERROR "fmt library not found")
+endif()
+
+# Core dependencies
+mpd_find_package(CURL libcurl)
+mpd_find_package(EXPAT expat)
+mpd_find_package(FLAC flac)
+mpd_find_package(OGG ogg)
+mpd_find_package(OPUS opus)
+mpd_find_package(VORBIS vorbis)
+mpd_find_package(VORBISENC vorbisenc)
+mpd_find_package(PCRE2 libpcre2-8)
+mpd_find_package(SQLITE3 sqlite3)
+mpd_find_package(ZLIB zlib)
+mpd_find_package(DBUS dbus-1)
+mpd_find_package(ICU_I18N icu-i18n)
+mpd_find_package(ICU_UC icu-uc)
+mpd_find_package(ALSA alsa)
+mpd_find_package(PULSE libpulse)
+mpd_find_package(PIPEWIRE libpipewire-0.3)
+mpd_find_package(JACK jack)
+mpd_find_package(OPENAL openal)
+mpd_find_package(SHOUT shout)
+mpd_find_package(NFS libnfs)
+mpd_find_package(SAMPLERATE samplerate)
+mpd_find_package(SOXR soxr)
+mpd_find_package(SNDFILE sndfile)
+mpd_find_package(CDIO_PARANOIA libcdio_paranoia)
+mpd_find_package(CHROMAPRINT libchromaprint)
+mpd_find_package(LIBSYSTEMD libsystemd)
+mpd_find_package(FFMPEG libavformat)
+mpd_find_package(AVAHI avahi-client)
+mpd_find_package(OPENMPT libopenmpt)
+mpd_find_package(MODPLUG libmodplug)
+mpd_find_package(MIKMOD libmikmod)
+mpd_find_package(SIDPLAYFP libsidplayfp)
+mpd_find_package(WILDMIDI wildmidi)
+mpd_find_package(FAAD faad2)
+mpd_find_package(TWOLAME twolame)
+mpd_find_package(SHINE shine)
+mpd_find_package(WAVPACK wavpack)
+mpd_find_package(ADPLUG adplug)
+mpd_find_package(AUDIOFILE audiofile)
+mpd_find_package(FLUIDSYNTH fluidsynth)
+mpd_find_package(GME libgme)
+mpd_find_package(TINYALSA tinyalsa)
+mpd_find_package(ZZIP zziplib)
+mpd_find_package(AO ao)
+mpd_find_package(NLOHMANN_JSON nlohmann_json)
+mpd_find_package(ISO9660 libiso9660)
+mpd_find_package(LIBMPDCLIENT libmpdclient)
+
+# ---- Find libraries without pkg-config files ----
+macro(mpd_find_library var libname desc)
+  find_library(${var}_LIBRARY ${libname})
+  if(${var}_LIBRARY)
+    add_library(${var} UNKNOWN IMPORTED)
+    set_target_properties(${var} PROPERTIES
+      IMPORTED_LOCATION "${${var}_LIBRARY}"
+    )
+  else()
+    message(STATUS "${desc} (${libname}) not found")
+  endif()
+endmacro()
+
+if(ENABLE_MAD)
+  mpd_find_library(MAD mad "MP3 decoder library")
+endif()
+if(ENABLE_MPG123)
+  mpd_find_library(MPG123 mpg123 "MPG123 library")
+endif()
+if(ENABLE_MPCDEC)
+  mpd_find_library(MPCDEC mpcdec "Musepack decoder library")
+endif()
+if(ENABLE_VGMSTREAM)
+  mpd_find_library(VGMSTREAM vgmstream "vgmstream library")
+endif()
+if(ENABLE_FAAD AND NOT FAAD_FOUND)
+  mpd_find_library(FAAD faad "FAAD library")
+endif()
+if(ENABLE_SMBCLIENT)
+  mpd_find_library(SMBCLIENT smbclient "SMB client library")
+endif()
+if(ENABLE_SNDIO)
+  mpd_find_library(SNDIO sndio "sndio library")
+endif()
+if(IS_WINDOWS)
+  mpd_find_library(WS2_32 ws2_32 "Winsock library")
+  mpd_find_library(SHLWAPI shlwapi "Shell Lightweight API")
+  mpd_find_library(WINMM winmm "Windows Multimedia")
+  mpd_find_library(KSUSER ksuser "Kernel Streaming user library")
+  mpd_find_library(OLE32 ole32 "OLE32 library")
+endif()
+
+# ---- ICU / iconv ----
+if(ICU_I18N_FOUND AND ICU_UC_FOUND)
+  set(HAVE_ICU TRUE)
+else()
+  set(HAVE_ICU FALSE)
+  if(ENABLE_ICONV)
+    pkg_check_modules(ICONV iconv)
+    if(ICONV_FOUND)
+      add_compile_definitions(HAVE_ICONV=1)
+    endif()
+  endif()
+endif()
+
+# ---- Udisks2 ----
+if(ENABLE_UDISKS AND NOT ENABLE_UDISKS_DISABLED)
+  find_package(PkgConfig)
+  pkg_check_modules(UDISKS2 udisks2)
+endif()
+
+# ---- io_uring ----
+if(IS_LINUX AND NOT IS_ANDROID AND IO_URING)
+  pkg_check_modules(URING liburing)
+  if(URING_FOUND)
+    add_compile_definitions(HAVE_URING=1)
+  endif()
+endif()
+
+# ---- UPnP (auto/pupnp/npupnp/disabled) ----
+set(ENABLE_UPNP_ACTUAL FALSE)
+if(NOT ENABLE_UPNP_CHOICE STREQUAL "disabled")
+  if(ENABLE_UPNP_CHOICE STREQUAL "pupnp" OR ENABLE_UPNP_CHOICE STREQUAL "auto")
+    pkg_check_modules(PUPNP libupnp)
+    if(PUPNP_FOUND)
+      set(ENABLE_UPNP_ACTUAL TRUE)
+      set(USING_PUPNP TRUE)
+      add_compile_definitions(USING_PUPNP=1)
+    endif()
+  endif()
+  if(NOT ENABLE_UPNP_ACTUAL AND (ENABLE_UPNP_CHOICE STREQUAL "npupnp" OR ENABLE_UPNP_CHOICE STREQUAL "auto"))
+    pkg_check_modules(NPUPNP libnpupnp)
+    if(NPUPNP_FOUND)
+      set(ENABLE_UPNP_ACTUAL TRUE)
+      add_compile_definitions(USING_PUPNP=0)
+    endif()
+  endif()
+endif()
+if(ENABLE_UPNP_ACTUAL)
+  add_compile_definitions(ENABLE_UPNP=1)
+else()
+  add_compile_definitions(ENABLE_UPNP=0)
+endif()
+
+# ---- Zeroconf (auto/avahi/bonjour/disabled) ----
+if(NOT ENABLE_ZEROCONF STREQUAL "disabled")
+  if(ENABLE_ZEROCONF STREQUAL "avahi" OR ENABLE_ZEROCONF STREQUAL "auto")
+    pkg_check_modules(AVAHI_CLIENT avahi-client)
+  endif()
+  if(NOT AVAHI_CLIENT_FOUND AND (ENABLE_ZEROCONF STREQUAL "bonjour" OR ENABLE_ZEROCONF STREQUAL "auto"))
+    # Bonjour (mdnsresponder) - macOS built-in
+    if(IS_DARWIN)
+      set(HAVE_BONJOUR TRUE)
+    endif()
+  endif()
+endif()
+
+# ---- OpenSSL ----
+find_package(OpenSSL QUIET)
+if(OpenSSL_FOUND)
+  add_compile_definitions(ENABLE_OPENSSL=1)
+endif()
+
+# ---- libmpdclient ----
+if(LIBMPDCLIENT_FOUND)
+  add_compile_definitions(ENABLE_LIBMPDCLIENT=1)
+endif()
+
+# ---- id3tag ----
+if(ENABLE_ID3TAG)
+  pkg_check_modules(ID3TAG id3tag)
+  if(ID3TAG_FOUND)
+    add_compile_definitions(ENABLE_ID3TAG=1)
+  endif()
+endif()
+
+# ---- libgcrypt (for Qobuz) ----
+if(ENABLE_QOBUZ)
+  find_package(LibGcrypt QUIET)
+  if(LIBGCRYPT_FOUND)
+    add_compile_definitions(ENABLE_GCRYPT=1)
+  elseif(NOT LIBGCRYPT_FOUND)
+    # Try manual detection
+    mpd_find_library(GCRYPT gcrypt "libgcrypt")
+  endif()
+endif()
+
+# ---- nlohmann_json ----
+if(NLOHMANN_JSON_FOUND)
+  add_compile_definitions(HAVE_NLOHMANN_JSON=1)
+endif()
+
+# ---- Windows-specific ----
+if(IS_WINDOWS)
+  # Generate Windows resource file
+  # Will be done in win32/
+endif()
+
+# ---- Configure config.h ----
+configure_file(
+  ${CMAKE_CURRENT_SOURCE_DIR}/config.h.cmake
+  ${CMAKE_CURRENT_BINARY_DIR}/config.h
+)
+
+# ---- Build targets ----
+# Include src directory tree
+add_subdirectory(src)
+
+# Test (optional)
+if(BUILD_TESTING)
+  enable_testing()
+  add_subdirectory(test)
+endif()
+
+# Fuzzer (optional)
+if(BUILD_FUZZER)
+  add_subdirectory(test/fuzzer)
+endif()
+
+# Documentation (optional)
+if(ENABLE_DOCUMENTATION)
+  add_subdirectory(doc)
+endif()
+
+# Systemd (optional)
+if(ENABLE_SYSTEMD)
+  add_subdirectory(systemd)
+endif()

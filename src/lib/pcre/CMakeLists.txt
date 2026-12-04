@@ -1,0 +1,6 @@
+if(ENABLE_PCRE)
+  add_library(pcre INTERFACE)
+  target_link_libraries(pcre INTERFACE ${PCRE2_LIBRARIES})
+  target_include_directories(pcre SYSTEM INTERFACE ${PCRE2_INCLUDE_DIRS})
+  add_compile_definitions(HAVE_PCRE=1)
+endif()
