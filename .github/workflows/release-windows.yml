@@ -1,0 +1,183 @@
+---
+# Windows release build — MSYS2 native build + portable ZIP packaging
+#
+# Modeled after gmpc-qt's windows.yml CI workflow.
+# Builds MPD on a Windows runner via MSYS2 CLANG64 (LLVM/Clang + CMake/Ninja),
+# recursively collects all DLL dependencies into a portable bundle, and
+# attaches the ZIP archive to the GitHub Release on tag pushes.
+#
+# Architecture matrix: x86_64 (CLANG64), i686 (CLANG32).
+# MSYS2 deprecated MINGW64 in favour of CLANG64 as of 2026-03-15.
+
+name: Release Windows
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write  # for gh-release upload
+
+env:
+  BUILD_TYPE: Release
+
+jobs:
+  build-windows:
+    strategy:
+      matrix:
+        arch: [x86_64, i686]
+        include:
+          - arch: x86_64
+            msystem: CLANG64
+            toolchain: clang-x86_64
+            suffix: x86_64
+          - arch: i686
+            msystem: CLANG32
+            toolchain: clang-i686
+            suffix: i686
+
+    defaults:
+      run:
+        shell: msys2 {0}
+
+    runs-on: windows-latest
+
+    steps:
+      - id: checkout
+        uses: actions/checkout@v7
+
+      - name: Setup MSYS2 / ${{ matrix.msystem }}
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: ${{ matrix.msystem }}
+          update: true
+          install: >-
+            mingw-w64-${{ matrix.toolchain }}-cc
+            mingw-w64-${{ matrix.toolchain }}-cmake
+            mingw-w64-${{ matrix.toolchain }}-ninja
+            mingw-w64-${{ matrix.toolchain }}-pkgconf
+            mingw-w64-${{ matrix.toolchain }}-fmt
+            mingw-w64-${{ matrix.toolchain }}-curl
+            mingw-w64-${{ matrix.toolchain }}-expat
+            mingw-w64-${{ matrix.toolchain }}-flac
+            mingw-w64-${{ matrix.toolchain }}-lame
+            mingw-w64-${{ matrix.toolchain }}-libogg
+            mingw-w64-${{ matrix.toolchain }}-libzip
+            mingw-w64-${{ matrix.toolchain }}-nlohmann-json
+            mingw-w64-${{ matrix.toolchain }}-openssl
+            mingw-w64-${{ matrix.toolchain }}-opus
+            mingw-w64-${{ matrix.toolchain }}-pcre2
+            mingw-w64-${{ matrix.toolchain }}-sqlite3
+            mingw-w64-${{ matrix.toolchain }}-libvorbis
+            mingw-w64-${{ matrix.toolchain }}-zlib
+            mingw-w64-${{ matrix.toolchain }}-libmad
+            mingw-w64-${{ matrix.toolchain }}-mpg123
+            mingw-w64-${{ matrix.toolchain }}-wavpack
+            mingw-w64-${{ matrix.toolchain }}-soxr
+            mingw-w64-${{ matrix.toolchain }}-libsamplerate
+            mingw-w64-${{ matrix.toolchain }}-faad2
+            mingw-w64-${{ matrix.toolchain }}-twolame
+            mingw-w64-${{ matrix.toolchain }}-shine
+            mingw-w64-${{ matrix.toolchain }}-zziplib
+            mingw-w64-${{ matrix.toolchain }}-gcrypt
+            mingw-w64-${{ matrix.toolchain }}-icu
+            mingw-w64-${{ matrix.toolchain }}-libsndfile
+            mingw-w64-${{ matrix.toolchain }}-libnfs
+            mingw-w64-${{ matrix.toolchain }}-chromaprint
+            mingw-w64-${{ matrix.toolchain }}-fluidsynth
+            mingw-w64-${{ matrix.toolchain }}-libshout
+            mingw-w64-${{ matrix.toolchain }}-ffmpeg
+            mingw-w64-${{ matrix.toolchain }}-libid3tag
+            mingw-w64-${{ matrix.toolchain }}-libopenmpt
+            mingw-w64-${{ matrix.toolchain }}-jack2
+            mingw-w64-${{ matrix.toolchain }}-libao
+            mingw-w64-${{ matrix.toolchain }}-libmpcdec
+            mingw-w64-${{ matrix.toolchain }}-libgme
+
+      - name: Configure
+        run: |
+          cmake -S "${{ github.workspace }}" -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=${{ env.BUILD_TYPE }} \
+            -DBUILD_TESTING=OFF \
+            -DENABLE_INOTIFY=OFF \
+            -DENABLE_EPOLL=OFF \
+            -DENABLE_EVENTFD=OFF \
+            -DENABLE_SIGNALFD=OFF \
+            -DENABLE_DATABASE=OFF \
+            -DENABLE_NEIGHBOR=OFF \
+            -DENABLE_DBUS=OFF \
+            -DENABLE_AVAHI=OFF \
+            -DENABLE_PULSE=OFF \
+            -DENABLE_PIPEWIRE=OFF \
+            -DENABLE_UDISKS=OFF \
+            -DENABLE_SYSTEMD_DAEMON=OFF \
+            -DENABLE_UPNP=OFF
+
+      - name: Build
+        run: ninja -C build
+
+      # Copy all non-system DLLs recursively to closure.
+      # Scans EVERY DLL in build/ (exe + plugins) and copies any
+      # missing DLL — like ldd on Linux.
+      #
+      # System DLLs (KERNEL32, …) are intentionally excluded.
+      - name: Collect DLL dependencies (recursive closure)
+        run: |
+          : > /tmp/dll_visited.txt
+          scan_dll() {
+            local dll="$1"
+            # normalise: strip leading path
+            dll="${dll##*/}"
+            case "$dll" in
+              KERNEL32*|USER32*|GDI32*|ADVAPI32*|SHELL32*|COMCTL32*| \
+              COMDLG32*|OLE32*|OLEAUT32*|WINMM*|WS2_32*|VERSION*| \
+              SHLWAPI*|IMM32*|MSVCRT*|UCRTBASE*|API-MS-WIN*|ext-ms-win*| \
+              RPCRT4*|SECUR32*|SETUPAPI*|PSAPI*|CRYPT32*|WLDAP32*| \
+              NTDLL*|BCRYPT*|IPHLPAPI*)
+                return ;;
+            esac
+            grep -qxF "$dll" /tmp/dll_visited.txt 2>/dev/null && return
+            echo "$dll" >> /tmp/dll_visited.txt
+            # locate source
+            local src=""
+            if [ -f "/${{ matrix.msystem }}/bin/$dll" ]; then
+              src="/${{ matrix.msystem }}/bin/$dll"
+            else
+              src=$(find "/${{ matrix.msystem }}" -name "$dll" -print -quit 2>/dev/null)
+            fi
+            [ -z "$src" ] && return
+            # copy if not already in build/
+            if [ ! -f "build/$dll" ]; then
+              cp "$src" build/
+            fi
+            # recurse into its imports
+            while IFS= read -r dep; do
+              scan_dll "$dep"
+            done < <(objdump -p "$src" 2>/dev/null | grep 'DLL Name' | awk '{print $NF}')
+          }
+          # 1) scan mpd.exe direct imports
+          while IFS= read -r dll; do scan_dll "$dll"; done < <(objdump -p build/src/mpd.exe | grep 'DLL Name' | awk '{print $NF}')
+          # 2) scan every DLL already in build/ (transitive)
+          find build/ -maxdepth 1 -name '*.dll' | while IFS= read -r f; do
+            scan_dll "$(basename "$f")"
+          done
+
+      # Collect everything into a portable ZIP
+      - name: Package ZIP
+        shell: pwsh
+        run: |
+          Compress-Archive -Path build/src/mpd.exe, build/*.dll -DestinationPath mpd-windows-${{ matrix.suffix }}.zip
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: mpd-windows-${{ matrix.suffix }}
+          path: mpd-windows-${{ matrix.suffix }}.zip
+
+      - name: Upload to Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v3
+        with:
+          files: mpd-windows-${{ matrix.suffix }}.zip
