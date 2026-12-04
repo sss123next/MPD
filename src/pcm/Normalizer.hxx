@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <vector>
 
 class PcmNormalizer {
 	///! Target level (on a scale of 0-32767)
@@ -18,24 +19,20 @@ class PcmNormalizer {
 	//! How much inertia ramping has
 	static constexpr int smooth = 8;
 
-        //! History of the peak values
-        int *const peaks;
+	//! History of the peak values
+	std::vector<int> peaks;
 
 	int prev_gain = 0;
 
 	std::size_t pos = 0;
-        const std::size_t bufsz;
 
 public:
 	PcmNormalizer(std::size_t history=400) noexcept
-		:peaks(new int[history]{}),
-		 bufsz(history)
+		:peaks(history, 0)
 	{
 	}
 
-	~PcmNormalizer() noexcept {
-		delete[] peaks;
-	}
+	~PcmNormalizer() noexcept = default;
 
 	void Reset() noexcept;
 

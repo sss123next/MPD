@@ -9,8 +9,8 @@
 
 Queue::Queue(unsigned _max_length) noexcept
 	:max_length(_max_length),
-	 items(new Item[max_length]),
-	 order(new unsigned[max_length]),
+	 items(_max_length),
+	 order(_max_length),
 	 id_table(max_length * HASH_MULT)
 {
 }
@@ -18,9 +18,6 @@ Queue::Queue(unsigned _max_length) noexcept
 Queue::~Queue() noexcept
 {
 	Clear();
-
-	delete[] items;
-	delete[] order;
 }
 
 LightSong
@@ -289,7 +286,7 @@ queue_sort_order_by_priority(Queue *queue,
 		return a.priority > b.priority;
 	};
 
-	std::stable_sort(queue->order + start, queue->order + end, cmp);
+	std::stable_sort(queue->order.data() + start, queue->order.data() + end, cmp);
 }
 
 void
@@ -300,7 +297,7 @@ Queue::ShuffleOrderRange(unsigned start, unsigned end) noexcept
 	assert(end <= length);
 
 	rand.AutoCreate();
-	std::shuffle(order + start, order + end, rand);
+	std::shuffle(order.data() + start, order.data() + end, rand);
 }
 
 /**

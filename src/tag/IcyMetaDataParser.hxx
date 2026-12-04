@@ -10,12 +10,13 @@
 #include <cstddef>
 #include <memory>
 #include <span>
+#include <string>
 
 class IcyMetaDataParser {
 	size_t data_size = 0, data_rest;
 
 	size_t meta_size, meta_position;
-	char *meta_data;
+	std::string meta_data;
 
 #ifdef HAVE_ICU_CONVERTER
 	std::unique_ptr<IcuConverter> icu_converter;

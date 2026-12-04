@@ -31,7 +31,7 @@ IcyMetaDataParser::Reset() noexcept
 		return;
 
 	if (data_rest == 0 && meta_size > 0)
-		delete[] meta_data;
+		meta_data.clear();
 
 	tag.reset();
 
@@ -183,7 +183,7 @@ IcyMetaDataParser::Meta(std::span<const std::byte> src) noexcept
 		/* initialize metadata reader, allocate enough
 		   memory (+1 for the null terminator) */
 		meta_position = 0;
-		meta_data = new char[meta_size + 1];
+		meta_data.assign(meta_size + 1, '\0');
 	}
 
 	assert(meta_position < meta_size);
@@ -191,7 +191,7 @@ IcyMetaDataParser::Meta(std::span<const std::byte> src) noexcept
 	if (src.size() > meta_size - meta_position)
 		src = src.first(meta_size - meta_position);
 
-	memcpy(meta_data + meta_position, src.data(), src.size());
+	memcpy(meta_data.data() + meta_position, src.data(), src.size());
 	meta_position += src.size();
 	consumed += src.size();
 
@@ -202,8 +202,8 @@ IcyMetaDataParser::Meta(std::span<const std::byte> src) noexcept
 #ifdef HAVE_ICU_CONVERTER
 				    icu_converter.get(),
 #endif
-				    {meta_data, meta_size});
-		delete[] meta_data;
+				    {meta_data.data(), meta_size});
+		meta_data.clear();
 
 		/* change back to normal data mode */
 

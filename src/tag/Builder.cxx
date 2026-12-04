@@ -34,12 +34,10 @@ TagBuilder::TagBuilder(Tag &&other) noexcept
 	   need to contact the tag pool, because all we do is move
 	   references */
 	items.reserve(other.num_items);
-	std::copy_n(other.items, other.num_items, std::back_inserter(items));
+	std::copy_n(other.items.get(), other.num_items, std::back_inserter(items));
 
 	/* discard the pointers from the Tag object */
 	other.num_items = 0;
-	delete[] other.items;
-	other.items = nullptr;
 }
 
 TagBuilder &
@@ -89,12 +87,10 @@ TagBuilder::operator=(Tag &&other) noexcept
 	   references */
 	RemoveAll();
 	items.reserve(other.num_items);
-	std::copy_n(other.items, other.num_items, std::back_inserter(items));
+	std::copy_n(other.items.get(), other.num_items, std::back_inserter(items));
 
 	/* discard the pointers from the Tag object */
 	other.num_items = 0;
-	delete[] other.items;
-	other.items = nullptr;
 
 	return *this;
 }
@@ -122,8 +118,8 @@ TagBuilder::Commit(Tag &tag) noexcept
 	const unsigned n_items = items.size();
 	assert(n_items <= MAX_ITEMS);
 	tag.num_items = n_items;
-	tag.items = new TagItem *[n_items];
-	std::copy_n(items.begin(), n_items, tag.items);
+	tag.items = std::make_unique<TagItem*[]>(n_items);
+	std::copy_n(items.begin(), n_items, tag.items.get());
 	items.clear();
 
 	/* now ensure that this object is fresh (will not delete any

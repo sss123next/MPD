@@ -11,6 +11,7 @@
 #include "pcm/CheckAudioFormat.hxx"
 #include "util/Clamp.hxx"
 #include "util/StringCompare.hxx"
+#include "util/AllocatedArray.hxx"
 #include "util/Domain.hxx"
 #include "Log.hxx"
 
@@ -120,8 +121,8 @@ class MadDecoder {
 	SongTime elapsed_time;
 	SongTime seek_time;
 	MadDecoderMuteFrame mute_frame = MadDecoderMuteFrame::NONE;
-	long *frame_offsets = nullptr;
-	mad_timer_t *times = nullptr;
+	AllocatedArray<long> frame_offsets;
+	AllocatedArray<mad_timer_t> times;
 	size_t highest_frame = 0;
 	size_t max_frames = 0;
 	size_t current_frame = 0;
@@ -184,11 +185,9 @@ private:
 
 	void AllocateBuffers() {
 		assert(max_frames > 0);
-		assert(frame_offsets == nullptr);
-		assert(times == nullptr);
 
-		frame_offsets = new long[max_frames];
-		times = new mad_timer_t[max_frames];
+		frame_offsets = AllocatedArray<long>(max_frames);
+		times = AllocatedArray<mad_timer_t>(max_frames);
 	}
 
 	[[nodiscard]] [[gnu::pure]]
@@ -794,9 +793,6 @@ MadDecoder::~MadDecoder() noexcept
 	mad_synth_finish(&synth);
 	mad_frame_finish(&frame);
 	mad_stream_finish(&stream);
-
-	delete[] frame_offsets;
-	delete[] times;
 }
 
 size_t

@@ -7,6 +7,7 @@
 #include "IdTable.hxx"
 #include "SingleMode.hxx"
 #include "ConsumeMode.hxx"
+#include "util/AllocatedArray.hxx"
 #include "util/LazyRandomEngine.hxx"
 
 #include <cassert>
@@ -65,10 +66,10 @@ struct Queue {
 	uint32_t version = 1;
 
 	/** all songs in "position" order */
-	Item *const items;
+	AllocatedArray<Item> items;
 
 	/** map order numbers to positions */
-	unsigned *const order;
+	AllocatedArray<unsigned> order;
 
 	/** map song ids to positions */
 	IdTable id_table;

@@ -33,7 +33,7 @@ struct Tag {
 	unsigned short num_items = 0;
 
 	/** an array of tag items */
-	TagItem **items = nullptr;
+	std::unique_ptr<TagItem*[]> items;
 
 	/**
 	 * Create an empty tag.
@@ -44,8 +44,7 @@ struct Tag {
 
 	Tag(Tag &&other) noexcept
 		:duration(other.duration), has_playlist(other.has_playlist),
-		 num_items(other.num_items), items(other.items) {
-		other.items = nullptr;
+		 num_items(other.num_items), items(std::move(other.items)) {
 		other.num_items = 0;
 	}
 
@@ -153,11 +152,11 @@ struct Tag {
 						   const TagItem>;
 
 	const_iterator begin() const noexcept {
-		return const_iterator{items};
+		return const_iterator{items.get()};
 	}
 
 	const_iterator end() const noexcept {
-		return const_iterator{items + num_items};
+		return const_iterator{items.get() + num_items};
 	}
 };
 

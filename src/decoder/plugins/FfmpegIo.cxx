@@ -102,5 +102,10 @@ AvioStream::Open() noexcept
 	   libavformat API documentation does not specify this, it
 	   only says that AVIOContext.buffer must be freed in the end,
 	   however no AVIOContext exists in that failure code path. */
-	return io != nullptr;
+	if (io == nullptr) {
+		av_free(buffer);
+		return false;
+	}
+
+	return true;
 }

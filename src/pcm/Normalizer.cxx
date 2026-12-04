@@ -15,7 +15,7 @@ PcmNormalizer::Reset() noexcept
 {
 	prev_gain = 0;
 	pos = 0;
-	std::fill_n(peaks, bufsz, 0);
+	std::fill(peaks.begin(), peaks.end(), 0);
 }
 
 void
@@ -41,10 +41,10 @@ PcmNormalizer::ProcessS16(int16_t *gcc_restrict dest,
                 }
 	}
 
-        pos = (pos + 1) % bufsz;
+        pos = (pos + 1) % peaks.size();
 	peaks[pos] = peakVal;
 
-	for (std::size_t i = 0; i < bufsz; i++) {
+	for (std::size_t i = 0; i < peaks.size(); i++) {
 		if (peaks[i] > peakVal)
 		{
 			peakVal = peaks[i];

@@ -4,6 +4,8 @@
 #ifndef MPD_ID_TABLE_HXX
 #define MPD_ID_TABLE_HXX
 
+#include "util/AllocatedArray.hxx"
+
 #include <cassert>
 
 /**
@@ -31,26 +33,24 @@ class IdTable {
 	 * A lookup table: the index is the id number and the value is
 	 * the position; -1 means this id is unassigned.
 	 */
-	int *const data = new int[size];
+	AllocatedArray<int> data;
 
 public:
-	explicit constexpr IdTable(unsigned _size) noexcept
-		:size(_size) {}
+	explicit IdTable(unsigned _size) noexcept
+		:size(_size), data(_size) {}
 
-	constexpr ~IdTable() noexcept {
-		delete[] data;
-	}
+	~IdTable() noexcept = default;
 
 	IdTable(const IdTable &) = delete;
 	IdTable &operator=(const IdTable &) = delete;
 
-	constexpr int IdToPosition(unsigned id) const noexcept {
+	int IdToPosition(unsigned id) const noexcept {
 		return id > 0 && id < initialized
 			? data[id]
 			: -1;
 	}
 
-	constexpr unsigned GenerateId() noexcept {
+	unsigned GenerateId() noexcept {
 		assert(next > 0);
 		assert(next <= initialized);
 
@@ -75,21 +75,21 @@ public:
 		}
 	}
 
-	constexpr unsigned Insert(unsigned position) noexcept {
+	unsigned Insert(unsigned position) noexcept {
 		unsigned id = GenerateId();
 		assert(id < initialized);
 		data[id] = position;
 		return id;
 	}
 
-	constexpr void Move(unsigned id, unsigned position) noexcept {
+	void Move(unsigned id, unsigned position) noexcept {
 		assert(id < initialized);
 		assert(data[id] >= 0);
 
 		data[id] = position;
 	}
 
-	constexpr void Erase(unsigned id) noexcept {
+	void Erase(unsigned id) noexcept {
 		assert(id < initialized);
 		assert(data[id] >= 0);
 

@@ -30,8 +30,7 @@ Tag::Clear() noexcept
 		num_items = 0;
 	}
 
-	delete[] items;
-	items = nullptr;
+	items.reset();
 }
 
 Tag::Tag(const Tag &other) noexcept
@@ -39,7 +38,7 @@ Tag::Tag(const Tag &other) noexcept
 	 num_items(other.num_items)
 {
 	if (num_items > 0) {
-		items = new TagItem *[num_items];
+		items = std::make_unique<TagItem*[]>(num_items);
 
 		const std::lock_guard protect{tag_pool_lock};
 		for (unsigned i = 0; i < num_items; i++)

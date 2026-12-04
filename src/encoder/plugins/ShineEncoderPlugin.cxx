@@ -6,6 +6,7 @@
 #include "pcm/AudioFormat.hxx"
 #include "lib/fmt/RuntimeError.hxx"
 #include "util/ByteSizes.hxx"
+#include "util/AllocatedArray.hxx"
 #include "util/DynamicFifoBuffer.hxx"
 #include "util/SpanCast.hxx"
 
@@ -28,7 +29,7 @@ class ShineEncoder final : public Encoder {
 	   https://github.com/savonet/shine/issues/11 */
 	size_t input_pos = SHINE_MAX_SAMPLES + 1;
 
-	int16_t *stereo[CHANNELS];
+	AllocatedArray<int16_t> stereo[CHANNELS];
 
 	DynamicFifoBuffer<std::byte> output_buffer{BUFFER_INIT_SIZE};
 
@@ -37,7 +38,7 @@ public:
 		:Encoder(false),
 		 audio_format(_audio_format), shine(_shine),
 		 frame_size(shine_samples_per_pass(shine)),
-		 stereo{new int16_t[frame_size], new int16_t[frame_size]}
+		 stereo{AllocatedArray<int16_t>(frame_size), AllocatedArray<int16_t>(frame_size)}
 	{}
 
 	~ShineEncoder() noexcept override {
@@ -48,8 +49,6 @@ public:
 		}
 
 		shine_close(shine);
-		delete[] stereo[0];
-		delete[] stereo[1];
 	}
 
 	bool WriteChunk(bool flush);
@@ -137,9 +136,10 @@ ShineEncoder::WriteChunk(bool flush)
 			}
 		}
 
+		int16_t *stereo_ptrs[CHANNELS] = {stereo[0].data(), stereo[1].data()};
 		int written;
 		const auto out = (const std::byte *)
-			shine_encode_buffer(shine, stereo, &written);
+			shine_encode_buffer(shine, stereo_ptrs, &written);
 
 		if (written > 0)
 			output_buffer.Append({out, std::size_t(written)});
