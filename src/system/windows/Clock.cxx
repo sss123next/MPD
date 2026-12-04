@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Copyright The Music Player Daemon Project
 
-#include "Clock.hxx"
+#include "../Clock.hxx"
 #include "time/FileTime.hxx"
 
 #include <processthreadsapi.h> // for GetProcessTimes()
