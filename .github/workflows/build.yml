@@ -12,7 +12,6 @@ on:
       - 'build/**'
       - 'doc/**'
       - 'python/**'
-      - 'subprojects/**'
       - 'systemd/**'
       - 'win32/**'
     branches:
@@ -29,7 +28,6 @@ on:
       - 'build/**'
       - 'doc/**'
       - 'python/**'
-      - 'subprojects/**'
       - 'systemd/**'
       - 'win32/**'
     branches:
@@ -50,13 +48,13 @@ jobs:
             cc: gcc-14
             cxx: g++-14
             packages: g++-14
-            meson_options:
+            cmake_options: -DCMAKE_BUILD_TYPE=Debug
           - key: clang
             os: ubuntu-24.04
             cc: clang-19
             cxx: clang++-19
             packages: clang-19
-            meson_options: --force-fallback-for=fmt,gtest
+            cmake_options: -DCMAKE_BUILD_TYPE=Debug
 
     runs-on: ${{ matrix.os }}
 
@@ -73,7 +71,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             ${{ matrix.packages }} \
-            meson \
+            cmake ninja-build \
             ccache \
             nlohmann-json3-dev \
             libfmt-dev \
@@ -113,47 +111,42 @@ jobs:
 
       - name: Configure
         run: |
-          meson setup \
-            -Ddocumentation=disabled \
-            -Dtest=true \
-            -Dsystemd=enabled \
-            -Dpcre=enabled \
-            --wrap-mode nofallback \
-            ${{ matrix.meson_options }} \
-            output/full
+          cmake -B output/full -G Ninja \
+            -DCMAKE_BUILD_TYPE=Debug \
+            -DBUILD_TESTING=ON \
+            -DENABLE_SYSTEMD=ON \
+            -DENABLE_PCRE=ON \
+            ${{ matrix.cmake_options }}
 
       - name: Build
-        run: meson compile -C output/full --verbose
+        run: ninja -C output/full
 
       - name: Unit Tests
-        run: meson test -C output/full --print-errorlogs
+        run: ctest --test-dir output/full --output-on-failure
 
       - name: Configure Mini
         run: |
-          meson setup \
-            -Dbuildtype=minsize \
-            -Dauto_features=disabled \
-            -Dtest=true \
-            -Dinotify=false -Depoll=false -Deventfd=false \
-            -Dsignalfd=false \
-            -Dtcp=false \
-            -Ddsd=false \
-            -Ddatabase=false \
-            -Dneighbor=false \
-            -Dnlohmann_json=enabled \
-            -Dcue=false \
-            -Dfifo=false \
-            -Dhttpd=false -Dpipe=false -Drecorder=false \
-            -Dsnapcast=false \
-            --wrap-mode nofallback \
-            ${{ matrix.meson_options }} \
-            output/mini
+          cmake -B output/mini -G Ninja \
+            -DCMAKE_BUILD_TYPE=MinSizeRel \
+            -DBUILD_TESTING=ON \
+            -DENABLE_INOTIFY=OFF -DENABLE_EPOLL=OFF -DENABLE_EVENTFD=OFF \
+            -DENABLE_SIGNALFD=OFF \
+            -DENABLE_TCP=OFF \
+            -DENABLE_DSD=OFF \
+            -DENABLE_DATABASE=OFF \
+            -DENABLE_NEIGHBOR=OFF \
+            -DENABLE_NLOHMANN_JSON=ON \
+            -DENABLE_CUE=OFF \
+            -DENABLE_FIFO=OFF \
+            -DENABLE_HTTPD=OFF -DENABLE_PIPE=OFF -DENABLE_RECORDER=OFF \
+            -DENABLE_SNAPCAST=OFF \
+            ${{ matrix.cmake_options }}
 
       - name: Build Mini
-        run: meson compile -C output/mini --verbose
+        run: ninja -C output/mini
 
       - name: Unit Tests Mini
-        run: meson test -C output/mini --print-errorlogs
+        run: ctest --test-dir output/mini --output-on-failure
 
   build-macos:
     strategy:
@@ -188,7 +181,7 @@ jobs:
               sqlite
               wavpack
               libmpdclient
-            meson_options: --force-fallback-for=fmt,gtest
+            cmake_options: -DCMAKE_BUILD_TYPE=Debug
 
     runs-on: ${{ matrix.os }}
 
@@ -213,46 +206,41 @@ jobs:
 
       - name: Configure
         run: |
-          meson setup \
-            -Ddocumentation=disabled \
-            -Dnlohmann_json=enabled \
-            -Dtest=true \
-            -Dpcre=enabled \
-            --wrap-mode nofallback \
-            ${{ matrix.meson_options }} \
-            output/full
+          cmake -B output/full -G Ninja \
+            -DCMAKE_BUILD_TYPE=Debug \
+            -DBUILD_TESTING=ON \
+            -DENABLE_NLOHMANN_JSON=ON \
+            -DENABLE_PCRE=ON \
+            ${{ matrix.cmake_options }}
 
       - name: Build
-        run: meson compile -C output/full --verbose
+        run: ninja -C output/full
 
       - name: Unit Tests
-        run: meson test -C output/full --print-errorlogs
+        run: ctest --test-dir output/full --output-on-failure
 
       - name: Configure Mini
         run: |
-          meson setup \
-            -Dbuildtype=minsize \
-            -Dauto_features=disabled \
-            -Dtest=true \
-            -Dinotify=false -Depoll=false -Deventfd=false \
-            -Dsignalfd=false \
-            -Dtcp=false \
-            -Ddsd=false \
-            -Ddatabase=false \
-            -Dneighbor=false \
-            -Dcue=false \
-            -Dfifo=false \
-            -Dhttpd=false -Dpipe=false -Drecorder=false \
-            -Dsnapcast=false \
-            --wrap-mode nofallback \
-            ${{ matrix.meson_options }} \
-            output/mini
+          cmake -B output/mini -G Ninja \
+            -DCMAKE_BUILD_TYPE=MinSizeRel \
+            -DBUILD_TESTING=ON \
+            -DENABLE_INOTIFY=OFF -DENABLE_EPOLL=OFF -DENABLE_EVENTFD=OFF \
+            -DENABLE_SIGNALFD=OFF \
+            -DENABLE_TCP=OFF \
+            -DENABLE_DSD=OFF \
+            -DENABLE_DATABASE=OFF \
+            -DENABLE_NEIGHBOR=OFF \
+            -DENABLE_CUE=OFF \
+            -DENABLE_FIFO=OFF \
+            -DENABLE_HTTPD=OFF -DENABLE_PIPE=OFF -DENABLE_RECORDER=OFF \
+            -DENABLE_SNAPCAST=OFF \
+            ${{ matrix.cmake_options }}
 
       - name: Build Mini
         run: meson compile -C output/mini --verbose
 
       - name: Unit Tests Mini
-        run: meson test -C output/mini --print-errorlogs
+        run: ctest --test-dir output/mini --output-on-failure
 
   build-msys2:
     strategy:
@@ -290,9 +278,8 @@ jobs:
             libsndfile:p
             libsoxr:p
             libvorbis:p
-            meson:p
-            nlohmann-json:p
             ninja:p
+            nlohmann-json:p
             opus:p
             pulseaudio:p
             shine:p
@@ -305,29 +292,28 @@ jobs:
 
       - name: Configure
         run: |
-          meson setup \
-            -Dbzip2=disabled \
-            -Dcdio_paranoia=disabled \
-            -Dchromaprint=disabled \
-            -Ddocumentation=disabled \
-            -Dfluidsynth=disabled \
-            -Dicu=disabled \
-            -Diso9660=disabled \
-            -Dmikmod=disabled \
-            -Dmpg123=disabled \
-            -Dnfs=disabled \
-            -Dnlohmann_json=enabled \
-            -Dsidplay=disabled \
-            -Dpsgplay=disabled \
-            -Dudisks=disabled \
-            -Dupnp=disabled \
-            -Dwavpack=disabled \
-            -Dzzip=disabled \
-            -Dtest=true \
-            "${{github.workspace}}/build"
+          cmake -B "${{github.workspace}}/build" -G Ninja \
+            -DCMAKE_BUILD_TYPE=Debug \
+            -DBUILD_TESTING=ON \
+            -DENABLE_BZIP2=OFF \
+            -DENABLE_CDIO_PARANOIA=OFF \
+            -DENABLE_CHROMAPRINT=OFF \
+            -DENABLE_FLUIDSYNTH=OFF \
+            -DENABLE_ICU=OFF \
+            -DENABLE_ISO9660=OFF \
+            -DENABLE_MIKMOD=OFF \
+            -DENABLE_MPG123=OFF \
+            -DENABLE_NFS=OFF \
+            -DENABLE_NLOHMANN_JSON=ON \
+            -DENABLE_SIDPLAY=OFF \
+            -DENABLE_PSGPLAY=OFF \
+            -DENABLE_UDISKS=OFF \
+            -DENABLE_UPNP=OFF \
+            -DENABLE_WAVPACK=OFF \
+            -DENABLE_ZZIP=OFF
 
       - name: Build
-        run: meson compile -C "${{github.workspace}}/build" --verbose
+        run: ninja -C "${{github.workspace}}/build"
 
       - name: Unit Tests
-        run: meson test -C "${{github.workspace}}/build" --print-errorlogs
+        run: ctest --test-dir "${{github.workspace}}/build" --output-on-failure
