@@ -101,8 +101,6 @@ jobs:
             -DENABLE_EPOLL=OFF \
             -DENABLE_EVENTFD=OFF \
             -DENABLE_SIGNALFD=OFF \
-            -DENABLE_DATABASE=OFF \
-            -DENABLE_NEIGHBOR=OFF \
             -DENABLE_DBUS=OFF \
             -DENABLE_AVAHI=OFF \
             -DENABLE_PULSE=OFF \
