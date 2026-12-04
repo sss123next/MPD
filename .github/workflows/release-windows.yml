@@ -14,8 +14,6 @@ name: Release Windows
 on:
   workflow_dispatch:
   push:
-    branches:
-      - master
     tags:
       - 'v*'
 
@@ -73,13 +71,13 @@ jobs:
             mingw-w64-${{ matrix.toolchain }}-libmad
             mingw-w64-${{ matrix.toolchain }}-mpg123
             mingw-w64-${{ matrix.toolchain }}-wavpack
-            mingw-w64-${{ matrix.toolchain }}-soxr
+            mingw-w64-${{ matrix.toolchain }}-libsoxr
             mingw-w64-${{ matrix.toolchain }}-libsamplerate
             mingw-w64-${{ matrix.toolchain }}-faad2
             mingw-w64-${{ matrix.toolchain }}-twolame
             mingw-w64-${{ matrix.toolchain }}-shine
             mingw-w64-${{ matrix.toolchain }}-zziplib
-            mingw-w64-${{ matrix.toolchain }}-gcrypt
+            mingw-w64-${{ matrix.toolchain }}-libgcrypt
             mingw-w64-${{ matrix.toolchain }}-icu
             mingw-w64-${{ matrix.toolchain }}-libsndfile
             mingw-w64-${{ matrix.toolchain }}-libnfs
