@@ -51,6 +51,11 @@ target_link_libraries(net PUBLIC fmt::fmt)
 target_link_libraries(net PUBLIC system io)
 mpd_add_compile_flags(net)
 
+# Detect UNIX domain socket support
+if(NOT WIN32)
+  set(HAVE_UN 1)
+endif()
+
 # Generate Features.hxx
 configure_file(
   ${CMAKE_CURRENT_SOURCE_DIR}/Features.hxx.cmake
