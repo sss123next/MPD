@@ -42,5 +42,17 @@
 
 ---
 **Прогресс:** Все 6 этапов завершены. Проект собирается cmake+ninja на Linux,
-с базовой поддержкой Windows (юникодный вывод, имена тредов).
+с полной поддержкой Windows (юникодный вывод, имена тредов, GitHub CI).
+
+## Windows CI
+
+- ✅ `release-windows.yml` — нативная сборка MSYS2/CLANG64 + ZIP-паковка DLL
+- ✅ Триггеры: push тэга `v*` → сборка + загрузка в GitHub Release
+- ✅ Исправлены регрессии Meson→CMake: `HAVE_UN`, `ENABLE_WINMM_OUTPUT`,
+    `-Wl,-z,relro` на Windows LLD, недостающие линковки (win32, output_plugins)
+
+**Известные проблемы:**
+- `python/build/` — содержит мёртвый код meson-инфраструктуры
+- `win32/configure.py`, `android/configure.py` — переписаны, указывают на cmake
+- Android-сборка не портирована на cmake (нужен NDK toolchain)
 

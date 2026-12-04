@@ -3,7 +3,7 @@
 #pragma once
 
 #define HAVE_TCP @ENABLE_TCP@
-#define HAVE_IPV6 @HAVE_IPV6@
+#cmakedefine HAVE_IPV6
 #cmakedefine HAVE_UN
 
 #cmakedefine HAVE_STRUCT_UCRED

@@ -56,6 +56,14 @@ if(NOT WIN32)
   set(HAVE_UN 1)
 endif()
 
+# Detect IPv6 support
+include(CheckSymbolExists)
+if(WIN32)
+  check_symbol_exists(AF_INET6 "winsock2.h" HAVE_IPV6)
+else()
+  check_symbol_exists(AF_INET6 "sys/socket.h" HAVE_IPV6)
+endif()
+
 # Generate Features.hxx
 configure_file(
   ${CMAKE_CURRENT_SOURCE_DIR}/Features.hxx.cmake

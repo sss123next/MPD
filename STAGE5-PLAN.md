@@ -109,6 +109,21 @@ Already used in `PlaylistFile.cxx` under `#ifdef _WIN32` for playlist name valid
 
 `LogBackend.cxx` line 161 already has `#ifdef _WIN32` with `fflush(stderr)`. Status: **OK**.
 
+### 5.3.10 CMake regressions found during MSYS2/CLANG64 CI build
+
+The Meson→CMake port (Stage 3) introduced several regressions on Windows.
+The following were fixed during CI bringup:
+
+| # | Файл | Проблема | Фикс |
+|---|------|----------|------|
+| 1 | `Features.hxx.cmake` + `net/CMakeLists.txt` | `HAVE_UN` не детектился → весь код UNIX-сокетов пытался компилироваться на Windows | `#cmakedefine HAVE_UN` + `set(HAVE_UN 1)` на не-Windows |
+| 2 | `output/CMakeLists.txt` | `ENABLE_WINMM_OUTPUT`/`ENABLE_WASAPI_OUTPUT` не установлены | `set(ENABLE_WINMM_OUTPUT 1)` / `WASAPI` для Windows |
+| 3 | `CMakeLists.txt` | `-Wl,-z,relro -Wl,-z,now` — ELF-флаги, LLD на Windows их не поддерживает | Обёрнуты в `if(NOT IS_WINDOWS)` |
+| 4 | `output/plugins/CMakeLists.txt` | `win32` библиотека не линковалась к `output_plugins` (нужна для `HRESULTToString`) | Добавлен `win32` в `target_link_libraries` |
+| 5 | `mixer/plugins/WinmmMixerPlugin.cxx` | `#include <windows.h>` после `#include <mmsystem.h>` (CLANG64 требует обратного порядка) | Инклюды переставлены |
+| 6 | `system/windows/Clock.cxx` | `#include "Clock.hxx"` искал в `windows/`, а заголовок в `system/` | Исправлен на `"../Clock.hxx"` |
+| 7 | `output/Features.h.cmake` | `HAVE_IPV6` — та же проблема, что и `HAVE_UN` | `#cmakedefine HAVE_IPV6` + `check_symbol_exists` |
+
 ## Summary of Changes
 
 | # | File | Change | Reason |
