@@ -6,10 +6,10 @@
 
 #include "Type.hxx" // IWYU pragma: export
 #include "Item.hxx" // IWYU pragma: export
+#include "Items.hxx"
 #include "Chrono.hxx"
 #include "util/DereferenceIterator.hxx"
 
-#include <memory>
 #include <utility>
 
 /**
@@ -29,11 +29,14 @@ struct Tag {
 	 */
 	bool has_playlist = false;
 
-	/** the total number of tag items in the #items array */
-	unsigned short num_items = 0;
-
-	/** an array of tag items */
-	std::unique_ptr<TagItem*[]> items;
+	/**
+	 * A reference-counted array of #TagItem pointers.
+	 *
+	 * Multiple #Tag objects can share the same #TagItems
+	 * instance, avoiding redundant allocations and tag_pool
+	 * refcount operations when copying tags.
+	 */
+	TagItems *items_array = nullptr;
 
 	/**
 	 * Create an empty tag.
@@ -44,9 +47,7 @@ struct Tag {
 
 	Tag(Tag &&other) noexcept
 		:duration(other.duration), has_playlist(other.has_playlist),
-		 num_items(other.num_items), items(std::move(other.items)) {
-		other.num_items = 0;
-	}
+		 items_array(std::exchange(other.items_array, nullptr)) {}
 
 	/**
 	 * Free the tag object and all its items.
@@ -71,8 +72,26 @@ struct Tag {
 	 * array.
 	 */
 	void MoveItemsFrom(Tag &&other) noexcept {
-		std::swap(items, other.items);
-		std::swap(num_items, other.num_items);
+		std::swap(items_array, other.items_array);
+	}
+
+	/**
+	 * Returns the number of tag items.
+	 */
+	unsigned GetNumItems() const noexcept {
+		return items_array != nullptr
+			? items_array->num_items
+			: 0;
+	}
+
+	/**
+	 * Returns the raw array of tag item pointers, or nullptr if
+	 * the tag is empty.
+	 */
+	TagItem *const *GetItems() const noexcept {
+		return items_array != nullptr
+			? items_array->items
+			: nullptr;
 	}
 
 	/**
@@ -80,7 +99,7 @@ struct Tag {
 	 * the "duration" attribute.
 	 */
 	bool IsEmpty() const noexcept {
-		return num_items == 0;
+		return GetNumItems() == 0;
 	}
 
 	/**
@@ -152,11 +171,14 @@ struct Tag {
 						   const TagItem>;
 
 	const_iterator begin() const noexcept {
-		return const_iterator{items.get()};
+		return const_iterator{GetItems()};
 	}
 
 	const_iterator end() const noexcept {
-		return const_iterator{items.get() + num_items};
+		const auto *p = GetItems();
+		return const_iterator{p != nullptr
+				     ? p + GetNumItems()
+				     : nullptr};
 	}
 };
 

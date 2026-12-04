@@ -2,12 +2,12 @@
 // Copyright The Music Player Daemon Project
 
 #include "Pool.hxx"
+#include "Arena.hxx"
 #include "Item.hxx"
 #include "util/Cast.hxx"
 #include "util/djb_hash.hxx"
 #include "util/IntrusiveHashSet.hxx"
 #include "util/SpanCast.hxx"
-#include "util/VarSize.hxx"
 
 #include <array>
 #include <cassert>
@@ -15,6 +15,14 @@
 #include <limits>
 
 Mutex tag_pool_lock;
+
+/**
+ * Global arena for #TagPoolItem allocations.  This eliminates the
+ * per-allocation overhead and fragmentation of individual malloc()
+ * calls, which is significant for libraries with tens of thousands of
+ * unique tag strings.
+ */
+static TagPoolArena tag_arena;
 
 struct TagPoolKey {
 	std::string_view value;
@@ -70,11 +78,10 @@ TagPoolItem *
 TagPoolItem::Create(TagType type,
 		    std::string_view value) noexcept
 {
-	TagPoolItem *dummy;
-	return NewVarSize<TagPoolItem>(sizeof(dummy->item.value),
-				       value.size() + 1,
-				       type,
-				       value);
+	const size_t size = sizeof(TagPoolItem) - sizeof(item.value) +
+		value.size() + 1;
+	void *mem = tag_arena.Allocate(size);
+	return new(mem) TagPoolItem(type, value);
 }
 
 static IntrusiveHashSet<TagPoolItem, 16384,
@@ -136,5 +143,9 @@ tag_pool_put_item(TagItem *item) noexcept
 		return;
 
 	tag_pool.erase(tag_pool.iterator_to(*pool_item));
-	DeleteVarSize(pool_item);
+	/* Memory is not freed back to the OS here — the arena
+	   allocator manages blocks in bulk.  This avoids the
+	   per-allocation overhead and fragmentation of individual
+	   free() calls.  The arena persists for MPD's lifetime, and
+	   its blocks are reclaimed on process exit. */
 }

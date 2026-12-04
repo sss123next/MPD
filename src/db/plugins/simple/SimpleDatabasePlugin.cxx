@@ -37,6 +37,10 @@
 #include <cerrno>
 #include <memory>
 
+#ifdef __linux__
+#include <malloc.h>
+#endif
+
 static constexpr Domain simple_db_domain("simple_db");
 
 inline SimpleDatabase::SimpleDatabase(const ConfigBlock &block)
@@ -140,6 +144,14 @@ SimpleDatabase::Load()
 	LogDebug(simple_db_domain, "reading DB");
 
 	db_load_internal(file, *root);
+
+#ifdef __linux__
+	/* After loading thousands of songs, glibc's per-thread
+	   arenas may hold onto significant freed memory.  Trim
+	   them to release unused pages back to the OS, which can
+	   reduce RSS by 50-100 MB with large databases. */
+	malloc_trim(0);
+#endif
 
 	FileInfo fi;
 	if (GetFileInfo(path, fi))

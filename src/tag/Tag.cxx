@@ -6,13 +6,14 @@
 #include "Builder.hxx"
 
 #include <cassert>
+#include <utility>
 
 bool
 Tag::operator==(const Tag &other) const noexcept {
 	return (this == &other) ? true :
 		duration == other.duration
 		&& has_playlist == other.has_playlist
-		&& num_items == other.num_items
+		&& GetNumItems() == other.GetNumItems()
 		&& std::equal(begin(), end(), other.begin(), other.end());
 }
 
@@ -22,27 +23,18 @@ Tag::Clear() noexcept
 	duration = SignedSongTime::Negative();
 	has_playlist = false;
 
-	if (num_items > 0) {
-		assert(items != nullptr);
-		const std::lock_guard protect{tag_pool_lock};
-		for (unsigned i = 0; i < num_items; ++i)
-			tag_pool_put_item(items[i]);
-		num_items = 0;
+	if (items_array != nullptr) {
+		items_array->Unref();
+		items_array = nullptr;
 	}
-
-	items.reset();
 }
 
 Tag::Tag(const Tag &other) noexcept
-	:duration(other.duration), has_playlist(other.has_playlist),
-	 num_items(other.num_items)
+	:duration(other.duration), has_playlist(other.has_playlist)
 {
-	if (num_items > 0) {
-		items = std::make_unique<TagItem*[]>(num_items);
-
-		const std::lock_guard protect{tag_pool_lock};
-		for (unsigned i = 0; i < num_items; i++)
-			items[i] = tag_pool_dup_item(other.items[i]);
+	if (other.items_array != nullptr) {
+		items_array = other.items_array;
+		items_array->Ref();
 	}
 }
 

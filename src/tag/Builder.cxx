@@ -18,12 +18,12 @@
 TagBuilder::TagBuilder(const Tag &other) noexcept
 	:duration(other.duration), has_playlist(other.has_playlist)
 {
-	const std::size_t n = other.num_items;
+	const std::size_t n = other.GetNumItems();
 	if (n > 0) {
-		items.reserve(other.num_items);
+		items.reserve(n);
 		const std::lock_guard protect{tag_pool_lock};
 		for (std::size_t i = 0; i != n; ++i)
-			items.push_back(tag_pool_dup_item(other.items[i]));
+			items.push_back(tag_pool_dup_item(other.GetItems()[i]));
 	}
 }
 
@@ -33,11 +33,12 @@ TagBuilder::TagBuilder(Tag &&other) noexcept
 	/* move all TagItem pointers from the Tag object; we don't
 	   need to contact the tag pool, because all we do is move
 	   references */
-	items.reserve(other.num_items);
-	std::copy_n(other.items.get(), other.num_items, std::back_inserter(items));
+	const std::size_t n = other.GetNumItems();
+	items.reserve(n);
+	std::copy_n(other.GetItems(), n, std::back_inserter(items));
 
 	/* discard the pointers from the Tag object */
-	other.num_items = 0;
+	other.Clear();
 }
 
 TagBuilder &
@@ -86,11 +87,12 @@ TagBuilder::operator=(Tag &&other) noexcept
 	   need to contact the tag pool, because all we do is move
 	   references */
 	RemoveAll();
-	items.reserve(other.num_items);
-	std::copy_n(other.items.get(), other.num_items, std::back_inserter(items));
+	const std::size_t n = other.GetNumItems();
+	items.reserve(n);
+	std::copy_n(other.GetItems(), n, std::back_inserter(items));
 
 	/* discard the pointers from the Tag object */
-	other.num_items = 0;
+	other.Clear();
 
 	return *this;
 }
@@ -117,9 +119,9 @@ TagBuilder::Commit(Tag &tag) noexcept
 	   object */
 	const unsigned n_items = items.size();
 	assert(n_items <= MAX_ITEMS);
-	tag.num_items = n_items;
-	tag.items = std::make_unique<TagItem*[]>(n_items);
-	std::copy_n(items.begin(), n_items, tag.items.get());
+	auto *a = TagItems::Create(n_items);
+	std::copy_n(items.begin(), n_items, a->items);
+	tag.items_array = a;
 	items.clear();
 
 	/* now ensure that this object is fresh (will not delete any
@@ -157,7 +159,7 @@ TagBuilder::Complement(const Tag &other) noexcept
 
 	has_playlist |= other.has_playlist;
 
-	const std::size_t n = other.num_items;
+	const std::size_t n = other.GetNumItems();
 	if (n > 0) {
 		/* build a table of tag types that were already present in
 		   this object, which will not be copied from #other */
@@ -168,9 +170,10 @@ TagBuilder::Complement(const Tag &other) noexcept
 
 		items.reserve(items.size() + n);
 
+		const auto *other_items = other.GetItems();
 		const std::lock_guard protect{tag_pool_lock};
 		for (std::size_t i = 0; i != n && items.size() < MAX_ITEMS; ++i) {
-			TagItem *item = other.items[i];
+			TagItem *item = other_items[i];
 			if (!present[item->type])
 				items.push_back(tag_pool_dup_item(item));
 		}
