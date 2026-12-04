@@ -52,7 +52,5 @@
     `-Wl,-z,relro` на Windows LLD, недостающие линковки (win32, output_plugins)
 
 **Известные проблемы:**
-- `python/build/` — содержит мёртвый код meson-инфраструктуры
-- `win32/configure.py`, `android/configure.py` — переписаны, указывают на cmake
 - Android-сборка не портирована на cmake (нужен NDK toolchain)
 
