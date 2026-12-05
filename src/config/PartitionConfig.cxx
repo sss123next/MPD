@@ -20,4 +20,6 @@ PartitionConfig::PartitionConfig(const ConfigData &config)
 
 	queue.lazy_queue =
 		config.GetBool(ConfigOption::LAZY_QUEUE, false);
+	queue.max_loaded_songs =
+		config.GetUnsigned(ConfigOption::MAX_LOADED_SONGS, 0);
 }

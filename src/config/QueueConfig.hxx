@@ -16,4 +16,11 @@ struct QueueConfig {
 	 * each song's metadata.
 	 */
 	bool lazy_queue = false;
+
+	/**
+	 * Maximum number of songs loaded in memory at once when
+	 * lazy_queue is enabled.  0 means unlimited (load all
+	 * accessed songs permanently).
+	 */
+	unsigned max_loaded_songs = 0;
 };

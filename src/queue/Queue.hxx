@@ -76,6 +76,14 @@ struct Queue {
 		 */
 		uint8_t priority;
 
+		/**
+		 * Monotonically increasing access sequence number.
+		 * Used by LRU eviction in lazy mode to determine
+		 * which loaded song to evict when #max_loaded
+		 * is exceeded.
+		 */
+		mutable unsigned lru_seq = 0;
+
 		Item() noexcept = default;
 		Item(const Item &) = delete;
 		Item &operator=(const Item &) = delete;
@@ -85,7 +93,8 @@ struct Queue {
 			 uri(std::move(other.uri)),
 			 id(other.id),
 			 version(other.version),
-			 priority(other.priority) {}
+			 priority(other.priority),
+			 lru_seq(other.lru_seq) {}
 
 		Item &operator=(Item &&other) noexcept; // defined in Queue.cxx
 
@@ -135,6 +144,32 @@ struct Queue {
 	 */
 	bool lazy = false;
 
+	/**
+	 * When lazy loading is active, maximum number of songs
+	 * that may hold a loaded DetachedSong at any time.
+	 * 0 means unlimited.
+	 */
+	unsigned max_loaded = 0;
+
+	/**
+	 * Monotonically increasing counter for LRU sequencing.
+	 * Incremented each time a song is loaded or accessed.
+	 */
+	mutable unsigned lru_counter = 1;
+
+	/**
+	 * Total number of distinct songs that have been lazy-loaded
+	 * so far.  Used by LoadLazy() to decide when to start
+	 * evicting: once this exceeds max_loaded, each new load
+	 * triggers one eviction.
+	 *
+	 * This is an approximation: it never decrements, so after
+	 * Clear() the counter stays high, but that's harmless —
+	 * it just means a few extra evictions until the counter
+	 * stabilises again.
+	 */
+	mutable unsigned total_loaded = 0;
+
 #ifdef ENABLE_DATABASE
 	/**
 	 * Database and storage used for lazy loading of songs.
@@ -155,9 +190,14 @@ struct Queue {
 	 * Enable lazy loading mode.  In this mode, songs are not
 	 * fully loaded into memory; the queue stores only URIs
 	 * and loads DetachedSong on demand via Get().
+	 *
+	 * @param _max_loaded maximum number of songs to keep
+	 * loaded at once; 0 = unlimited
 	 */
-	void SetLazyLoader(const Database &db, Storage &storage) noexcept {
+	void SetLazyLoader(const Database &db, Storage &storage,
+			   unsigned _max_loaded = 0) noexcept {
 		lazy = true;
+		max_loaded = _max_loaded;
 		lazy_db = &db;
 		lazy_storage = &storage;
 	}

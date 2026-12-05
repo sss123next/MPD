@@ -138,7 +138,8 @@ Partition::SetupLazyQueue() noexcept
 	if (storage == nullptr)
 		return;
 
-	playlist.queue.SetLazyLoader(*db, *storage);
+	playlist.queue.SetLazyLoader(*db, *storage,
+				   config.queue.max_loaded_songs);
 }
 
 void

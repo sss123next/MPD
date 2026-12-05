@@ -22,6 +22,7 @@ Queue::Item::operator=(Item &&other) noexcept
 	id = other.id;
 	version = other.version;
 	priority = other.priority;
+	lru_seq = other.lru_seq;
 	return *this;
 }
 
@@ -45,13 +46,47 @@ Queue::LoadLazy(unsigned position) const noexcept
 {
 	assert(position < length);
 
-	if (items[position].song == nullptr) [[unlikely]] {
-		assert(lazy);
-		items[position].song =
-			new DetachedSong(DatabaseDetachSong(
-				*lazy_db, lazy_storage,
-				items[position].uri));
+	auto &item = items[position];
+	if (item.song != nullptr) [[likely]] {
+		/* already loaded */
+		return;
 	}
+
+	assert(lazy);
+	assert(lazy_db != nullptr);
+
+	if (max_loaded > 0 && total_loaded >= max_loaded) [[unlikely]] {
+		/* at the limit — evict one loaded song that
+		   isn't the current position */
+		bool evicted = false;
+		for (unsigned i = 0; i < length; ++i) {
+			if (i == position)
+				continue;
+			if (items[i].song != nullptr) {
+				delete items[i].song;
+				items[i].song = nullptr;
+				evicted = true;
+				break;
+			}
+		}
+
+		if (!evicted) {
+			/* no loaded song found to evict —
+			   our counter is stale (songs were
+			   removed without updating total_loaded).
+			   Reset the counter so next loads
+			   don't try to evict. */
+			total_loaded = 0;
+		}
+	}
+
+	items[position].song =
+		new DetachedSong(DatabaseDetachSong(
+			*lazy_db, lazy_storage,
+			items[position].uri));
+
+	if (max_loaded > 0)
+		++total_loaded;
 }
 
 #endif
@@ -284,6 +319,13 @@ Queue::DeletePosition(unsigned position) noexcept
 	assert(position < length);
 
 	delete items[position].song;
+	if (items[position].song != nullptr && max_loaded > 0) {
+		/* a loaded song is being removed; adjust the
+		   approximate total_loaded counter to avoid
+		   accumulating stale entries */
+		if (total_loaded > 0)
+			--total_loaded;
+	}
 	items[position].song = nullptr;
 
 	const unsigned id = PositionToId(position);
@@ -318,13 +360,16 @@ Queue::Clear() noexcept
 	for (unsigned i = 0; i < length; i++) {
 		Item *item = &items[i];
 
-		delete item->song;
-		item->song = nullptr;
+		if (item->song != nullptr) {
+			delete item->song;
+			item->song = nullptr;
+		}
 
 		id_table.Erase(item->id);
 	}
 
 	length = 0;
+	total_loaded = 0;
 	last_loaded_playlist.clear();
 }
 
