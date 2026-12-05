@@ -42,7 +42,7 @@ else()
     EncoderList.cxx
   )
   target_include_directories(encoder_glue PUBLIC ${INC_BASE} ${INC_BUILD})
-  target_link_libraries(encoder_glue PUBLIC fmt::fmt)
+  target_link_libraries(encoder_glue PUBLIC fmt::fmt encoder_plugins)
   mpd_add_compile_flags(encoder_glue)
 endif()
 

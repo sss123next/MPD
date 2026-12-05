@@ -274,7 +274,10 @@ target_include_directories(mpd PRIVATE ${INC_BASE} ${INC_BUILD})
 mpd_add_compile_flags(mpd)
 
 # Link all module libraries
+# Use --start-group/--end-group around all static libs to handle
+# circular references between output_plugins and encoder libs.
 target_link_libraries(mpd PRIVATE
+  -Wl,--start-group
   cmdline
   basic
   config
@@ -289,10 +292,13 @@ target_link_libraries(mpd PRIVATE
   input_glue
   archive_glue
   archive_api
+  encoder_glue
+  encoder_plugins
   output_glue
+  output_registry
+  output_plugins
   mixer_glue
   decoder_glue
-  encoder_glue
   playlist_glue
   db_glue
   db_plugins
@@ -310,6 +316,7 @@ target_link_libraries(mpd PRIVATE
   filter_glue
   filter_api
   filter_plugins
+  -Wl,--end-group
   memory
   fmt_helpers
   fmt::fmt
