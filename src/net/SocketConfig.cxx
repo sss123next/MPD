@@ -145,27 +145,51 @@ SocketConfig::Create(int type) const
 		fchmod(fd.Get(), mode);
 #endif
 
+#ifdef HAVE_UN
+	if (local_path != nullptr) {
+		/* SO_REUSEADDR on Linux allows multiple Unix domain
+		   sockets to bind the same path.  Because MPD always
+		   sets SO_REUSEADDR, a second instance's bind() will
+		   not fail with EADDRINUSE — instead both instances
+		   would listen on the same socket.  To detect this,
+		   we proactively connect to the socket path before
+		   bind().  If the connect succeeds, another instance
+		   is already running. */
+		struct stat st;
+		if (lstat(local_path, &st) == 0 && S_ISSOCK(st.st_mode)) {
+			UniqueSocketDescriptor probe;
+			if (probe.CreateNonBlock(AF_LOCAL, type, 0) &&
+			    probe.Connect(bind_address)) {
+				/* someone is listening — refuse */
+				throw FmtRuntimeError(
+				    "Another MPD instance is already running on {}",
+				    bind_address);
+			}
+			/* connect failed (ECONNREFUSED etc.) —
+			   stale socket; unlink it below */
+
+			probe.Close();
+			unlink(local_path);
+		}
+	}
+#endif
+
 	if (!fd.Bind(bind_address)) {
 		const auto error = GetSocketError();
 
 		if (IsSocketErrorAddressInUse(error)) {
 #ifdef HAVE_UN
 			if (local_path != nullptr) {
-				if (/* don't delete files which are not
-					sockets, and don't steal the
-					socket of a running process */
-				    !IsStaleLocalSocket(local_path,
+				/* If we reach here, it means our
+				   pre-bind check missed a concurrent
+				   bind.  Double-check staleness. */
+				if (!IsStaleLocalSocket(local_path,
 							bind_address,
-							type)) {
-					/* socket is in use by a running
-					   process — another MPD instance */
+							type))
 					throw FmtRuntimeError(
 					    "Another MPD instance is already running on {}",
 					    bind_address);
-				}
 
-				/* delete the old (non-abstract) socket
-				   file and try again */
 				unlink(local_path);
 
 				if (fd.Bind(bind_address))
@@ -173,8 +197,6 @@ SocketConfig::Create(int type) const
 			}
 #endif
 
-			/* TCP or abstract socket — port/protocol
-			   already in use by another process */
 			throw FmtSocketError(error,
 					     "Failed to bind to {}: address already in use"
 					     " (another process is already listening)",
@@ -186,7 +208,6 @@ SocketConfig::Create(int type) const
 
 #ifdef HAVE_UN
 	bound:
-		/* success after deleting stale socket */
 		;
 #endif
 	}
