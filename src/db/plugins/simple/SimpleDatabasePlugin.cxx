@@ -198,8 +198,12 @@ SimpleDatabase::Open()
 		}
 	} else {
 		/* low memory mode: load on first access.
-		   Just verify the file exists. */
+		   Just verify the file exists.  Stat the file
+		   so FileExists() returns the correct result. */
 		try {
+			FileInfo fi;
+			if (GetFileInfo(path, fi))
+				mtime = fi.GetModificationTime();
 			Check();
 		} catch (...) {
 			/* if there's no file yet, that's OK --
@@ -241,6 +245,13 @@ SimpleDatabase::Unload() noexcept
 	loaded = false;
 
 	LogDebug(simple_db_domain, "unloaded database from memory");
+
+#ifdef __linux__
+	/* After unloading the database tree (potentially 50-100 MiB
+	   of Directory+Song+Tag objects), release unused heap pages
+	   back to the OS so RSS drops correspondingly. */
+	malloc_trim(0);
+#endif
 }
 
 void
@@ -410,7 +421,11 @@ SimpleDatabase::GetStats(const DatabaseSelection &selection) const
 void
 SimpleDatabase::Save()
 {
-	LoadIfNeeded();
+	if (!updating.load(std::memory_order_relaxed))
+		/* outside an update, ensure the database is
+		   loaded before saving; during an update the
+		   tree is already populated by Walk() */
+		LoadIfNeeded();
 	{
 		const ScopeDatabaseLock protect;
 

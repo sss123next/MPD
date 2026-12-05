@@ -23,6 +23,7 @@
 #include "playlist/Print.hxx"
 #include "TimePrint.hxx"
 #include "client/Client.hxx"
+#include "uri/Extract.hxx"
 #include "client/Response.hxx"
 #include "fs/AllocatedPath.hxx"
 #include "time/ChronoUtil.hxx"
@@ -102,10 +103,20 @@ handle_load(Client &client, Request args, [[maybe_unused]] Response &r)
 				 instance.GetStoredPlaylists(),
 				 loader);
 
-	/* invoke the RemoteTagScanner on all newly added songs */
+	/* invoke the RemoteTagScanner on all newly added songs
+	   that have a URI scheme (e.g. http://).  Local database
+	   songs are skipped - they don't have a scheme and the
+	   lazy metadata is sufficient.  Important: we read the
+	   URI directly from the queue item to avoid triggering
+	   LoadLazy() on every song, which would be extremely
+	   slow for large playlists and could cause client
+	   timeouts. */
 	const unsigned new_size = playlist.GetLength();
-	for (unsigned i = old_size; i < new_size; ++i)
-		instance.LookupRemoteTag(playlist.queue.Get(i).GetRealURI());
+	for (unsigned i = old_size; i < new_size; ++i) {
+		const auto &item = playlist.queue.GetOrderItem(i);
+		if (UriHasScheme(item.uri))
+			instance.LookupRemoteTag(item.uri);
+	}
 
 	if (position < old_size) {
 		const RangeArg move_range{old_size, new_size};

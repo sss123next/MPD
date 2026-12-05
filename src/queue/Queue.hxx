@@ -8,15 +8,16 @@
 #include "IdTable.hxx"
 #include "SingleMode.hxx"
 #include "ConsumeMode.hxx"
-#include "util/AllocatedArray.hxx"
+#include "song/DetachedSong.hxx"
 #include "util/LazyRandomEngine.hxx"
 
 #include <cassert>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
 #include <utility>
-#include <utility>
+#include <vector>
 
 struct LightSong;
 class Database;
@@ -76,14 +77,6 @@ struct Queue {
 		 */
 		uint8_t priority;
 
-		/**
-		 * Monotonically increasing access sequence number.
-		 * Used by LRU eviction in lazy mode to determine
-		 * which loaded song to evict when #max_loaded
-		 * is exceeded.
-		 */
-		mutable unsigned lru_seq = 0;
-
 		Item() noexcept = default;
 		Item(const Item &) = delete;
 		Item &operator=(const Item &) = delete;
@@ -93,8 +86,7 @@ struct Queue {
 			 uri(std::move(other.uri)),
 			 id(other.id),
 			 version(other.version),
-			 priority(other.priority),
-			 lru_seq(other.lru_seq) {}
+			 priority(other.priority) {}
 
 		Item &operator=(Item &&other) noexcept; // defined in Queue.cxx
 
@@ -111,10 +103,10 @@ struct Queue {
 	uint32_t version = 1;
 
 	/** all songs in "position" order */
-	AllocatedArray<Item> items;
+	std::vector<Item> items;
 
 	/** map order numbers to positions */
-	AllocatedArray<unsigned> order;
+	std::vector<unsigned> order;
 
 	/** map song ids to positions */
 	IdTable id_table;
@@ -148,27 +140,12 @@ struct Queue {
 	 * When lazy loading is active, maximum number of songs
 	 * that may hold a loaded DetachedSong at any time.
 	 * 0 means unlimited.
+	 *
+	 * This is a soft limit enforced by EvictExcess(),
+	 * not during LoadLazy(), to avoid slowing down
+	 * bulk playlist queries.
 	 */
 	unsigned max_loaded = 0;
-
-	/**
-	 * Monotonically increasing counter for LRU sequencing.
-	 * Incremented each time a song is loaded or accessed.
-	 */
-	mutable unsigned lru_counter = 1;
-
-	/**
-	 * Total number of distinct songs that have been lazy-loaded
-	 * so far.  Used by LoadLazy() to decide when to start
-	 * evicting: once this exceeds max_loaded, each new load
-	 * triggers one eviction.
-	 *
-	 * This is an approximation: it never decrements, so after
-	 * Clear() the counter stays high, but that's harmless —
-	 * it just means a few extra evictions until the counter
-	 * stabilises again.
-	 */
-	mutable unsigned total_loaded = 0;
 
 #ifdef ENABLE_DATABASE
 	/**
@@ -192,7 +169,9 @@ struct Queue {
 	 * and loads DetachedSong on demand via Get().
 	 *
 	 * @param _max_loaded maximum number of songs to keep
-	 * loaded at once; 0 = unlimited
+	 * loaded at once; 0 = unlimited.  This is a soft limit
+	 * enforced by EvictExcess(), not during Get(), to avoid
+	 * slowing down bulk playlist queries.
 	 */
 	void SetLazyLoader(const Database &db, Storage &storage,
 			   unsigned _max_loaded = 0) noexcept {
@@ -288,14 +267,18 @@ struct Queue {
 	/**
 	 * Returns the song at the specified position.
 	 */
-	/**
-	 * Returns the song at the specified position.
-	 */
 	DetachedSong &Get(unsigned position) const noexcept {
 		assert(position < length);
 
 #ifdef ENABLE_DATABASE
 		LoadLazy(position);
+		if (items[position].song == nullptr) [[unlikely]] {
+			/* lazy loading failed — create a minimal
+			   placeholder so callers don't crash on
+			   nullptr dereference */
+			items[position].song =
+				new DetachedSong(items[position].uri);
+		}
 #endif
 		return *items[position].song;
 	}
@@ -428,9 +411,27 @@ struct Queue {
 	void Clear() noexcept;
 
 	/**
+	 * Evict loaded songs in excess of #max_loaded.
+	 * Keeps the most recent ones (walking from the front,
+	 * evicting loaded songs until the count is at or below
+	 * the limit).  Does nothing if max_loaded is 0.
+	 *
+	 * Positions listed in @a protect will not be evicted
+	 * even if they are loaded (e.g. the currently playing
+	 * song and the queued song).
+	 *
+	 * This is intended to be called after a bulk client
+	 * request (e.g. playlistinfo) has finished sending
+	 * its response, to avoid slowing down the request
+	 * with per-item evictions.
+	 */
+	void EvictExcess(std::span<const unsigned> protect = {}) noexcept;
+
+	/**
 	 * Initializes the "order" array, and restores "normal" order.
 	 */
 	void RestoreOrder() noexcept {
+		order.resize(length);
 		for (unsigned i = 0; i < length; ++i)
 			order[i] = i;
 	}

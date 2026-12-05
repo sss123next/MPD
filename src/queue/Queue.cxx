@@ -5,8 +5,12 @@
 #include "song/DetachedSong.hxx"
 #include "song/LightSong.hxx"
 #include "db/DatabaseSong.hxx" // for DatabaseDetachSong (lazy loading)
+#include "Log.hxx"
+#include "util/Domain.hxx"
 
 #include <algorithm>
+
+static constexpr Domain queue_domain("queue");
 
 Queue::Item::~Item() noexcept
 {
@@ -22,14 +26,11 @@ Queue::Item::operator=(Item &&other) noexcept
 	id = other.id;
 	version = other.version;
 	priority = other.priority;
-	lru_seq = other.lru_seq;
 	return *this;
 }
 
 Queue::Queue(unsigned _max_length) noexcept
 	:max_length(_max_length),
-	 items(_max_length),
-	 order(_max_length),
 	 id_table(max_length * HASH_MULT)
 {
 }
@@ -47,46 +48,75 @@ Queue::LoadLazy(unsigned position) const noexcept
 	assert(position < length);
 
 	auto &item = items[position];
-	if (item.song != nullptr) [[likely]] {
-		/* already loaded */
+	if (item.song != nullptr) [[likely]]
 		return;
-	}
 
 	assert(lazy);
 	assert(lazy_db != nullptr);
 
-	if (max_loaded > 0 && total_loaded >= max_loaded) [[unlikely]] {
-		/* at the limit — evict one loaded song that
-		   isn't the current position */
-		bool evicted = false;
-		for (unsigned i = 0; i < length; ++i) {
-			if (i == position)
-				continue;
-			if (items[i].song != nullptr) {
-				delete items[i].song;
-				items[i].song = nullptr;
-				evicted = true;
-				break;
-			}
-		}
+	try {
+		item.song =
+			new DetachedSong(DatabaseDetachSong(
+				*lazy_db, lazy_storage,
+				items[position].uri));
+	} catch (...) {
+		/* DatabaseDetachSong can throw (e.g. DatabaseError
+		   if the song is not found) after a database unload
+		   and reload if the on-disk state has changed.  Don't
+		   let the exception escape the noexcept boundary. */
+		FmtWarning(queue_domain,
+			   "Failed to lazy-load {:?}",
+			   items[position].uri);
+	}
+}
 
-		if (!evicted) {
-			/* no loaded song found to evict —
-			   our counter is stale (songs were
-			   removed without updating total_loaded).
-			   Reset the counter so next loads
-			   don't try to evict. */
-			total_loaded = 0;
+void
+Queue::EvictExcess(std::span<const unsigned> protect) noexcept
+{
+	if (max_loaded == 0)
+		return;
+
+	/* count how many loaded songs we have; if we're under
+	   the limit, do nothing */
+	unsigned count = 0;
+	for (unsigned i = 0; i < length; ++i) {
+		if (items[i].song != nullptr) {
+			++count;
+			if (count > max_loaded)
+				/* already over the limit,
+				   skip the full count and
+				   go straight to eviction */
+				goto evict;
 		}
 	}
 
-	items[position].song =
-		new DetachedSong(DatabaseDetachSong(
-			*lazy_db, lazy_storage,
-			items[position].uri));
+	/* we're at or under the limit — nothing to do */
+	if (count <= max_loaded)
+		return;
 
-	if (max_loaded > 0)
-		++total_loaded;
+ evict:
+	/* evict excess loaded songs; we walk from the front
+	   and evict any loaded song until we're at the limit.
+	   Positions listed in @a protect are skipped. */
+	for (unsigned i = 0; i < length && count > max_loaded; ++i) {
+		if (items[i].song == nullptr)
+			continue;
+
+		/* check if this position is protected */
+		bool is_protected = false;
+		for (auto p : protect) {
+			if (p == i) {
+				is_protected = true;
+				break;
+			}
+		}
+		if (is_protected)
+			continue;
+
+		delete items[i].song;
+		items[i].song = nullptr;
+		--count;
+	}
 }
 
 #endif
@@ -148,9 +178,9 @@ Queue::Append(DetachedSong &&song, uint8_t priority) noexcept
 	assert(!IsFull());
 
 	const unsigned position = length++;
-	const unsigned id = id_table.Insert(position);
 
-	auto &item = items[position];
+	items.emplace_back();
+	auto &item = items.back();
 	item.uri = song.GetURI();
 	if (!lazy || !song.IsInDatabase()) {
 		/* normal mode, or non-database song: store the
@@ -164,11 +194,12 @@ Queue::Append(DetachedSong &&song, uint8_t priority) noexcept
 		   Get() */
 		item.song = nullptr;
 	}
+	const unsigned id = id_table.Insert(position);
 	item.id = id;
 	item.version = version;
 	item.priority = priority;
 
-	order[position] = position;
+	order.push_back(position);
 
 	return id;
 }
@@ -235,7 +266,7 @@ Queue::MovePostion(unsigned from, unsigned to) noexcept
 void
 Queue::MoveRange(unsigned start, unsigned end, unsigned to) noexcept
 {
-	const auto tmp = std::make_unique_for_overwrite<Item[]>(end - start);
+	auto tmp = std::vector<Item>(end - start);
 
 	// Move the original block [start,end-1] into tmp
 	for (unsigned i = start; i < end; i++)
@@ -319,13 +350,6 @@ Queue::DeletePosition(unsigned position) noexcept
 	assert(position < length);
 
 	delete items[position].song;
-	if (items[position].song != nullptr && max_loaded > 0) {
-		/* a loaded song is being removed; adjust the
-		   approximate total_loaded counter to avoid
-		   accumulating stale entries */
-		if (total_loaded > 0)
-			--total_loaded;
-	}
 	items[position].song = nullptr;
 
 	const unsigned id = PositionToId(position);
@@ -334,21 +358,15 @@ Queue::DeletePosition(unsigned position) noexcept
 	--length;
 
 	/* release the song id */
-
 	id_table.Erase(id);
 
-	/* delete song from songs array */
-
-	for (unsigned i = position; i < length; i++)
-		MoveItemTo(i + 1, i);
-
-	/* delete the entry from the order array */
-
-	for (unsigned i = _order; i < length; i++)
-		order[i] = order[i + 1];
+	/* delete song from songs array and the entry from
+	   the order array; with std::vector the erasure
+	   handles the shifting for us */
+	items.erase(items.begin() + position);
+	order.erase(order.begin() + _order);
 
 	/* readjust values in the order array */
-
 	for (unsigned i = 0; i < length; i++)
 		if (order[i] > position)
 			--order[i];
@@ -357,19 +375,18 @@ Queue::DeletePosition(unsigned position) noexcept
 void
 Queue::Clear() noexcept
 {
-	for (unsigned i = 0; i < length; i++) {
-		Item *item = &items[i];
-
-		if (item->song != nullptr) {
-			delete item->song;
-			item->song = nullptr;
+	for (auto &item : items) {
+		if (item.song != nullptr) {
+			delete item.song;
+			item.song = nullptr;
 		}
 
-		id_table.Erase(item->id);
+		id_table.Erase(item.id);
 	}
 
+	items.clear();
+	order.clear();
 	length = 0;
-	total_loaded = 0;
 	last_loaded_playlist.clear();
 }
 

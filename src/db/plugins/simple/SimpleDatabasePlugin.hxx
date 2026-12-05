@@ -13,6 +13,7 @@
 #include "config.h"
 
 #include <cassert>
+#include <atomic>
 
 struct ConfigBlock;
 struct Directory;
@@ -84,18 +85,31 @@ class SimpleDatabase : public Database {
 	std::unique_ptr<CoarseTimerEvent> idle_unload_timer;
 
 	/**
+	 * Non-zero while a database update is in progress on the
+	 * update thread.  Prevents Unload() from destroying the
+	 * directory tree while the update thread is accessing it.
+	 * Set/cleared by UpdateService via SetUpdating().
+	 */
+	std::atomic<bool> updating{false};
+
+	/**
 	 * Called when the idle unload timer expires.
 	 */
 	void OnIdleUnload() noexcept {
-		Unload();
+		if (!updating.load(std::memory_order_relaxed))
+			Unload();
 	}
 
 	/**
 	 * Called on every database access to reset the idle
-	 * unload timer.
+	 * unload timer.  No-op during an update (the timer
+	 * would be irrelevant, and this may be called from
+	 * the update thread where the timer is not
+	 * thread-safe).
 	 */
 	void TouchAccess() noexcept {
-		if (idle_unload_timer) {
+		if (idle_unload_timer &&
+		    !updating.load(std::memory_order_relaxed)) {
 			idle_unload_timer->Schedule(
 				std::chrono::seconds(idle_unload_timeout));
 		}
@@ -124,6 +138,24 @@ public:
 	 */
 	bool IsLoaded() const noexcept {
 		return loaded;
+	}
+
+	/**
+	 * Set or clear the "update in progress" flag.  When set,
+	 * Unload() is a no-op, to avoid destroying the directory
+	 * tree while the update thread is accessing it.
+	 *
+	 * Must be called from the main thread.
+	 */
+	void SetUpdating(bool flag) noexcept {
+		updating.store(flag, std::memory_order_release);
+	}
+
+	/**
+	 * Is a database update currently in progress?
+	 */
+	bool IsUpdating() const noexcept {
+		return updating.load(std::memory_order_acquire);
 	}
 
 	/**

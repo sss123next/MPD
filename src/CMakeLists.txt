@@ -289,7 +289,6 @@ target_link_libraries(mpd PRIVATE
   event
   thread
   neighbor_glue
-  neighbor_plugins
   input_glue
   input_basic
   input_api
@@ -350,6 +349,11 @@ target_link_libraries(mpd PRIVATE
   uri
   log
 )
+
+# Neighbor plugins (conditionally built)
+if(ENABLE_NEIGHBOR_PLUGINS)
+  target_link_libraries(mpd PRIVATE neighbor_plugins)
+endif()
 
 # Threads
 target_link_libraries(mpd PRIVATE Threads::Threads)

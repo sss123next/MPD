@@ -58,5 +58,7 @@ Client::OnSocketInput(std::span<std::byte> src) noexcept
 		return InputResult::CLOSED;
 	}
 
+	partition->ScheduleQueueEviction();
+
 	return InputResult::AGAIN;
 }

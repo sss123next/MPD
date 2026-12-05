@@ -14,6 +14,10 @@
 #include "input/cache/Manager.hxx"
 #include "util/Domain.hxx"
 
+#ifdef __linux__
+#include <malloc.h>
+#endif
+
 #ifdef ENABLE_DBUS
 #include "lib/dbus/AppendIter.hxx"
 #include "lib/dbus/Connection.hxx"
@@ -34,6 +38,8 @@ Partition::Partition(Instance &_instance,
 	 listener(new ClientListener(instance.event_loop, *this)),
 	 idle_monitor(instance.event_loop, BIND_THIS_METHOD(OnIdleMonitor)),
 	 global_events(instance.event_loop, BIND_THIS_METHOD(OnGlobalEvent)),
+	 queue_evict_deferred(instance.event_loop,
+			      BIND_THIS_METHOD(OnQueueEvictDeferred)),
 	 playlist(config.queue.max_length, *this),
 	 outputs(instance.outputs, pc, *this),
 	 pc(*this, outputs,
@@ -331,4 +337,38 @@ Partition::OnGlobalEvent(unsigned mask) noexcept
 
 	if ((mask & BORDER_PAUSE) != 0)
 		BorderPause();
+}
+
+void
+Partition::OnQueueEvictDeferred() noexcept
+{
+	/* protect the currently playing and queued songs
+	   from eviction, so they don't need to be
+	   lazy-loaded again (which may fail if the
+	   database has been unloaded) */
+	unsigned protect_buf[2];
+	unsigned n_protect = 0;
+	if (playlist.current >= 0) {
+		const unsigned pos =
+			playlist.queue.OrderToPosition(
+				(unsigned)playlist.current);
+		if (pos < playlist.queue.GetLength())
+			protect_buf[n_protect++] = pos;
+	}
+	if (playlist.queued >= 0) {
+		const unsigned pos =
+			playlist.queue.OrderToPosition(
+				(unsigned)playlist.queued);
+		if (pos < playlist.queue.GetLength())
+			protect_buf[n_protect++] = pos;
+	}
+	playlist.queue.EvictExcess(
+		std::span<const unsigned>(protect_buf, n_protect));
+
+#ifdef __linux__
+	/* glibc's per-thread arenas may hold onto freed
+	   memory from evicted DetachedSong objects.  Trim
+	   to release unused pages back to the OS. */
+	malloc_trim(0);
+#endif
 }

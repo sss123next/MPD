@@ -8,6 +8,10 @@
 
 #include <string.h>
 
+#ifdef __linux__
+#include <malloc.h>
+#endif
+
 inline FullyBufferedSocket::ssize_t
 FullyBufferedSocket::DirectWrite(std::span<const std::byte> src) noexcept
 {
@@ -38,6 +42,15 @@ FullyBufferedSocket::Flush() noexcept
 	if (data.empty()) {
 		idle_event.Cancel();
 		event.CancelWrite();
+
+#ifdef __linux__
+		/* output buffer was fully drained (possibly in
+		   a previous Flush call).  The peak buffer has
+		   been freed; tell glibc to return the pages
+		   back to the OS. */
+		malloc_trim(0);
+#endif
+
 		return true;
 	}
 
@@ -50,6 +63,14 @@ FullyBufferedSocket::Flush() noexcept
 	if (output.empty()) {
 		idle_event.Cancel();
 		event.CancelWrite();
+
+#ifdef __linux__
+		/* after a successful Flush that exhausted the
+		   output buffer, the peak buffer has been freed
+		   by Consume().  Release the pages back to the
+		   OS so RSS reflects actual usage. */
+		malloc_trim(0);
+#endif
 	}
 
 	return true;

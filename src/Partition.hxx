@@ -5,6 +5,7 @@
 
 #include "config.h"
 #include "event/MaskMonitor.hxx"
+#include "event/DeferEvent.hxx"
 #include "queue/Playlist.hxx"
 #include "queue/Listener.hxx"
 #include "output/MultipleOutputs.hxx"
@@ -61,6 +62,13 @@ struct Partition final : QueueListener, PlayerListener, MixerListener {
 	MaskMonitor idle_monitor;
 
 	MaskMonitor global_events;
+
+	/**
+	 * Deferred queue eviction: scheduled after bulk client
+	 * requests to trim the number of loaded songs down to
+	 * max_loaded.
+	 */
+	DeferEvent queue_evict_deferred;
 
 	struct playlist playlist;
 
@@ -287,7 +295,23 @@ struct Partition final : QueueListener, PlayerListener, MixerListener {
 	 */
 	void BorderPause() noexcept;
 
+	/**
+	 * Schedule deferred queue eviction: on the next event loop
+	 * iteration, loaded songs in excess of #max_loaded will be
+	 * evicted.  This is called after a client command finishes,
+	 * so that bulk playlist queries aren't slowed down by
+	 * per-item eviction.
+	 */
+	void ScheduleQueueEviction() noexcept {
+		queue_evict_deferred.Schedule();
+	}
+
 private:
+	/**
+	 * Deferred callback that actually performs the eviction.
+	 */
+	void OnQueueEvictDeferred() noexcept;
+
 	/* virtual methods from class QueueListener */
 	void OnQueueModified() noexcept override;
 	void OnQueueOptionsChanged() noexcept override;

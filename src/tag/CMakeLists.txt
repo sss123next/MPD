@@ -3,9 +3,12 @@
 add_executable(GenParseName GenParseName.cxx Names.cxx)
 target_include_directories(GenParseName PRIVATE ${INC_BASE})
 
+# On NixOS, /home is mounted noexec so we copy the binary to /tmp
+# before running it.
 add_custom_command(
   OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/ParseName2.cxx
-  COMMAND GenParseName "${CMAKE_CURRENT_BINARY_DIR}/ParseName2.cxx"
+  COMMAND ${CMAKE_COMMAND} -E copy $<TARGET_FILE:GenParseName> /tmp/GenParseName
+  COMMAND /tmp/GenParseName "${CMAKE_CURRENT_BINARY_DIR}/ParseName2.cxx"
   DEPENDS GenParseName
   COMMENT "Generating ParseName2.cxx"
 )

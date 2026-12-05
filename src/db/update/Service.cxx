@@ -22,6 +22,10 @@
 
 #include <cassert>
 
+#ifdef __linux__
+#include <malloc.h>
+#endif
+
 UpdateService::UpdateService(const ConfigData &_config,
 			     EventLoop &_loop, SimpleDatabase &_db,
 			     CompositeStorage &_storage,
@@ -126,6 +130,17 @@ UpdateService::Task() noexcept
 	else
 		LogDebug(update_domain, "finished");
 
+	/* allow Unload() again after the update is done */
+	next.db->SetUpdating(false);
+
+#ifdef __linux__
+	/* The update thread built the entire database tree,
+	   walked it and saved it — potentially gigabytes of
+	   temporary allocations.  Release unused pages from
+	   this thread's glibc arena back to the OS. */
+	malloc_trim(0);
+#endif
+
 	defer.Schedule();
 }
 
@@ -138,6 +153,11 @@ UpdateService::StartThread(UpdateQueueItem &&i)
 	modified = false;
 
 	next = std::move(i);
+
+	/* prevent Unload() while the update thread is walking
+	   the database tree */
+	next.db->SetUpdating(true);
+
 	walk = std::make_unique<UpdateWalk>(config, GetEventLoop(), listener,
 					    *next.storage);
 
