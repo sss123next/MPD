@@ -95,10 +95,14 @@ Queue::EvictExcess(std::span<const unsigned> protect) noexcept
 		return;
 
  evict:
-	/* evict excess loaded songs; we walk from the front
-	   and evict any loaded song until we're at the limit.
-	   Positions listed in @a protect are skipped. */
-	for (unsigned i = 0; i < length && count > max_loaded; ++i) {
+	/* evict excess loaded songs; we walk from the end
+	   so freed DetachedSong blocks sit at the TOP of the
+	   heap, allowing malloc_trim(0) to return memory to
+	   the OS.  Positions listed in @a protect are
+	   skipped. */
+	for (unsigned i = length; i > 0 && count > max_loaded; ) {
+		--i;
+
 		if (items[i].song == nullptr)
 			continue;
 
