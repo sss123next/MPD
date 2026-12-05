@@ -248,7 +248,10 @@ SimpleDatabase::Unload() noexcept
 
 	delete root;
 	root = Directory::NewRoot();
-	mtime = std::chrono::system_clock::time_point::min();
+	/* leave mtime untouched — the on-disk file hasn't
+	   changed, and resetting it to ::min() would make
+	   FileExists() return false, causing a subsequent
+	   update to overwrite the file with an empty tree. */
 	loaded = false;
 
 	LogDebug(simple_db_domain, "unloaded database from memory");
@@ -279,6 +282,7 @@ SimpleDatabase::GetSong(std::string_view uri) const
 	assert(borrowed_song_count == 0);
 
 	LoadIfNeeded();
+	const_cast<SimpleDatabase *>(this)->TouchAccess();
 
 	ScopeDatabaseLock protect;
 
@@ -359,6 +363,7 @@ SimpleDatabase::Visit(const DatabaseSelection &selection,
 		      VisitPlaylist visit_playlist) const
 {
 	LoadIfNeeded();
+	const_cast<SimpleDatabase *>(this)->TouchAccess();
 
 	ScopeDatabaseLock protect;
 
@@ -415,6 +420,7 @@ SimpleDatabase::CollectUniqueTags(const DatabaseSelection &selection,
 				  std::span<const TagType> tag_types) const
 {
 	LoadIfNeeded();
+	const_cast<SimpleDatabase *>(this)->TouchAccess();
 	return ::CollectUniqueTags(*this, selection, tag_types);
 }
 
@@ -422,6 +428,7 @@ DatabaseStats
 SimpleDatabase::GetStats(const DatabaseSelection &selection) const
 {
 	LoadIfNeeded();
+	const_cast<SimpleDatabase *>(this)->TouchAccess();
 	return ::GetStats(*this, selection);
 }
 
@@ -500,6 +507,7 @@ SimpleDatabase::Mount(const char *uri, DatabasePtr db)
 	assert(*uri != 0);
 
 	LoadIfNeeded();
+	TouchAccess();
 
 	ScopeDatabaseLock protect;
 
@@ -532,6 +540,7 @@ bool
 SimpleDatabase::Mount(const char *local_uri, const char *storage_uri)
 {
 	LoadIfNeeded();
+	TouchAccess();
 
 	if (cache_path.IsNull())
 		throw DatabaseError(DatabaseErrorCode::NOT_FOUND,

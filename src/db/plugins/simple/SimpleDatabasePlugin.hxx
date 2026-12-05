@@ -96,8 +96,17 @@ class SimpleDatabase : public Database {
 	 * Called when the idle unload timer expires.
 	 */
 	void OnIdleUnload() noexcept {
-		if (!updating.load(std::memory_order_relaxed))
+		if (!updating.load(std::memory_order_relaxed)) {
 			Unload();
+		} else if (idle_unload_timer) {
+			/* During an update the timer may expire;
+			   reschedule it so it fires again after
+			   the update completes rather than letting
+			   it go dead and leaving the database
+			   loaded forever. */
+			idle_unload_timer->Schedule(
+				std::chrono::seconds(idle_unload_timeout));
+		}
 	}
 
 	/**
