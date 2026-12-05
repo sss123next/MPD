@@ -182,6 +182,52 @@
 
             cmakeFlags = [
               "-DCMAKE_BUILD_TYPE=Release"
+              # Required core features
+              "-DENABLE_DATABASE=ON"
+              "-DENABLE_HTTPD=ON"
+              "-DENABLE_FIFO=ON"
+              "-DENABLE_PIPE=ON"
+              "-DENABLE_RECORDER=ON"
+              "-DENABLE_SNAPCAST=ON"
+              "-DENABLE_WAVE_ENCODER=ON"
+              # Encoder plugins
+              "-DENABLE_OPUS=ON"
+              "-DENABLE_VORBISENC=ON"
+              "-DENABLE_VORBIS=ON"
+              "-DENABLE_VORBIS_DECODER=ON"
+              "-DENABLE_LAME=ON"
+              "-DENABLE_FLAC=ON"
+              "-DENABLE_OGG=ON"
+              # Decoder plugins
+              "-DENABLE_MAD=ON"
+              "-DENABLE_MPG123=ON"
+              "-DENABLE_FAAD=ON"
+              "-DENABLE_FFMPEG=ON"
+              "-DENABLE_FLUIDSYNTH=ON"
+              "-DENABLE_GME=ON"
+              "-DENABLE_MIKMOD=ON"
+              "-DENABLE_MODPLUG=ON"
+              "-DENABLE_WAVPACK=ON"
+              "-DENABLE_SNDFILE=ON"
+              # Filter / resampler plugins
+              "-DENABLE_SOXR=ON"
+              "-DENABLE_SAMPLERATE=ON"
+              # Music libraries (optional, enabled for basic functionality)
+              "-DENABLE_CURL=ON"
+              "-DENABLE_EXPAT=ON"
+              "-DENABLE_SQLITE=ON"
+              "-DENABLE_ZLIB=ON"
+              "-DENABLE_ID3TAG=ON"
+              "-DENABLE_NLOHMANN_JSON=ON"
+              "-DENABLE_ALSA=ON"
+              "-DENABLE_PULSE=ON"
+              "-DENABLE_PIPEWIRE=ON"
+              "-DENABLE_JACK=ON"
+              "-DENABLE_DBUS=ON"
+              "-DENABLE_SMBCLIENT=ON"
+              "-DENABLE_ZZIP=ON"
+              "-DENABLE_CHROMAPRINT=ON"
+              "-DENABLE_UDISKS=ON"
             ];
 
             meta = {

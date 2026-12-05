@@ -11,7 +11,7 @@ if(ENABLE_CURL)
     StringHandler.cxx
   )
   target_include_directories(curl PUBLIC ${INC_BASE} ${INC_BUILD})
-  target_link_libraries(curl PUBLIC event log ${CURL_LIBRARIES})
+  target_link_libraries(curl PUBLIC event log "-lcurl")
   target_include_directories(curl SYSTEM PUBLIC ${CURL_INCLUDE_DIRS})
   mpd_add_compile_flags(curl)
 

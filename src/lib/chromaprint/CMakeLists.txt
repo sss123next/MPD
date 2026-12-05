@@ -3,7 +3,7 @@ if(ENABLE_CHROMAPRINT)
     DecoderClient.cxx
   )
   target_include_directories(chromaprint PUBLIC ${INC_BASE} ${INC_BUILD})
-  target_link_libraries(chromaprint PUBLIC ${CHROMAPRINT_LIBRARIES})
+  target_link_libraries(chromaprint PUBLIC "-lchromaprint")
   target_include_directories(chromaprint SYSTEM PUBLIC ${CHROMAPRINT_INCLUDE_DIRS})
   mpd_add_compile_flags(chromaprint)
   add_compile_definitions(ENABLE_CHROMAPRINT=1)

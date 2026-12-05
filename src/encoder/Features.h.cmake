@@ -8,4 +8,5 @@
 #cmakedefine ENABLE_LAME
 #cmakedefine ENABLE_TWOLAME
 #cmakedefine ENABLE_SHINE
+#cmakedefine ENABLE_OPUS
 #cmakedefine ENABLE_WAVE_ENCODER

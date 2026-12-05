@@ -47,6 +47,12 @@ else()
 endif()
 
 # Generate Features.h
+if(NEED_ENCODER OR NEED_WAVE_ENCODER)
+  set(ENABLE_ENCODER 1)
+  if(ENABLE_FLAC)
+    set(ENABLE_FLAC_ENCODER 1)
+  endif()
+endif()
 configure_file(
   ${CMAKE_CURRENT_SOURCE_DIR}/Features.h.cmake
   ${CMAKE_CURRENT_BINARY_DIR}/Features.h

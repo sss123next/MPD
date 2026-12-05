@@ -13,8 +13,10 @@ add_subdirectory(plugins)
 # Set found_archive_plugin from plugins
 if(ENABLE_ISO9660 OR ENABLE_BZIP2 OR ENABLE_ZZIP)
   set(ENABLE_ARCHIVE TRUE)
+  set(ENABLE_ARCHIVE TRUE PARENT_SCOPE)
 else()
   set(ENABLE_ARCHIVE FALSE)
+  set(ENABLE_ARCHIVE FALSE PARENT_SCOPE)
 endif()
 
 if(NOT ENABLE_ARCHIVE)

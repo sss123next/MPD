@@ -139,7 +139,7 @@ if(CURL_FOUND)
 endif()
 
 # SQLite-dependent
-if(SQLITE3_FOUND)
+if(SQLITE_FOUND)
   list(APPEND MPD_SOURCES
     command/StickerCommands.cxx
     sticker/Database.cxx
@@ -289,33 +289,59 @@ target_link_libraries(mpd PRIVATE
   event
   thread
   neighbor_glue
+  neighbor_plugins
   input_glue
+  input_basic
+  input_api
+  input_plugins
   archive_glue
   archive_api
+  archive_plugins
   encoder_glue
   encoder_plugins
   output_glue
   output_registry
   output_plugins
+  output_api
   mixer_glue
+  mixer_api
+  mixer_plugins
   decoder_glue
+  decoder_api
+  decoder_plugins
   playlist_glue
+  playlist_api
+  playlist_plugins
   db_glue
+  db_api
   db_plugins
   storage_glue
+  storage_api
+  storage_plugins
   song
   tag
   time
   pcm
+  pcm_basic
   icu
   systemd
   sqlite
   zeroconf
   chromaprint
-  input_plugins
+  zlib
   filter_glue
   filter_api
   filter_plugins
+  flac
+  xiph
+  ogg
+  vorbis
+  crypto
+  fs_glue
+  io_fs
+  fs_path
+  system
+  uring
   -Wl,--end-group
   memory
   fmt_helpers
