@@ -8,6 +8,7 @@
 #include "lib/fmt/SystemError.hxx"
 #include "lib/fmt/SocketError.hxx"
 #include "lib/fmt/SocketAddressFormatter.hxx"
+#include "lib/fmt/RuntimeError.hxx"
 
 #ifdef HAVE_TCP
 #include "IPv4Address.hxx"
@@ -145,23 +146,49 @@ SocketConfig::Create(int type) const
 #endif
 
 	if (!fd.Bind(bind_address)) {
-#ifdef HAVE_UN
 		const auto error = GetSocketError();
-		if (local_path == nullptr ||
-		    !IsSocketErrorAddressInUse(error) ||
-		    /* don't delete files which are not sockets, and
-		       don't steal the socket of a running process */
-		    !IsStaleLocalSocket(local_path, bind_address, type))
-			throw FmtSocketError(error, "Failed to bind to {}",
-					     bind_address);
 
-		/* delete the old (non-abstract) socket file and try
-		   again */
-		unlink(local_path);
+		if (IsSocketErrorAddressInUse(error)) {
+#ifdef HAVE_UN
+			if (local_path != nullptr) {
+				if (/* don't delete files which are not
+					sockets, and don't steal the
+					socket of a running process */
+				    !IsStaleLocalSocket(local_path,
+							bind_address,
+							type)) {
+					/* socket is in use by a running
+					   process — another MPD instance */
+					throw FmtRuntimeError(
+					    "Another MPD instance is already running on {}",
+					    bind_address);
+				}
 
-		if (!fd.Bind(bind_address))
+				/* delete the old (non-abstract) socket
+				   file and try again */
+				unlink(local_path);
+
+				if (fd.Bind(bind_address))
+					goto bound;
+			}
 #endif
-			throw FmtSocketError("Failed to bind to {}", bind_address);
+
+			/* TCP or abstract socket — port/protocol
+			   already in use by another process */
+			throw FmtSocketError(error,
+					     "Failed to bind to {}: address already in use"
+					     " (another process is already listening)",
+					     bind_address);
+		}
+
+		throw FmtSocketError(error, "Failed to bind to {}",
+				     bind_address);
+
+#ifdef HAVE_UN
+	bound:
+		/* success after deleting stale socket */
+		;
+#endif
 	}
 
 #ifdef HAVE_UN
