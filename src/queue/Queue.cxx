@@ -14,14 +14,21 @@ static constexpr Domain queue_domain("queue");
 
 Queue::Item::~Item() noexcept
 {
-	delete song;
+	if (arena_ptr) [[unlikely]]
+		arena_ptr->Destroy(song);
+	else
+		delete song;
 }
 
 Queue::Item &
 Queue::Item::operator=(Item &&other) noexcept
 {
-	delete song;
+	if (arena_ptr) [[unlikely]]
+		arena_ptr->Destroy(song);
+	else
+		delete song;
 	song = std::exchange(other.song, nullptr);
+	arena_ptr = std::exchange(other.arena_ptr, nullptr);
 	uri = other.uri;
 	id = other.id;
 	version = other.version;
@@ -54,16 +61,15 @@ Queue::LoadLazy(unsigned position) const noexcept
 	assert(lazy);
 	assert(lazy_db != nullptr);
 
+	/* construct via arena (strings stored inline) */
 	try {
-		item.song =
-			new DetachedSong(DatabaseDetachSong(
-				*lazy_db, lazy_storage,
-				items[position].uri));
+		auto temp = DatabaseDetachSong(
+			*lazy_db, lazy_storage,
+			items[position].uri);
+		item.song = arena.Construct(temp);
+		if (item.song) [[likely]]
+			item.arena_ptr = &arena;
 	} catch (...) {
-		/* DatabaseDetachSong can throw (e.g. DatabaseError
-		   if the song is not found) after a database unload
-		   and reload if the on-disk state has changed.  Don't
-		   let the exception escape the noexcept boundary. */
 		FmtWarning(queue_domain,
 			   "Failed to lazy-load {:?}",
 			   items[position].uri);
@@ -117,8 +123,12 @@ Queue::EvictExcess(std::span<const unsigned> protect) noexcept
 		if (is_protected)
 			continue;
 
-		delete items[i].song;
+		if (items[i].arena_ptr) [[unlikely]]
+			items[i].arena_ptr->Destroy(items[i].song);
+		else
+			delete items[i].song;
 		items[i].song = nullptr;
+		items[i].arena_ptr = nullptr;
 		--count;
 	}
 }
@@ -192,7 +202,12 @@ Queue::Append(DetachedSong &&song, uint8_t priority) noexcept
 		   full song.  We need the full song for remote
 		   URIs and absolute paths because they can't be
 		   re-loaded from database. */
-		item.song = new DetachedSong(std::move(song));
+		item.song = arena.Construct(song);
+		if (item.song) [[likely]]
+			item.arena_ptr = &arena;
+		else
+			/* fallback if arena allocation fails */
+			item.song = new DetachedSong(std::move(song));
 	} else {
 		/* lazy mode for database songs: store only the
 		   URI; the song will be loaded on demand via
@@ -354,7 +369,10 @@ Queue::DeletePosition(unsigned position) noexcept
 {
 	assert(position < length);
 
-	delete items[position].song;
+	if (items[position].arena_ptr) [[unlikely]]
+		items[position].arena_ptr->Destroy(items[position].song);
+	else
+		delete items[position].song;
 	items[position].song = nullptr;
 
 	const unsigned id = PositionToId(position);
@@ -382,7 +400,10 @@ Queue::Clear() noexcept
 {
 	for (auto &item : items) {
 		if (item.song != nullptr) {
-			delete item.song;
+			if (item.arena_ptr) [[unlikely]]
+				item.arena_ptr->Destroy(item.song);
+			else
+				delete item.song;
 			item.song = nullptr;
 		}
 

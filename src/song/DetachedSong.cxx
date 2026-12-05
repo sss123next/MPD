@@ -7,8 +7,10 @@
 #include "fs/Traits.hxx"
 
 DetachedSong::DetachedSong(const LightSong &other) noexcept
-	:uri(other.GetURI()),
-	 real_uri(other.real_uri != nullptr ? other.real_uri : ""),
+	:uri(StrDup(other.uri)),
+	 real_uri((other.real_uri != nullptr && *other.real_uri != '\0')
+		  ? StrDup(other.real_uri) : nullptr),
+	 owns_uri(true),
 	 tag(other.tag),
 	 mtime(other.mtime),
 	 added(other.added),
@@ -18,9 +20,9 @@ DetachedSong::DetachedSong(const LightSong &other) noexcept
 
 DetachedSong::operator LightSong() const noexcept
 {
-	LightSong result(uri.c_str(), tag);
+	LightSong result(uri != nullptr ? uri : "", tag);
 	result.directory = nullptr;
-	result.real_uri = real_uri.empty() ? nullptr : real_uri.c_str();
+	result.real_uri = HasRealURI() ? real_uri : nullptr;
 	result.mtime = mtime;
 	result.added = added;
 	result.start_time = start_time;

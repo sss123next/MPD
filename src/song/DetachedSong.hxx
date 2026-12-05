@@ -10,11 +10,12 @@
 #include "time/ChronoUtil.hxx"
 
 #include <chrono>
-#include <string>
+#include <cstdlib>
+#include <cstring>
+#include <string_view>
 #include <utility>
 
 struct LightSong;
-class Storage;
 class Path;
 
 /**
@@ -22,11 +23,15 @@ class Path;
  * pointers.  It is called "detached" because it is usually a copy of
  * a #Song (or #LightSong) instance that was detached from the
  * database.
+ *
+ * URI strings are stored as \c const\ char* and may be either
+ * heap-owned (duplicated via \c strdup) or owned by a \c SongArena.
+ * The \c owns_uri flag tracks ownership so that the destructor
+ * frees only heap-owned strings.  This design allows placement-new
+ * into contiguous mmap'd blocks for bulk operations without
+ * per-song heap fragmentation.
  */
 class DetachedSong {
-	friend DetachedSong DatabaseDetachSong(const Storage &db,
-					       const LightSong &song);
-
 	/**
 	 * An UTF-8-encoded URI referring to the song file.  This can
 	 * be one of:
@@ -37,18 +42,31 @@ class DetachedSong {
 	 * - an absolute file name
 	 *
 	 * - a file name relative to the music directory
+	 *
+	 * When not owned by an arena, this points to a \c malloc'd
+	 * buffer owned by this object (freed in the destructor).
+	 * When owned by an arena, it points into the arena's mmap'd
+	 * block which outlives this object.
+	 *
+	 * May be \c nullptr only if the object was moved-from.
 	 */
-	std::string uri;
+	const char *uri;
 
 	/**
 	 * The "real" URI, the one to be used for opening the
-	 * resource.  If this attribute is empty, then #uri shall be
+	 * resource.  If \c nullptr or empty, then #uri shall be
 	 * used.
 	 *
-	 * This attribute is used for songs from the database which
-	 * have a relative URI.
+	 * Same ownership semantics as #uri.
 	 */
-	std::string real_uri;
+	const char *real_uri;
+
+	/**
+	 * If true, the destructor frees #uri and #real_uri via
+	 * \c std::free.  When false, the strings are owned by an
+	 * external \c SongArena and must not be freed.
+	 */
+	bool owns_uri;
 
 	Tag tag;
 
@@ -83,19 +101,76 @@ class DetachedSong {
 	 */
 	AudioFormat audio_format = AudioFormat::Undefined();
 
+	/**
+	 * Duplicate a string via \c strdup.  Returns \c nullptr if
+	 * the input is \c nullptr or empty.
+	 */
+	[[gnu::malloc]]
+	static const char *StrDup(const char *src) noexcept {
+		if (src == nullptr || *src == '\0')
+			return nullptr;
+		return strdup(src);
+	}
+
+	/**
+	 * Duplicate a \c std::string_view into a malloc'd buffer.
+	 * Returns \c nullptr for empty input.
+	 */
+	[[gnu::malloc]]
+	static const char *StrDup(std::string_view src) noexcept {
+		if (src.empty())
+			return nullptr;
+		auto *p = (char *)std::malloc(src.size() + 1);
+		if (p) [[likely]] {
+			std::memcpy(p, src.data(), src.size());
+			p[src.size()] = '\0';
+		}
+		return p;
+	}
+
 public:
+	/**
+	 * Construct from a C string.  The string is duplicated
+	 * internally.
+	 */
 	explicit DetachedSong(const char *_uri) noexcept
-		:uri(_uri) {}
+		:uri(StrDup(_uri)),
+		 real_uri(nullptr),
+		 owns_uri(true) {}
 
+	/**
+	 * Construct from a string view.  The string is duplicated
+	 * internally.
+	 */
 	explicit DetachedSong(std::string_view _uri) noexcept
-		:uri(_uri) {}
+		:uri(StrDup(_uri)),
+		 real_uri(nullptr),
+		 owns_uri(true) {}
 
+	/**
+	 * Default constructor.  Creates a minimal DetachedSong with
+	 * no URI (null pointers, owns_uri=false).  This is intended
+	 * for use by SongArena: after default-constructing in an
+	 * arena slot via placement new, call SetUriFromArena() and
+	 * the various setters to populate the object.
+	 */
+	DetachedSong() noexcept
+		:uri(nullptr), real_uri(nullptr), owns_uri(false) {}
+
+	/**
+	 * Construct from an rvalue std::string.  The string is
+	 * duplicated internally (the original is not modified).
+	 */
 	explicit DetachedSong(std::string &&_uri) noexcept
-		:uri(std::move(_uri)) {}
+		:uri(StrDup(_uri)),
+		 real_uri(nullptr),
+		 owns_uri(true) {}
 
 	template<typename U>
 	DetachedSong(U &&_uri, Tag &&_tag) noexcept
-		:uri(std::forward<U>(_uri)),
+		:uri(StrDup(std::string_view(std::forward<U>(_uri)))),
+		 real_uri(nullptr),
+		 owns_uri(true),
 		 tag(std::move(_tag)) {}
 
 	/**
@@ -105,25 +180,91 @@ public:
 	 */
 	explicit DetachedSong(const LightSong &other) noexcept;
 
-	~DetachedSong() noexcept = default;
+	/**
+	 * Destructor.  Frees #uri and #real_uri if owned.
+	 */
+	~DetachedSong() noexcept {
+		if (owns_uri) {
+			std::free(const_cast<char *>(uri));
+			std::free(const_cast<char *>(real_uri));
+		}
+	}
 
-	/* these are declared because the user-defined destructor
-	   above prevents them from being generated implicitly */
-	explicit DetachedSong(const DetachedSong &) = default;
-	DetachedSong(DetachedSong &&) = default;
-	DetachedSong &operator=(DetachedSong &&) = default;
+	// ---- copy and move ----
+
+	/**
+	 * Copy constructor.  Duplicates all strings.
+	 */
+	explicit DetachedSong(const DetachedSong &other) noexcept
+		:uri(StrDup(other.uri)),
+		 real_uri(StrDup(other.real_uri)),
+		 owns_uri(true),
+		 tag(other.tag),
+		 mtime(other.mtime),
+		 added(other.added),
+		 start_time(other.start_time),
+		 end_time(other.end_time),
+		 audio_format(other.audio_format) {}
+
+	/**
+	 * Move constructor.  Transfers string ownership; the source
+	 * is left with null pointers and owns_uri=false.
+	 */
+	DetachedSong(DetachedSong &&other) noexcept
+		:uri(std::exchange(other.uri, nullptr)),
+		 real_uri(std::exchange(other.real_uri, nullptr)),
+		 owns_uri(std::exchange(other.owns_uri, false)),
+		 tag(std::move(other.tag)),
+		 mtime(other.mtime),
+		 added(other.added),
+		 start_time(other.start_time),
+		 end_time(other.end_time),
+		 audio_format(other.audio_format) {}
+
+	/**
+	 * Copy assignment is deleted (use move assignment).
+	 */
+	DetachedSong &operator=(const DetachedSong &) = delete;
+
+	/**
+	 * Move assignment.  Frees current strings if owned,
+	 * then transfers ownership from \a other.
+	 */
+	DetachedSong &operator=(DetachedSong &&other) noexcept {
+		if (owns_uri) {
+			std::free(const_cast<char *>(uri));
+			std::free(const_cast<char *>(real_uri));
+		}
+		uri = std::exchange(other.uri, nullptr);
+		real_uri = std::exchange(other.real_uri, nullptr);
+		owns_uri = std::exchange(other.owns_uri, false);
+		tag = std::move(other.tag);
+		mtime = other.mtime;
+		added = other.added;
+		start_time = other.start_time;
+		end_time = other.end_time;
+		audio_format = other.audio_format;
+		return *this;
+	}
+
+	// ---- conversions ----
 
 	[[gnu::pure]]
 	explicit operator LightSong() const noexcept;
 
+	// ---- accessors ----
+
 	[[gnu::pure]]
 	std::string_view GetURI() const noexcept {
-		return uri;
+		return uri != nullptr ? std::string_view(uri) : std::string_view();
 	}
 
 	template<typename T>
 	void SetURI(T &&_uri) noexcept {
-		uri = std::forward<T>(_uri);
+		if (owns_uri)
+			std::free(const_cast<char *>(uri));
+		uri = StrDup(std::string_view(std::forward<T>(_uri)));
+		owns_uri = true;
 	}
 
 	/**
@@ -132,7 +273,7 @@ public:
 	 */
 	[[gnu::pure]]
 	bool HasRealURI() const noexcept {
-		return !real_uri.empty();
+		return real_uri != nullptr && *real_uri != '\0';
 	}
 
 	/**
@@ -141,12 +282,17 @@ public:
 	 */
 	[[gnu::pure]]
 	std::string_view GetRealURI() const noexcept {
-		return HasRealURI() ? real_uri : uri;
+		if (HasRealURI())
+			return std::string_view(real_uri);
+		return GetURI();
 	}
 
 	template<typename T>
 	void SetRealURI(T &&_uri) noexcept {
-		real_uri = std::forward<T>(_uri);
+		if (owns_uri)
+			std::free(const_cast<char *>(real_uri));
+		real_uri = StrDup(std::string_view(std::forward<T>(_uri)));
+		owns_uri = true;
 	}
 
 	/**
@@ -155,19 +301,19 @@ public:
 	 */
 	[[gnu::pure]]
 	bool IsSame(const DetachedSong &other) const noexcept {
-		return uri == other.uri &&
+		return GetURI() == other.GetURI() &&
 			start_time == other.start_time &&
 			end_time == other.end_time;
 	}
 
 	[[gnu::pure]]
-	bool IsURI(const std::string_view other_uri) const noexcept {
-		return uri == other_uri;
+	bool IsURI(std::string_view other_uri) const noexcept {
+		return GetURI() == other_uri;
 	}
 
 	[[gnu::pure]]
-	bool IsRealURI(const std::string_view other_uri) const noexcept {
-		return (HasRealURI() ? real_uri : uri) == other_uri;
+	bool IsRealURI(std::string_view other_uri) const noexcept {
+		return GetRealURI() == other_uri;
 	}
 
 	[[gnu::pure]]
@@ -205,7 +351,7 @@ public:
 	}
 
 	/**
-	 * Similar to the MoveTagFrom(), but move only the #TagItem
+	 * Similar to MoveTagFrom(), but move only the #TagItem
 	 * array.
 	 */
 	void MoveTagItemsFrom(DetachedSong &&other) noexcept {
@@ -272,6 +418,24 @@ public:
 	 * Throws on error.
 	 */
 	bool LoadFile(Path path);
+
+	// ---- friendship for arena integration ----
+
+	/**
+	 * Set URI and real_URI without copying — used by SongArena
+	 * which owns the strings in its own mmap'd blocks.
+	 * The caller must ensure the pointed-to memory outlives
+	 * this DetachedSong.
+	 */
+	void SetUriFromArena(const char *_uri, const char *_real_uri) noexcept {
+		if (owns_uri) {
+			std::free(const_cast<char *>(uri));
+			std::free(const_cast<char *>(real_uri));
+		}
+		uri = _uri;
+		real_uri = _real_uri;
+		owns_uri = false;
+	}
 };
 
 #endif

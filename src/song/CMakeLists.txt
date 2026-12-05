@@ -1,6 +1,7 @@
 add_library(song STATIC
   DetachedSong.cxx
   Escape.cxx
+  SongArena.cxx
   StringFilter.cxx
   UriSongFilter.cxx
   BaseSongFilter.cxx

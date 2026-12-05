@@ -9,6 +9,7 @@
 #include "SingleMode.hxx"
 #include "ConsumeMode.hxx"
 #include "song/DetachedSong.hxx"
+#include "song/SongArena.hxx"
 #include "util/LazyRandomEngine.hxx"
 #include "util/UriPool.hxx"
 
@@ -58,6 +59,17 @@ struct Queue {
 		mutable DetachedSong *song = nullptr;
 
 		/**
+		 * If non-null, #song was allocated from this arena
+		 * (and must be freed via arena->Destroy() instead of
+		 * operator delete).  When null, the song was allocated
+		 * via ordinary operator new.
+		 *
+		 * Marked mutable because it may be set during lazy
+		 * loading in Get() (a const method).
+		 */
+		mutable SongArena *arena_ptr = nullptr;
+
+		/**
 		 * The URI of the song.  Always set, even in
 		 * non-lazy mode (mirrors DetachedSong::GetURI()).
 		 * Used for lazy loading and for fast URI checks
@@ -86,6 +98,7 @@ struct Queue {
 
 		Item(Item &&other) noexcept
 			:song(std::exchange(other.song, nullptr)),
+			 arena_ptr(std::exchange(other.arena_ptr, nullptr)),
 			 uri(other.uri),
 			 id(other.id),
 			 version(other.version),
@@ -156,6 +169,17 @@ struct Queue {
 	 * bulk playlist queries.
 	 */
 	unsigned max_loaded = 0;
+
+	/**
+	 * Arena for allocating DetachedSong objects in mmap'd blocks.
+	 * When lazy loading is active, all song allocations use this
+	 * arena instead of operator new, allowing bulk munmap when
+	 * blocks become empty.
+	 *
+	 * Marked mutable because lazy loading happens in the const
+	 * method Get().
+	 */
+	mutable SongArena arena;
 
 #ifdef ENABLE_DATABASE
 	/**
@@ -295,8 +319,19 @@ struct Queue {
 			/* lazy loading failed — create a minimal
 			   placeholder so callers don't crash on
 			   nullptr dereference */
-			items[position].song =
-				new DetachedSong(items[position].uri);
+			auto &item = items[position];
+			void *slot = arena.Allocate();
+			if (slot) [[likely]] {
+				auto *song = ::new (slot) DetachedSong();
+				song->SetUriFromArena(
+					item.uri.data(), nullptr);
+				item.song = song;
+				item.arena_ptr = &arena;
+			} else {
+				/* fallback if arena allocation fails */
+				item.song =
+					new DetachedSong(item.uri);
+			}
 		}
 #endif
 		return *items[position].song;
