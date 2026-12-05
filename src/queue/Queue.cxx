@@ -389,6 +389,16 @@ Queue::Clear() noexcept
 	order.clear();
 	length = 0;
 	last_loaded_playlist.clear();
+
+	/* Release vector capacity so the backing buffers
+	   are freed.  Without this, the items vector
+	   retains capacity for max_length entries (e.g.,
+	   3.2 MB for 64000 songs) after a clear. */
+	items.shrink_to_fit();
+	order.shrink_to_fit();
+
+	/* Reset the id table */
+	id_table.Clear();
 }
 
 static void

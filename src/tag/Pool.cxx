@@ -12,6 +12,7 @@
 #include <array>
 #include <cassert>
 #include <cstdint>
+#include <cstdlib>
 #include <limits>
 
 Mutex tag_pool_lock;
@@ -80,7 +81,7 @@ TagPoolItem::Create(TagType type,
 {
 	const size_t size = sizeof(TagPoolItem) - sizeof(item.value) +
 		value.size() + 1;
-	void *mem = tag_arena.Allocate(size);
+	void *mem = std::malloc(size);
 	return new(mem) TagPoolItem(type, value);
 }
 
@@ -143,9 +144,5 @@ tag_pool_put_item(TagItem *item) noexcept
 		return;
 
 	tag_pool.erase(tag_pool.iterator_to(*pool_item));
-	/* Memory is not freed back to the OS here — the arena
-	   allocator manages blocks in bulk.  This avoids the
-	   per-allocation overhead and fragmentation of individual
-	   free() calls.  The arena persists for MPD's lifetime, and
-	   its blocks are reclaimed on process exit. */
+	std::free(pool_item);
 }

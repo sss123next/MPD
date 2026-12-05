@@ -112,6 +112,16 @@ public:
 		data[id] = -1;
 	}
 
+	/**
+	 * Reset the table to empty state, releasing all
+	 * allocated memory.
+	 */
+	void Clear() noexcept {
+		data.clear();
+		initialized = 1;
+		next = 1;
+	}
+
 private:
 	/**
 	 * Grow the data vector so it can hold at least

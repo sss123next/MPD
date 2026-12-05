@@ -4,6 +4,8 @@
 #include "PartitionConfig.hxx"
 #include "Data.hxx"
 
+#include <algorithm>
+
 PartitionConfig::PartitionConfig(const ConfigData &config)
 	:player(config)
 {
@@ -22,4 +24,16 @@ PartitionConfig::PartitionConfig(const ConfigData &config)
 		config.GetBool(ConfigOption::LAZY_QUEUE, false);
 	queue.max_loaded_songs =
 		config.GetUnsigned(ConfigOption::MAX_LOADED_SONGS, 0);
+
+	/* When lazy_queue is enabled and max_loaded_songs was
+	   not explicitly configured, default to a reasonable
+	   limit instead of "unlimited" (0).  A queue with
+	   65000 songs each holding ~550 bytes of metadata adds
+	   35+ MB — evicting excess after a bulk request keeps
+	   RSS under control. */
+	if (queue.lazy_queue && queue.max_loaded_songs == 0) {
+		static constexpr unsigned MIN_LOADED = 1024;
+		queue.max_loaded_songs = std::max(MIN_LOADED,
+						   queue.max_length / 16);
+	}
 }
