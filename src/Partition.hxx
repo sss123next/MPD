@@ -9,6 +9,7 @@
 #include "queue/Playlist.hxx"
 #include "queue/Listener.hxx"
 #include "output/MultipleOutputs.hxx"
+#include "util/UriPool.hxx"
 #include "mixer/Listener.hxx"
 #include "mixer/Memento.hxx"
 #include "player/Control.hxx"
@@ -69,6 +70,13 @@ struct Partition final : QueueListener, PlayerListener, MixerListener {
 	 * max_loaded.
 	 */
 	DeferEvent queue_evict_deferred;
+
+	/**
+	 * Pool for deduplicating URI strings stored in the
+	 * queue's Queue::Item objects.  Reduces memory overhead
+	 * for large playlists with repeated directory prefixes.
+	 */
+	UriPool uri_pool;
 
 	struct playlist playlist;
 

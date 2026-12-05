@@ -10,6 +10,7 @@
 #include "ConsumeMode.hxx"
 #include "song/DetachedSong.hxx"
 #include "util/LazyRandomEngine.hxx"
+#include "util/UriPool.hxx"
 
 #include <cassert>
 #include <cstdint>
@@ -61,8 +62,10 @@ struct Queue {
 		 * non-lazy mode (mirrors DetachedSong::GetURI()).
 		 * Used for lazy loading and for fast URI checks
 		 * without loading the full song.
+		 *
+		 * Points into a #UriPool for stable storage.
 		 */
-		std::string uri;
+		std::string_view uri;
 
 		/** the unique id of this item in the queue */
 		unsigned id;
@@ -83,7 +86,7 @@ struct Queue {
 
 		Item(Item &&other) noexcept
 			:song(std::exchange(other.song, nullptr)),
-			 uri(std::move(other.uri)),
+			 uri(other.uri),
 			 id(other.id),
 			 version(other.version),
 			 priority(other.priority) {}
@@ -137,6 +140,13 @@ struct Queue {
 	bool lazy = false;
 
 	/**
+	 * Optional pool for interning URI strings.  When set,
+	 * Append() stores only a #string_view into this pool
+	 * instead of duplicating the URI string.
+	 */
+	UriPool *uri_pool = nullptr;
+
+	/**
 	 * When lazy loading is active, maximum number of songs
 	 * that may hold a loaded DetachedSong at any time.
 	 * 0 means unlimited.
@@ -179,6 +189,15 @@ struct Queue {
 		max_loaded = _max_loaded;
 		lazy_db = &db;
 		lazy_storage = &storage;
+	}
+
+	/**
+	 * Enable URI string interning.  When set, Append() stores
+	 * a #string_view into the pool instead of duplicating the
+	 * URI string.  The pool must outlive this queue.
+	 */
+	void SetUriPool(UriPool &pool) noexcept {
+		uri_pool = &pool;
 	}
 #endif
 

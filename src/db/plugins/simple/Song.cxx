@@ -6,6 +6,7 @@
 #include "Directory.hxx"
 #include "tag/Tag.hxx"
 #include "tag/Builder.hxx"
+#include "tag/Pool.hxx"
 #include "song/DetachedSong.hxx"
 #include "song/LightSong.hxx"
 #include "fs/Traits.hxx"
@@ -90,6 +91,36 @@ FindTargetSong(const Directory &_directory, std::string_view target) noexcept
 	return directory->FindSong(last);
 }
 
+Tag
+Song::GetFullTag() const noexcept
+{
+	if (parent.directory_tags == nullptr)
+		return tag;
+
+	const unsigned n_common = parent.directory_tags->num_items;
+	if (n_common == 0)
+		return tag;
+
+	/* merge: directory common items + song's own items.
+	   Song items override directory items of the same type. */
+	TagBuilder builder;
+
+	for (unsigned i = 0; i < n_common; ++i) {
+		const auto *item = parent.directory_tags->items[i];
+		builder.AddItem(item->type, item->value);
+	}
+
+	const unsigned n_song = tag.GetNumItems();
+	for (unsigned i = 0; i < n_song; ++i) {
+		const auto *item = tag.GetItems()[i];
+		builder.AddItem(item->type, item->value);
+	}
+
+	builder.SetDuration(tag.duration);
+	builder.SetHasPlaylist(tag.has_playlist);
+	return builder.Commit();
+}
+
 ExportedSong
 Song::Export() const noexcept
 {
@@ -97,20 +128,22 @@ Song::Export() const noexcept
 		? FindTargetSong(parent, target)
 		: nullptr;
 
+	Tag this_tag = GetFullTag();
+
 	Tag merged_tag;
 	if (target_song != nullptr) {
 		/* if we found the target song (which may be the
 		   underlying song file of a CUE file), merge the tags
 		   from that song with this song's tags (from the CUE
 		   file) */
-		TagBuilder builder(tag);
-		builder.Complement(target_song->tag);
+		TagBuilder builder(this_tag);
+		builder.Complement(target_song->GetFullTag());
 		merged_tag = builder.Commit();
 	}
 
 	ExportedSong dest = merged_tag.IsDefined()
 		? ExportedSong(filename.c_str(), std::move(merged_tag))
-		: ExportedSong(filename.c_str(), tag);
+		: ExportedSong(filename.c_str(), std::move(this_tag));
 	if (!parent.IsRoot())
 		dest.directory = parent.GetPath();
 	if (!target.empty())

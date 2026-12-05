@@ -22,7 +22,7 @@ Queue::Item::operator=(Item &&other) noexcept
 {
 	delete song;
 	song = std::exchange(other.song, nullptr);
-	uri = std::move(other.uri);
+	uri = other.uri;
 	id = other.id;
 	version = other.version;
 	priority = other.priority;
@@ -181,7 +181,8 @@ Queue::Append(DetachedSong &&song, uint8_t priority) noexcept
 
 	items.emplace_back();
 	auto &item = items.back();
-	item.uri = song.GetURI();
+	assert(uri_pool != nullptr);
+	item.uri = uri_pool->Intern(song.GetURI());
 	if (!lazy || !song.IsInDatabase()) {
 		/* normal mode, or non-database song: store the
 		   full song.  We need the full song for remote
@@ -224,7 +225,7 @@ Queue::MovePostion(unsigned from, unsigned to) noexcept
 {
 	/* take ownership of the song pointer at 'from' */
 	DetachedSong *tmp_song = items[from].song;
-	std::string tmp_uri = std::move(items[from].uri);
+	const std::string_view tmp_uri = items[from].uri;
 	const unsigned tmp_id = items[from].id;
 
 	/* clear the source item so it doesn't get double-freed */
@@ -244,7 +245,7 @@ Queue::MovePostion(unsigned from, unsigned to) noexcept
 
 	id_table.Move(tmp_id, to);
 	items[to].song = tmp_song;
-	items[to].uri = std::move(tmp_uri);
+	items[to].uri = tmp_uri;
 	items[to].id = tmp_id;
 	items[to].version = version;
 

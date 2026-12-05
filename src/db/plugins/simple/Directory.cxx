@@ -6,6 +6,9 @@
 #include "SongSort.hxx"
 #include "Song.hxx"
 #include "Mount.hxx"
+#include "tag/Tag.hxx"
+#include "tag/Builder.hxx"
+#include "tag/Pool.hxx"
 #include "db/LightDirectory.hxx"
 #include "db/Uri.hxx"
 #include "db/DatabaseLock.hxx"
@@ -20,6 +23,7 @@
 #include "util/StringSplit.hxx"
 
 #include <cassert>
+#include <vector>
 
 #include <string.h>
 #include <stdlib.h>
@@ -37,6 +41,11 @@ Directory::~Directory() noexcept
 	if (mounted_database != nullptr) {
 		mounted_database->Close();
 		mounted_database.reset();
+	}
+
+	if (directory_tags != nullptr) {
+		directory_tags->Unref();
+		directory_tags = nullptr;
 	}
 
 	songs.clear_and_dispose(DeleteDisposer());
@@ -276,4 +285,134 @@ LightDirectory
 Directory::Export() const noexcept
 {
 	return {GetPath(), mtime};
+}
+
+void
+Directory::ExtractCommonTags() noexcept
+{
+	if (directory_tags != nullptr)
+		/* already extracted */
+		return;
+
+	if (songs.empty())
+		return;
+
+	/* Determine which tag types have the same value
+	   across ALL songs in this directory.  We compare
+	   TagItem pointers, which are interned in the tag
+	   pool, so pointer equality means value+type
+	   equality. */
+
+	/* start with the first song's tag items as the
+	   candidate set */
+	const auto &first_song = songs.front();
+	const auto &first_tag = first_song.tag;
+	const unsigned n_first = first_tag.GetNumItems();
+
+	if (n_first == 0)
+		return;
+
+	/* collect candidate items: those present in the
+	   first song */
+	std::vector<const TagItem *> candidates;
+	for (unsigned i = 0; i < n_first; ++i)
+		candidates.emplace_back(first_tag.GetItems()[i]);
+
+	/* intersect with each subsequent song */
+	auto song_it = songs.begin();
+	++song_it; /* skip the first */
+	for (; song_it != songs.end(); ++song_it) {
+		const auto &tag = song_it->tag;
+		const unsigned n = tag.GetNumItems();
+
+		auto it = candidates.begin();
+		while (it != candidates.end()) {
+			bool found = false;
+			for (unsigned j = 0; j < n; ++j) {
+				if (tag.GetItems()[j] == *it) {
+					found = true;
+					break;
+				}
+			}
+			if (!found)
+				it = candidates.erase(it);
+			else
+				++it;
+		}
+
+		if (candidates.empty())
+			return; /* nothing common */
+	}
+
+	/* all remaining candidates are common to all songs */
+	if (candidates.empty())
+		return;
+
+	/* create directory_tags with the common items */
+	directory_tags = TagItems::Create(candidates.size());
+	for (unsigned i = 0; i < candidates.size(); ++i)
+		directory_tags->items[i] =
+			tag_pool_dup_item(const_cast<TagItem *>(candidates[i]));
+
+	/* remove common items from each song's tag */
+	for (auto &song : songs) {
+		TagBuilder builder;
+		const auto &tag = song.tag;
+		const unsigned n = tag.GetNumItems();
+		for (unsigned i = 0; i < n; ++i) {
+			const TagItem *item = tag.GetItems()[i];
+			bool is_common = false;
+			for (const auto *c : candidates) {
+				if (item == c) {
+					is_common = true;
+					break;
+				}
+			}
+			if (!is_common)
+				builder.AddItem(item->type, item->value);
+		}
+		builder.SetDuration(tag.duration);
+		builder.SetHasPlaylist(tag.has_playlist);
+		song.tag = builder.Commit();
+	}
+}
+
+void
+Directory::RestoreCommonTags() noexcept
+{
+	if (directory_tags == nullptr)
+		return;
+
+	const unsigned n_common = directory_tags->num_items;
+	if (n_common == 0) {
+		directory_tags->Unref();
+		directory_tags = nullptr;
+		return;
+	}
+
+	for (auto &song : songs) {
+		/* build a merged tag: directory common items +
+		   song's own items (song items override common
+		   items of the same type) */
+		TagBuilder builder;
+
+		for (unsigned i = 0; i < n_common; ++i) {
+			const auto *item = directory_tags->items[i];
+			builder.AddItem(item->type, item->value);
+		}
+
+		const auto &tag = song.tag;
+		const unsigned n_song = tag.GetNumItems();
+		for (unsigned i = 0; i < n_song; ++i) {
+			const auto *item = tag.GetItems()[i];
+			builder.AddItem(item->type, item->value);
+		}
+
+		builder.SetDuration(tag.duration);
+		builder.SetHasPlaylist(tag.has_playlist);
+		song.tag = builder.Commit();
+	}
+
+	directory_tags->Unref();
+	directory_tags = nullptr;
 }

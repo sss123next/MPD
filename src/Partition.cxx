@@ -46,6 +46,7 @@ Partition::Partition(Instance &_instance,
 	    instance.input_cache.get(),
 	    config.player)
 {
+	playlist.queue.SetUriPool(uri_pool);
 	UpdateEffectiveReplayGainMode();
 }
 
@@ -146,6 +147,7 @@ Partition::SetupLazyQueue() noexcept
 
 	playlist.queue.SetLazyLoader(*db, *storage,
 				   config.queue.max_loaded_songs);
+	playlist.queue.SetUriPool(uri_pool);
 }
 
 void

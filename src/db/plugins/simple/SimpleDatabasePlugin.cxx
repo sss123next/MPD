@@ -167,6 +167,13 @@ SimpleDatabase::Load()
 	FileInfo fi;
 	if (GetFileInfo(path, fi))
 		mtime = fi.GetModificationTime();
+
+	/* after loading, extract directory-level common
+	   tag items to reduce per-song memory */
+	{
+		const ScopeDatabaseLock protect;
+		root->ExtractCommonTagsRecursive();
+	}
 }
 
 void
@@ -429,6 +436,11 @@ SimpleDatabase::Save()
 	{
 		const ScopeDatabaseLock protect;
 
+		/* restore directory-level common tags into each
+		   song so the on-disk format has complete
+		   per-song tags */
+		root->RestoreCommonTagsRecursive();
+
 		LogDebug(simple_db_domain, "removing empty directories from DB");
 		root->PruneEmpty();
 
@@ -468,6 +480,13 @@ SimpleDatabase::Save()
 	FileInfo fi;
 	if (GetFileInfo(path, fi))
 		mtime = fi.GetModificationTime();
+
+	/* re-extract common tags after saving (tree may have
+	   been modified by PruneEmpty/Sort) */
+	{
+		const ScopeDatabaseLock protect;
+		root->ExtractCommonTagsRecursive();
+	}
 }
 
 void

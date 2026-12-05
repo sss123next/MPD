@@ -9,6 +9,7 @@
 #include "db/Visitor.hxx"
 #include "db/PlaylistVector.hxx"
 #include "db/Ptr.hxx"
+#include "tag/Items.hxx"
 #include "util/IntrusiveList.hxx"
 
 #include <string>
@@ -74,6 +75,18 @@ struct Directory : IntrusiveListHook<> {
 	 * exist, but is a mount point for another #Database.
 	 */
 	DatabasePtr mounted_database;
+
+	/**
+	 * Common tag items shared by all songs in this directory
+	 * (e.g. album, artist, albumartist, date, genre).
+	 *
+	 * When non-nullptr, each Song in this directory stores only
+	 * its per-song items (title, track, etc.) and the common
+	 * items are referenced from here.  Export() merges them.
+	 *
+	 * Set by ExtractCommonTags(), cleared by RestoreCommonTags().
+	 */
+	TagItems *directory_tags = nullptr;
 
 	/**
 	 * This field is used by the database update to check whether
@@ -275,6 +288,46 @@ public:
 	 * Caller must lock the #db_mutex.
 	 */
 	void PruneEmpty() noexcept;
+
+	/**
+	 * Extract tag items that are common across all songs in this
+	 * directory into #directory_tags, and remove them from each
+	 * song's tag.  This reduces per-song memory by sharing
+	 * album-level metadata once per directory.
+	 *
+	 * Caller must lock the #db_mutex.
+	 */
+	void ExtractCommonTags() noexcept;
+
+	/**
+	 * Restore common tag items from #directory_tags back into
+	 * each song's tag, and clear #directory_tags.  Must be
+	 * called before saving to ensure the on-disk format has
+	 * complete per-song tags.
+	 *
+	 * Caller must lock the #db_mutex.
+	 */
+	void RestoreCommonTags() noexcept;
+
+	/**
+	 * Recursively call ExtractCommonTags() on this directory and
+	 * all children.
+	 */
+	void ExtractCommonTagsRecursive() noexcept {
+		ExtractCommonTags();
+		for (auto &child : children)
+			child.ExtractCommonTagsRecursive();
+	}
+
+	/**
+	 * Recursively call RestoreCommonTags() on this directory and
+	 * all children.
+	 */
+	void RestoreCommonTagsRecursive() noexcept {
+		RestoreCommonTags();
+		for (auto &child : children)
+			child.RestoreCommonTagsRecursive();
+	}
 
 	/**
 	 * Sort all directory entries recursively.

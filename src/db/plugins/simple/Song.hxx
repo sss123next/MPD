@@ -143,6 +143,15 @@ struct Song : IntrusiveListHook<> {
 	[[gnu::pure]]
 	std::string GetURI() const noexcept;
 
+	/**
+	 * Returns the full tag for this song, merging directory-level
+	 * common tags (from Directory::directory_tags) with the song's
+	 * own tag.  Used by Export() and by code that accesses song
+	 * metadata directly.
+	 */
+	[[gnu::pure]]
+	Tag GetFullTag() const noexcept;
+
 	[[gnu::pure]]
 	ExportedSong Export() const noexcept;
 };
