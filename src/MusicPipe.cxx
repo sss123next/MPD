@@ -32,20 +32,21 @@ MusicPipe::Shift() noexcept
 		assert(!chunk->IsEmpty());
 
 		head = std::move(chunk->next);
-		--size;
+		size.store(size.load(std::memory_order_relaxed) - 1,
+			   std::memory_order_release);
 
 		if (head == nullptr) {
-			assert(size == 0);
+			assert(size.load(std::memory_order_relaxed) == 0);
 			assert(tail_r == &chunk->next);
 
 			tail_r = &head;
 		} else {
-			assert(size > 0);
+			assert(size.load(std::memory_order_relaxed) > 0);
 			assert(tail_r != &chunk->next);
 		}
 
 #ifndef NDEBUG
-		if (size == 0)
+		if (size.load(std::memory_order_relaxed) == 0)
 			audio_format.Clear();
 #endif
 	}
@@ -80,5 +81,6 @@ MusicPipe::Push(MusicChunkPtr chunk) noexcept
 	*tail_r = std::move(chunk);
 	tail_r = &(*tail_r)->next;
 
-	++size;
+	size.store(size.load(std::memory_order_relaxed) + 1,
+		   std::memory_order_release);
 }

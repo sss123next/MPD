@@ -777,10 +777,10 @@ ffmpeg_uri_decode(DecoderClient &client, const char *uri)
 	FfmpegDecode(client, nullptr, *format_context);
 }
 
-static std::set<std::string, std::less<>>
+static std::unordered_set<std::string>
 ffmpeg_protocols() noexcept
 {
-	std::set<std::string, std::less<>> protocols;
+	std::unordered_set<std::string> protocols;
 
 	const AVInputFormat *format = nullptr;
 	void *opaque = nullptr;
@@ -795,66 +795,60 @@ ffmpeg_protocols() noexcept
 	return protocols;
 }
 
-/* The list of supported suffixes is computed at most once because
-   it is assumed to remain unchanged during the execution. The suffixes
-   are saved in this set. An empty set encodes that the suffixes
-   have not been computed yet.
-   So in the rare cornercase where ffmpeg supports nothing, the caching
-   does not help (but also does not harm).
-*/
-static std::set<std::string, std::less<>> ffmpeg_suffixes_cache = {};
-
-static std::set<std::string, std::less<>>
+/* The list of supported suffixes is computed at most once
+   and cached in a function-local static. */
+static std::unordered_set<std::string>
 ffmpeg_suffixes() noexcept
 {
-	if (!ffmpeg_suffixes_cache.empty()) {
-		return ffmpeg_suffixes_cache;
-	}
-	std::set<std::string, std::less<>> suffixes;
+	/* function-local static: initialised once on first call,
+	   thread-safe in C++11+ */
+	static std::unordered_set<std::string> cache = []{
+		std::unordered_set<std::string> suffixes;
 
-	void *demuxer_opaque = nullptr;
-	while (const auto input_format = av_demuxer_iterate(&demuxer_opaque)) {
-		if (input_format->extensions != nullptr) {
-			for (const auto i : IterableSplitString(input_format->extensions, ','))
-				suffixes.emplace(i);
-		} else {
-			if (StringIsEqual(input_format->name, "aiff"))
-				/* the "aiff" demuxer has no extension
-				   list, but we should treat "*.aif"
-				   just like "*.aiff" */
-				suffixes.emplace("aif"sv);
+		void *demuxer_opaque = nullptr;
+		while (const auto input_format = av_demuxer_iterate(&demuxer_opaque)) {
+			if (input_format->extensions != nullptr) {
+				for (const auto i : IterableSplitString(input_format->extensions, ','))
+					suffixes.emplace(i);
+			} else {
+				if (StringIsEqual(input_format->name, "aiff"))
+					/* the "aiff" demuxer has no extension
+					   list, but we should treat "*.aif"
+					   just like "*.aiff" */
+					suffixes.emplace("aif"sv);
 
-			suffixes.emplace(input_format->name);
+				suffixes.emplace(input_format->name);
+			}
 		}
-	}
 
-	void *codec_opaque = nullptr;
-	while (const auto codec = av_codec_iterate(&codec_opaque)) {
-		if (codec->type != AVMEDIA_TYPE_AUDIO)
-			continue;
+		void *codec_opaque = nullptr;
+		while (const auto codec = av_codec_iterate(&codec_opaque)) {
+			if (codec->type != AVMEDIA_TYPE_AUDIO)
+				continue;
 
-		if (StringStartsWith(codec->name, "dsd_"sv)) {
-			/* FFmpeg was compiled with DSD support */
-			suffixes.emplace("dff"sv);
-			suffixes.emplace("dsf"sv);
-		} else if (StringIsEqual(codec->name, "dst")) {
-			suffixes.emplace("dst"sv);
-		} else if (StringIsEqual(codec->name, "opus") ||
-			   StringIsEqual(codec->name, "libopus")) {
-			suffixes.emplace("opus"sv);
-		} else if (StringStartsWith(codec->name, "wma"sv)) {
-			/* there are codecs "wmav1", "wmav2" etc. and
-			   they usually come in "*.wma" files */
-			suffixes.emplace("wma"sv);
+			if (StringStartsWith(codec->name, "dsd_"sv)) {
+				/* FFmpeg was compiled with DSD support */
+				suffixes.emplace("dff"sv);
+				suffixes.emplace("dsf"sv);
+			} else if (StringIsEqual(codec->name, "dst")) {
+				suffixes.emplace("dst"sv);
+			} else if (StringIsEqual(codec->name, "opus") ||
+				   StringIsEqual(codec->name, "libopus")) {
+				suffixes.emplace("opus"sv);
+			} else if (StringStartsWith(codec->name, "wma"sv)) {
+				/* there are codecs "wmav1", "wmav2" etc. and
+				   they usually come in "*.wma" files */
+				suffixes.emplace("wma"sv);
+			}
 		}
-	}
 
-	ffmpeg_suffixes_cache = suffixes;
-	return suffixes;
+		return suffixes;
+	}();
+
+	return cache;
 }
 
 static constexpr const char *ffmpeg_mime_types[] = {
-	"application/flv",
 	"application/m4a",
 	"application/mp4",
 	"application/octet-stream",

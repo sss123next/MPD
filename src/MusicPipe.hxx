@@ -7,6 +7,8 @@
 #include "MusicChunkPtr.hxx"
 #include "thread/Mutex.hxx"
 
+#include <atomic>
+
 #ifndef NDEBUG
 #include "pcm/AudioFormat.hxx"
 #endif
@@ -22,8 +24,8 @@ class MusicPipe {
 	/** a pointer to the tail of the chunk */
 	MusicChunkPtr *tail_r = &head;
 
-	/** the current number of chunks */
-	unsigned size = 0;
+	/** the current number of chunks (atomic for lock-free reads) */
+	std::atomic<unsigned> size{0};
 
 	/** a mutex which protects #head and #tail_r */
 	mutable Mutex mutex;
@@ -82,11 +84,11 @@ public:
 
 	/**
 	 * Returns the number of chunks currently in this pipe.
+	 * Uses an atomic load to avoid locking the mutex.
 	 */
 	[[gnu::pure]]
 	unsigned GetSize() const noexcept {
-		const std::lock_guard protect{mutex};
-		return size;
+		return size.load(std::memory_order_acquire);
 	}
 
 	[[gnu::pure]]

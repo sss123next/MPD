@@ -8,6 +8,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <unordered_set>
 
 struct ConfigBlock;
 class InputStream;
@@ -40,12 +41,12 @@ struct DecoderPlugin {
 	 * instead of #suffixes if the supported suffixes can only be
 	 * determined at runtime.
 	 */
-	std::set<std::string, std::less<>> (*suffixes_function)() noexcept = nullptr;
+	std::unordered_set<std::string> (*suffixes_function)() noexcept = nullptr;
 
 	/**
 	 * Return a set of supported protocols.
 	 */
-	std::set<std::string, std::less<>> (*protocols)() noexcept = nullptr;
+	std::unordered_set<std::string> (*protocols)() noexcept = nullptr;
 
 	/**
 	 * Decode an URI with a protocol listed in protocols().
@@ -145,7 +146,7 @@ struct DecoderPlugin {
 		return copy;
 	}
 
-	constexpr auto WithProtocols(std::set<std::string, std::less<>> (*_protocols)() noexcept,
+	constexpr auto WithProtocols(std::unordered_set<std::string> (*_protocols)() noexcept,
 				     void (*_uri_decode)(DecoderClient &client, const char *uri)) const noexcept {
 		auto copy = *this;
 		copy.protocols = _protocols;
@@ -159,7 +160,7 @@ struct DecoderPlugin {
 		return copy;
 	}
 
-	constexpr auto WithSuffixes(std::set<std::string, std::less<>> (*_suffixes)() noexcept) const noexcept {
+	constexpr auto WithSuffixes(std::unordered_set<std::string> (*_suffixes)() noexcept) const noexcept {
 		auto copy = *this;
 		copy.suffixes_function = _suffixes;
 		return copy;

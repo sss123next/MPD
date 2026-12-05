@@ -31,7 +31,8 @@ void print_supported_uri_schemes_to_fp(FILE *fp)
 
 	for (const DecoderPlugin &plugin : GetAllDecoderPlugins()) {
 		if (plugin.protocols != nullptr)
-			protocols.merge(plugin.protocols());
+			for (const auto &p : plugin.protocols())
+				protocols.emplace(p);
 	};
 
 	for (const auto& protocol : protocols) {
@@ -53,7 +54,8 @@ print_supported_uri_schemes(Response &r)
 
 	for (const auto &plugin : GetEnabledDecoderPlugins()) {
 		if (plugin.protocols != nullptr)
-			protocols.merge(plugin.protocols());
+			for (const auto &p : plugin.protocols())
+				protocols.emplace(p);
 	}
 
 	for (const auto& protocol : protocols) {

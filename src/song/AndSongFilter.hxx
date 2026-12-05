@@ -6,13 +6,13 @@
 
 #include "ISongFilter.hxx"
 
-#include <list>
+#include <vector>
 
 /**
  * Combine multiple #ISongFilter instances with logical "and".
  */
 class AndSongFilter final : public ISongFilter {
-	std::list<ISongFilterPtr> items;
+	std::vector<ISongFilterPtr> items;
 
 	friend void OptimizeSongFilter(AndSongFilter &) noexcept;
 	friend ISongFilterPtr OptimizeSongFilter(ISongFilterPtr) noexcept;

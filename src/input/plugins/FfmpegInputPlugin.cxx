@@ -82,12 +82,12 @@ input_ffmpeg_init(EventLoop &, const ConfigBlock &)
 		throw PluginUnavailable("No protocol");
 }
 
-static std::set<std::string, std::less<>>
+static std::unordered_set<std::string>
 input_ffmpeg_protocols() noexcept
 {
 	void *opaque = nullptr;
 	const char* protocol;
-	std::set<std::string, std::less<>> protocols;
+	std::unordered_set<std::string> protocols;
 	while ((protocol = avio_enum_protocols(&opaque, 0))) {
 		if (StringIsEqual(protocol, "hls")) {
 			/* just "hls://" doesn't work, but these do

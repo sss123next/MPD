@@ -22,15 +22,12 @@ DecoderPlugin::SupportsUri(const std::string_view uri) const noexcept
 
 [[gnu::pure]]
 static bool
-SetContains(const auto &set, const auto &key) noexcept
+SetContains(const auto &set, std::string_view key) noexcept
 {
-#ifdef ANDROID
-	/* the libc++ version in Android NDK r25c doesn't implement
-	   std::set::contains() */ 
-	return set.find(key) != set.end();
-#else
-	return set.contains(key);
-#endif
+	/* use find() with an explicit std::string key because
+	   unordered_set does not support heterogeneous lookup
+	   (the hash is not transparent) */
+	return set.find(std::string{key}) != set.end();
 }
 
 bool

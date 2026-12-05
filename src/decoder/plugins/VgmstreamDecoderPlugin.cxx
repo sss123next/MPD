@@ -324,10 +324,10 @@ VgmstreamContainerScan(Path path_fs)
 	return list;
 }
 
-static std::set<std::string, std::less<>>
+static std::unordered_set<std::string>
 VgmstreamSuffixes() noexcept
 {
-	std::set<std::string, std::less<>> suffixes;
+	std::unordered_set<std::string> suffixes;
 
 	int size;
 	const char **extensions = libvgmstream_get_extensions(&size);

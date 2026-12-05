@@ -10,6 +10,7 @@
 #include <cassert>
 #include <set>
 #include <string>
+#include <unordered_set>
 
 struct ConfigBlock;
 class EventLoop;
@@ -52,7 +53,7 @@ struct InputPlugin {
 	/**
 	 * return a set of supported protocols
 	 */
-	std::set<std::string, std::less<>> (*protocols)() noexcept;
+	std::unordered_set<std::string> (*protocols)() noexcept;
 
 	/**
 	 * Prepare a #RemoteTagScanner.  The operation must be started
