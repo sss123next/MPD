@@ -320,7 +320,7 @@ struct Queue {
 			   placeholder so callers don't crash on
 			   nullptr dereference */
 			auto &item = items[position];
-			void *slot = arena.Allocate();
+			void *slot = arena.Allocate(sizeof(DetachedSong));
 			if (slot) [[likely]] {
 				auto *song = ::new (slot) DetachedSong();
 				song->SetUriFromArena(

@@ -148,6 +148,12 @@ Partition::SetupLazyQueue() noexcept
 	playlist.queue.SetLazyLoader(*db, *storage,
 				   config.queue.max_loaded_songs);
 	playlist.queue.SetUriPool(uri_pool);
+
+	/* songs loaded from state file before SetupLazyQueue()
+	   were stored as fully-loaded DetachedSong objects (lazy
+	   was not yet set).  Evict excess now so that only
+	   max_loaded songs remain loaded. */
+	playlist.queue.EvictExcess({});
 }
 
 void
