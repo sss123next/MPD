@@ -7,7 +7,7 @@
 #include "fs/Traits.hxx"
 
 DetachedSong::DetachedSong(const LightSong &other) noexcept
-	:uri(StrDup(other.uri)),
+	:uri(StrDup(other.GetURI())),
 	 real_uri((other.real_uri != nullptr && *other.real_uri != '\0')
 		  ? StrDup(other.real_uri) : nullptr),
 	 owns_uri(true),
