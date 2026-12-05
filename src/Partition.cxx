@@ -125,6 +125,23 @@ Partition::GetDatabaseOrThrow() const
 }
 
 void
+Partition::SetupLazyQueue() noexcept
+{
+	if (!config.queue.lazy_queue)
+		return;
+
+	const auto *db = GetDatabase();
+	if (db == nullptr)
+		return;
+
+	auto *storage = instance.storage;
+	if (storage == nullptr)
+		return;
+
+	playlist.queue.SetLazyLoader(*db, *storage);
+}
+
+void
 Partition::DatabaseModified(const Database &db) noexcept
 {
 	playlist.DatabaseModified(db);

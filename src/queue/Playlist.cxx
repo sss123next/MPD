@@ -34,11 +34,23 @@ playlist::TagModified(const std::string_view real_uri, const Tag &tag) noexcept
 	bool modified = false;
 
 	for (unsigned i = 0; i < queue.length; ++i) {
-		auto &song = *queue.items[i].song;
-		if (song.IsRealURI(real_uri)) {
-			song.SetTag(tag);
-			queue.ModifyAtPosition(i);
-			modified = true;
+		auto &item = queue.items[i];
+		if (item.song != nullptr) {
+			/* song is loaded: check via full method */
+			if (item.song->IsRealURI(real_uri)) {
+				item.song->SetTag(tag);
+				queue.ModifyAtPosition(i);
+				modified = true;
+			}
+		} else {
+			/* lazy-loaded song: compare URI directly */
+			if (item.uri == real_uri) {
+				/* load the song and update its tag */
+				auto &song = queue.Get(i);
+				song.SetTag(tag);
+				queue.ModifyAtPosition(i);
+				modified = true;
+			}
 		}
 	}
 

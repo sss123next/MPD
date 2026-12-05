@@ -293,9 +293,22 @@ playlist::StaleSong(PlayerControl &pc, const std::string_view uri) noexcept
 		? GetCurrentPosition()
 		: -1;
 
-	for (int i = queue.GetLength() - 1; i >= 0; --i)
-		if (i != current_position && queue.Get(i).IsURI(uri))
-			DeletePosition(pc, i);
+	for (int i = queue.GetLength() - 1; i >= 0; --i) {
+		if (i == current_position)
+			continue;
+
+		const auto &item = queue.items[i];
+		if (item.song != nullptr) {
+			if (!item.song->IsURI(uri))
+				continue;
+		} else {
+			assert(queue.lazy);
+			if (item.uri != uri)
+				continue;
+		}
+
+		DeletePosition(pc, i);
+	}
 }
 
 void

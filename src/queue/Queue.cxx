@@ -4,8 +4,26 @@
 #include "Queue.hxx"
 #include "song/DetachedSong.hxx"
 #include "song/LightSong.hxx"
+#include "db/DatabaseSong.hxx" // for DatabaseDetachSong (lazy loading)
 
 #include <algorithm>
+
+Queue::Item::~Item() noexcept
+{
+	delete song;
+}
+
+Queue::Item &
+Queue::Item::operator=(Item &&other) noexcept
+{
+	delete song;
+	song = std::exchange(other.song, nullptr);
+	uri = std::move(other.uri);
+	id = other.id;
+	version = other.version;
+	priority = other.priority;
+	return *this;
+}
 
 Queue::Queue(unsigned _max_length) noexcept
 	:max_length(_max_length),
@@ -19,6 +37,24 @@ Queue::~Queue() noexcept
 {
 	Clear();
 }
+
+#ifdef ENABLE_DATABASE
+
+void
+Queue::LoadLazy(unsigned position) const noexcept
+{
+	assert(position < length);
+
+	if (items[position].song == nullptr) [[unlikely]] {
+		assert(lazy);
+		items[position].song =
+			new DetachedSong(DatabaseDetachSong(
+				*lazy_db, lazy_storage,
+				items[position].uri));
+	}
+}
+
+#endif
 
 LightSong
 Queue::GetLight(unsigned position) const noexcept
@@ -80,7 +116,19 @@ Queue::Append(DetachedSong &&song, uint8_t priority) noexcept
 	const unsigned id = id_table.Insert(position);
 
 	auto &item = items[position];
-	item.song = new DetachedSong(std::move(song));
+	item.uri = song.GetURI();
+	if (!lazy || !song.IsInDatabase()) {
+		/* normal mode, or non-database song: store the
+		   full song.  We need the full song for remote
+		   URIs and absolute paths because they can't be
+		   re-loaded from database. */
+		item.song = new DetachedSong(std::move(song));
+	} else {
+		/* lazy mode for database songs: store only the
+		   URI; the song will be loaded on demand via
+		   Get() */
+		item.song = nullptr;
+	}
 	item.id = id;
 	item.version = version;
 	item.priority = priority;
@@ -108,7 +156,13 @@ Queue::SwapPositions(unsigned position1, unsigned position2) noexcept
 void
 Queue::MovePostion(unsigned from, unsigned to) noexcept
 {
-	const Item tmp = items[from];
+	/* take ownership of the song pointer at 'from' */
+	DetachedSong *tmp_song = items[from].song;
+	std::string tmp_uri = std::move(items[from].uri);
+	const unsigned tmp_id = items[from].id;
+
+	/* clear the source item so it doesn't get double-freed */
+	items[from].song = nullptr;
 
 	/* move songs to one less in from->to */
 
@@ -122,8 +176,10 @@ Queue::MovePostion(unsigned from, unsigned to) noexcept
 
 	/* put song at _to_ */
 
-	id_table.Move(tmp.id, to);
-	items[to] = tmp;
+	id_table.Move(tmp_id, to);
+	items[to].song = tmp_song;
+	items[to].uri = std::move(tmp_uri);
+	items[to].id = tmp_id;
 	items[to].version = version;
 
 	/* now deal with order */
@@ -146,9 +202,9 @@ Queue::MoveRange(unsigned start, unsigned end, unsigned to) noexcept
 {
 	const auto tmp = std::make_unique_for_overwrite<Item[]>(end - start);
 
-	// Copy the original block [start,end-1]
+	// Move the original block [start,end-1] into tmp
 	for (unsigned i = start; i < end; i++)
-		tmp[i - start] = items[i];
+		tmp[i - start] = std::move(items[i]);
 
 	// If to > start, we need to move to-start items to start, starting from end
 	for (unsigned i = end; i < end + to - start; i++)
@@ -160,11 +216,11 @@ Queue::MoveRange(unsigned start, unsigned end, unsigned to) noexcept
 	for (int i = start - 1; i >= int(to); i--)
 		MoveItemTo(i, i + end - start);
 
-	// Copy the original block back in, starting at to.
+	// Move the original block back in, starting at to.
 	for (unsigned i = start; i< end; i++)
 	{
 		id_table.Move(tmp[i - start].id, to + i - start);
-		items[to + i - start] = tmp[i-start];
+		items[to + i - start] = std::move(tmp[i-start]);
 		items[to + i - start].version = version;
 	}
 
@@ -228,6 +284,7 @@ Queue::DeletePosition(unsigned position) noexcept
 	assert(position < length);
 
 	delete items[position].song;
+	items[position].song = nullptr;
 
 	const unsigned id = PositionToId(position);
 	const unsigned _order = PositionToOrder(position);
@@ -262,6 +319,7 @@ Queue::Clear() noexcept
 		Item *item = &items[i];
 
 		delete item->song;
+		item->song = nullptr;
 
 		id_table.Erase(item->id);
 	}

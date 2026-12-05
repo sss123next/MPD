@@ -273,6 +273,14 @@ struct Partition final : QueueListener, PlayerListener, MixerListener {
 	 */
 	void SyncWithPlayer() noexcept;
 
+#ifdef ENABLE_DATABASE
+	/**
+	 * Enable lazy queue loading (if configured).  Must be
+	 * called after the database has been initialized.
+	 */
+	void SetupLazyQueue() noexcept;
+#endif
+
 	/**
 	 * Border pause has just been enabled. Change single mode to off
 	 * if it was one-shot.

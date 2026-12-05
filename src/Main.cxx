@@ -368,6 +368,11 @@ MainConfigured(const CommandLineOptions &options,
 
 #ifdef ENABLE_DATABASE
 	const bool create_db = InitDatabaseAndStorage(instance, raw_config);
+
+	/* wire up lazy queue loading now that the database is
+	   available */
+	for (auto &partition : instance.partitions)
+		partition.SetupLazyQueue();
 #endif
 
 #ifdef ENABLE_SQLITE

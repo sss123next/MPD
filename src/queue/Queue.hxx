@@ -4,6 +4,7 @@
 #ifndef MPD_QUEUE_HXX
 #define MPD_QUEUE_HXX
 
+#include "config.h"
 #include "IdTable.hxx"
 #include "SingleMode.hxx"
 #include "ConsumeMode.hxx"
@@ -13,10 +14,14 @@
 #include <cassert>
 #include <cstdint>
 #include <optional>
+#include <string>
+#include <utility>
 #include <utility>
 
 struct LightSong;
+class Database;
 class DetachedSong;
+class Storage;
 
 /**
  * A queue of songs.  This is the backend of the playlist: it contains
@@ -40,7 +45,23 @@ struct Queue {
 	 * information attached.
 	 */
 	struct Item {
-		DetachedSong *song;
+		/**
+		 * The song metadata, or nullptr if not yet loaded
+		 * (lazy mode).  When nullptr, #uri contains the
+		 * song's URI and Get() will load on demand.
+		 *
+		 * Marked mutable so that Get() can load on demand
+		 * even on const Queue references.
+		 */
+		mutable DetachedSong *song = nullptr;
+
+		/**
+		 * The URI of the song.  Always set, even in
+		 * non-lazy mode (mirrors DetachedSong::GetURI()).
+		 * Used for lazy loading and for fast URI checks
+		 * without loading the full song.
+		 */
+		std::string uri;
 
 		/** the unique id of this item in the queue */
 		unsigned id;
@@ -54,6 +75,21 @@ struct Queue {
 		 * "random" mode.
 		 */
 		uint8_t priority;
+
+		Item() noexcept = default;
+		Item(const Item &) = delete;
+		Item &operator=(const Item &) = delete;
+
+		Item(Item &&other) noexcept
+			:song(std::exchange(other.song, nullptr)),
+			 uri(std::move(other.uri)),
+			 id(other.id),
+			 version(other.version),
+			 priority(other.priority) {}
+
+		Item &operator=(Item &&other) noexcept; // defined in Queue.cxx
+
+		~Item() noexcept; // defined in Queue.cxx
 	};
 
 	/** configured maximum length of the queue */
@@ -93,11 +129,39 @@ struct Queue {
 	/** random number generator for shuffle and random mode */
 	LazyRandomEngine rand;
 
+	/**
+	 * If true, the queue stores only URIs and loads full
+	 * metadata on demand via #lazy_db and #lazy_storage.
+	 */
+	bool lazy = false;
+
+#ifdef ENABLE_DATABASE
+	/**
+	 * Database and storage used for lazy loading of songs.
+	 * Set via SetLazyLoader().
+	 */
+	const Database *lazy_db = nullptr;
+	Storage *lazy_storage = nullptr;
+#endif
+
 	explicit Queue(unsigned max_length) noexcept;
 	~Queue() noexcept;
 
 	Queue(const Queue &) = delete;
 	Queue &operator=(const Queue &) = delete;
+
+#ifdef ENABLE_DATABASE
+	/**
+	 * Enable lazy loading mode.  In this mode, songs are not
+	 * fully loaded into memory; the queue stores only URIs
+	 * and loads DetachedSong on demand via Get().
+	 */
+	void SetLazyLoader(const Database &db, Storage &storage) noexcept {
+		lazy = true;
+		lazy_db = &db;
+		lazy_storage = &storage;
+	}
+#endif
 
 	unsigned GetLength() const noexcept {
 		assert(length <= max_length);
@@ -184,9 +248,15 @@ struct Queue {
 	/**
 	 * Returns the song at the specified position.
 	 */
+	/**
+	 * Returns the song at the specified position.
+	 */
 	DetachedSong &Get(unsigned position) const noexcept {
 		assert(position < length);
 
+#ifdef ENABLE_DATABASE
+		LoadLazy(position);
+#endif
 		return *items[position].song;
 	}
 
@@ -374,10 +444,18 @@ private:
 	void MoveItemTo(unsigned from, unsigned to) noexcept {
 		unsigned from_id = items[from].id;
 
-		items[to] = items[from];
+		items[to] = std::move(items[from]);
 		items[to].version = version;
 		id_table.Move(from_id, to);
 	}
+
+#ifdef ENABLE_DATABASE
+	/**
+	 * Lazy-load the song at the given position if it hasn't
+	 * been loaded yet.  Has no effect in non-lazy mode.
+	 */
+	void LoadLazy(unsigned position) const noexcept;
+#endif
 
 	/**
 	 * Find the first item that has this specified priority or

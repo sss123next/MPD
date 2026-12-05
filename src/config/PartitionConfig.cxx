@@ -17,4 +17,7 @@ PartitionConfig::PartitionConfig(const ConfigData &config)
 		   worse, an integer overflow because the allocation
 		   size is larger than SIZE_MAX) */
 		queue.max_length = QueueConfig::MAX_MAX_LENGTH;
+
+	queue.lazy_queue =
+		config.GetBool(ConfigOption::LAZY_QUEUE, false);
 }

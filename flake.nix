@@ -180,16 +180,9 @@
 
             buildInputs = commonBuildInputs ++ linuxBuildInputs;
 
-            buildPhase = ''
-              cmake -B build -G Ninja \
-                -DCMAKE_BUILD_TYPE=Release \
-                -DCMAKE_INSTALL_PREFIX=$out
-              ninja -C build
-            '';
-
-            installPhase = ''
-              ninja -C build install
-            '';
+            cmakeFlags = [
+              "-DCMAKE_BUILD_TYPE=Release"
+            ];
 
             meta = {
               description = "Music Player Daemon";
