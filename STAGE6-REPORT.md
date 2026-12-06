@@ -35,34 +35,43 @@ Each line was checked in the working tree, not from memory.
 | P8 | `204812abe` | `std::atomic<unsigned> size` — `MusicPipe.hxx:28`, lock-free `GetSize()` |
 | P11 | `204812abe` | `std::vector<ISongFilterPtr> items` — `AndSongFilter.hxx:15` |
 | Q7 | `204812abe` | function-local static with a lambda initialiser — `FfmpegDecoderPlugin.cxx:800-812` |
+| Q8 | `72b9f8613` | no `new[]` left in `fs/DirectoryReader.hxx` |
+| Q9 | `72b9f8613` | no `new unsigned char[]` in `OpusEncoderPlugin.cxx`; the same commit also removed the four `new[]` sites listed under «Raw `new[]` the audit missed» |
+| P7 | `2b4549214` | no `sprintf` in `pcm/AudioFormat.cxx` (`FmtToBuffer` / `FmtBuffer<N>`) |
+| P10 | `0095b1fce` | `class PlaylistVector : protected std::vector<PlaylistInfo>` — `PlaylistVector.hxx:14`; `Walk.cxx` no longer caches `end()` across `erase()` |
+| P1 | `0095b1fce` | `std::queue<PagePtr, std::deque<PagePtr>>` — `httpd/HttpdClient.hxx`, `httpd/HttpdInternal.hxx`; `SnapcastChunkQueue` — `snapcast/Chunk.hxx`; plus `CommandListBuilder`, `Client::messages`, `ProxyDatabasePlugin::ReceiveEntities` |
+| Q1 | `2b4549214` | no C-style casts left in `FfmpegIo.cxx`, `AudiofileDecoderPlugin.cxx`, `LameEncoderPlugin.cxx` |
+| Q3 | `2b4549214` | `#include <string.h>`: 103 files → 2, both legitimate (`util/format.c` is C, `tag/GenParseName.cxx:43` is a string literal emitted into generated code) |
+| Q5 | `2b4549214` | no `sscanf` in `system/KernelVersion.cxx` (`ParseUnsigned` on `string_view`) |
+| C8 / Q4 | `a2b996c9d` | `std::unique_ptr<PreparedEncoder> (*init)(const ConfigBlock &)` — `EncoderPlugin.hxx:18`, `CreateConfiguredEncoder` — `Configured.hxx:22`, `PreparedEncoder::Open` → `std::unique_ptr<Encoder>` — `EncoderInterface.hxx:110`; no `return new` left in `src/encoder/`; the four callers hold `std::unique_ptr<Encoder>` |
 
 ### Still open
 
 | ID | Verified current state |
 |----|------------------------|
-| C8 / Q4 | `PreparedEncoder *(*init)(const ConfigBlock &)` — `EncoderPlugin.hxx:16`, `Configured.hxx:20`; 16 plugins still `return new …` |
-| P1 | 16 files still use `std::list`, incl. the audio path: `httpd/HttpdClient.hxx:44`, `snapcast/Chunk.hxx` |
-| P3 | `std::map` in `Permission.cxx:42`, `Count.cxx:27`, `CompositeStorage.hxx:35` |
-| P4 | `std::string{uri}.c_str()` — `decoder/Thread.cxx:95,288`; `LoadChain.cxx:25` |
 | P5 | single `Mutex mutex` — `event/Loop.hxx:78` |
 | P6 | `MAX_SIZE` eviction only, no per-item size cap — `RemoteTagCache.cxx:95` |
-| P7 | 3× `sprintf` — `pcm/AudioFormat.cxx:39,46,49` |
-| P9 | wrapper allocation per filter — `filter/LoadChain.cxx:14-25` |
-| P10 | `class PlaylistVector : protected std::list<PlaylistInfo>` — `PlaylistVector.hxx:12` (the item body below says "publicly"; it is `protected`) |
 | P12 | zero `thread_local` in `src/` |
-| Q1 | `*(AvioStream *)opaque` — `FfmpegIo.cxx:76,84`; `(unsigned char *)av_malloc(…)` — `:93`; `(AFvirtualfile *)malloc(…)` — `AudiofileDecoderPlugin.cxx:117`; `(unsigned char *)dest` — `LameEncoderPlugin.cxx:171,191` |
-| Q3 | 103 files still `#include <string.h>` |
-| Q5 | `sscanf` — `system/KernelVersion.cxx:19` |
-| Q6 | `strcpy(dest, src)` — `util/StringAPI.hxx:100` |
-| Q8 | `new PathTraitsFS::value_type[l + 3]` — `fs/DirectoryReader.hxx:28` |
-| Q9 | `new unsigned char[comments_size]` — `OpusEncoderPlugin.cxx:334` |
+| Q6 | `strcpy(dest, src)` — `util/StringAPI.hxx:100`, `UnsafeCopyString()`; no caller left in `src/`, so it is dead code rather than a live hazard (see «Declined / not applied» for why it was not removed in this pass) |
 | Q10 | thread-safety contracts still under-documented |
 | Q11 | cross-call iterators over a local `std::set` — `CompositeStorage.cxx:25-26` |
+| P1 (rest) | 5 `std::list` sites left on purpose: `Instance.hxx:132` (`partitions`, referenced by clients), `event/ServerSocket.hxx:25` (`AddAddress()` returns a reference to an element), `db/update/Queue.hxx:43` + `InotifyQueue.hxx:17` (FIFO with `erase(i)` in the middle, size in the tens), `sticker/Database.{cxx,hxx}` + `CleanupService.cxx:63` (`list::splice`) |
+
+### Declined / not applied (analysed 2026-12-06)
+
+| ID | Why it was not applied |
+|----|------------------------|
+| P3 | The remaining `std::map` keys are not hot enough to pay for a hash map, and two of them carry their ordering into user-visible output: `db/Count.cxx:27` (`TagCountMap` is iterated to emit `count` results in sorted order), `storage/CompositeStorage.hxx:35` (children/mount order feeds `VisitMounts()` → `lsinfo`). `Permission.cxx:42` does one lookup per `password` command at connect time; `neighbor/UdisksNeighborPlugin.cxx:71-73` stores `ByUri::iterator` values and holds them across calls. |
+| P4 | `decoder/Thread.cxx:95` passes a URI to `decoder_plugin.decode_uri`, which every C decoder (ffmpeg, curl, mpg123 …) needs NUL-terminated — a `string_view` would be re-materialised into a C string anyway. `Thread.cxx:288` runs only for URIs carrying a `?gain=` fragment (once per decode of such a URI, not per frame). `filter/LoadChain.cxx:25` runs once per configured filter at chain-load time; removing the copy means threading `string_view` through `FilterFactory::MakeFilter` → `ConfigData::FindBlock` → `MakeBlock`/`AddBlockParam`, which take `const char *` in all directions. Cost of the change > cost of the one short allocation it removes. |
+| P9 | `autoconvert_filter_new()` does add one wrapper per filter, but a filter chain is built per *output open*, not per sample; the wrapper then costs one extra virtual call per audio buffer (tens of thousands of samples each). Fixing it means `PreparedAutoConvertFilter` must own the inner filter directly and `ChainFilters()` has to merge the two format names — a behavioural change in the filter graph for no measurable gain. |
+| Q6 (removal) | `UnsafeCopyString`/`UnsafeCopyStringP` have no callers left, so the last `strcpy()` in `src/` is dead. It was left in place because `util/StringAPI.hxx` is included by nearly every translation unit: deleting two inline functions rebuilds the whole tree (both the release and the sanitizer tree) to remove code that never runs. Delete it in a commit that does nothing else. |
+| C8 (rest) | `AudioOutputPlugin::create` / `OutputPlugin::init` still return raw `AudioOutput *` / `Output *` (`return new RecorderOutput(block)`, `OssOutputPlugin.cxx:196`, `timer = new Timer(…)` in httpd/snapcast). Same class of problem, ~20 plugin sites, a separate API migration. |
 
 ### Raw `new[]` the audit missed
 
 Same class of problem as C1–C6/Q8/Q9, found while re-verifying; none of these
-is listed above:
+is listed above. All four were removed in `72b9f8613`, so no raw `new[]`
+allocation is left anywhere in `src/`:
 
 - `src/output/plugins/AlsaOutputPlugin.cxx:590` — `silence = new std::byte[…]`
 - `src/lib/alsa/PeriodBuffer.hxx:43` — `buffer = new std::byte[capacity + frame_size - 1]`
@@ -74,7 +83,120 @@ is listed above:
 
 None of the fixes above was validated by unit tests: `test/` is not part of
 the build (see STAGE3-PLAN.md). Validation was compile + runtime smoke tests +
-one ASAN run of the queue/memory changes.
+ASAN runs, listed below.
+
+### Verification of this stage's four commits
+
+All three trees were built inside `nix develop` on the final tree:
+
+| Tree | Result |
+|------|--------|
+| `build/` (feature-minimal) | `[165/166] Linking CXX executable src/mpd`, exit 0, no errors |
+| `build-full/` (645 targets, all optional features) | current, exit 0 (`ninja: no work to do`) |
+| `build-asan/` (same feature set + AddressSanitizer) | `[645/645] Linking CXX executable src/mpd`, exit 0 |
+
+Runtime passes over the real library (`~/music`, 64230 files / 52727 DB
+entries), scratch helpers in `build/` (not part of the sources):
+
+- `build/asan.sh` — `low_memory` lazy load + `idle_unload_timeout` eviction,
+  a 2500-song queue, move/shuffle/delete/crop/clear (drives `UriPool::Clear()`
+  and the arena), three unload cycles, clean `SIGTERM`. Result: `no sanitizer
+  log files produced`, 0 `AddressSanitizer` mentions, 0 lazy-load failures.
+- `build/enc.sh` / `build/enc-httpd.sh` — the encoder API boundary of `a2b996c9d`
+  under ASAN, playing real FLACs through three outputs at once:
+  `recorder` with a fixed `path` (vorbis) wrote a 381 KiB
+  `Ogg data, Vorbis audio, stereo, 44100 Hz` file; `recorder` with
+  `format_path` (flac) created one file per track, the second one during a
+  mid-play track change (the `FinishFormat`/`ReopenFormat` path), 2.5 MiB and
+  0.8 MiB of valid FLAC; `httpd` + `opus` answered `GET /stream` with HTTP 200
+  and 187 KiB of `OggS`/`OpusHead` in 20 s. Result: `none` from the sanitizer,
+  0 `AddressSanitizer` mentions.
+  (`bind to '0.0.0.0:18080' failed … continuing anyway, because binding to
+  '[::]:18080' succeeded` in that log is the httpd output's own IPv4 bind
+  losing to its IPv6 wildcard listener — the port is free while MPD is down
+  and IPv4 clients are served by the v6 socket. Pre-existing, unrelated.)
+
+---
+
+## Defects found while verifying (not fixed in this stage)
+
+Both surfaced during the runs above. Neither is caused by the Stage-6 changes;
+both are pre-existing in this fork, and both were left alone because they are
+outside the audit's scope (a CMake port fix and a database-semantics change
+respectively), not because they are harmless.
+
+### V1. `shout` is compiled, linked, and impossible to configure
+
+`audio_output { type "shout" … }` aborts startup with
+`Failed to configure output in line N; No such audio output plugin: shout`.
+
+The feature macro and the registration guard do not use the same name:
+
+- `build-full/CMakeCache.txt`: `ENABLE_SHOUT:BOOL=ON`, `SHOUT_FOUND:INTERNAL=1`
+- the plugin is compiled: `build-full/src/output/plugins/CMakeFiles/output_plugins.dir/ShoutOutputPlugin.cxx.o`
+- `src/output/Features.h.cmake` asks for `#cmakedefine HAVE_SHOUT`, and the
+  generated `build-full/src/output/Features.h` has `/* #undef HAVE_SHOUT */`,
+  because `src/output/CMakeLists.txt:44-80` sets `HAVE_FIFO`, `HAVE_OPENAL`,
+  `ENABLE_HTTPD_OUTPUT`, … but has **no** `if(ENABLE_SHOUT) set(HAVE_SHOUT 1) endif()`
+- `src/output/Registry.cxx:36` therefore drops `&shout_output_plugin,` from the
+  table: `nm -C build-full/src/mpd | grep -oE '\b[a-z_]+_output_plugin\b'`
+  lists alsa, fifo, httpd, jack, null, pipe, pipewire, pulse, recorder,
+  snapcast — no shout — while `nm liboutput_plugins.a` still shows one
+  `shout_output_plugin` definition (compiled, never registered).
+
+One-line fix: add the missing `if(ENABLE_SHOUT) set(HAVE_SHOUT 1) endif()` to
+`src/output/CMakeLists.txt`. The same file is the place to audit the other
+guards — the encoder-side macro plumbing (`mpd_find_package`,
+`CMakeLists.txt:388-400`) uses `ENABLE_<PKG>`, the output side uses a mix of
+`HAVE_*` and `ENABLE_*_OUTPUT`, which is how this slipped through.
+
+Related gap in the same area: `src/output/plugins/ShineOutputPlugin.cxx` is
+referenced by **no** `CMakeLists.txt` (`grep -rn ShineOutputPlugin
+--include=CMakeLists.txt .` → nothing; only `encoder/plugins/ShineEncoderPlugin.cxx`
+uses libshine), so that file does not take part in the build at all. It was
+therefore deliberately skipped when migrating `C8` — editing it would have been
+an unverifiable change.
+
+### V2. `SimpleDatabase::LoadIfNeeded()` asserts when the DB failed to load in normal mode
+
+Reproduced on `build-asan/src/mpd`: a config with `db_file` pointing at a
+missing file and **no** `low_memory` (i.e. the fork's default behaviour), which
+is exactly the case `Open()` is written to tolerate:
+
+```text
+exception: Failed to open "/home/sss/git/MPD/build/enc.db": No such file or directory
+mpd-enc-bin: src/db/plugins/simple/SimpleDatabasePlugin.cxx:231:
+  void SimpleDatabase::LoadIfNeeded() const: Assertion 'false' failed.
+Аварийный останов
+```
+
+`loaded` is set true in only two places — `:195` after a successful `Load()`
+inside `Open()`, and `:239` on the `low_memory` path. `Open()`'s `catch`
+(`:200-206`) logs the error, `delete root`, calls `Check()` and installs a
+fresh empty root, but leaves `loaded == false`. The next database access
+(`GetSong`/`Visit`/`GetStats`/`Save`, i.e. essentially any `mpc` command) calls
+`LoadIfNeeded()`, whose non-`low_memory` branch is `assert(false)`.
+
+Consequence by build type:
+
+- debug / sanitizer (`NDEBUG` off): `SIGABRT` — MPD cannot start at all on a
+  database it failed to read, where upstream MPD would start with an empty
+  tree and rebuild it on the next update.
+- release (`assert` compiled out): **worse**, and this is analysis of the code
+  rather than an executed case — `LoadIfNeeded()` returns silently, MPD serves
+  an empty database, and `Save()` (`:437-442`) goes through the same
+  `LoadIfNeeded()` and then writes that empty tree over the existing file, so
+  the first `update` after such a start discards the whole database.
+
+Introduced by this fork's own `e629ab0cc feat: lazy database loading
+(low_memory mode)` — upstream has neither `loaded` nor `LoadIfNeeded()`. The
+`assert(false)` encodes the assumption "in normal mode `Open()` always loaded
+the tree", which its own `catch` block contradicts. A minimal fix is to set
+`loaded = true` in that `catch` (the tree really is a valid empty root, and
+`mtime` stays `time_point::min()`, which forces a full rescan — upstream's
+outcome for an unreadable database); that needs a decision about `Save()`
+semantics, so it is left to the database-owner pass rather than bundled into a
+cleanup stage with no tests to catch a regression.
 
 ---
 
@@ -179,6 +301,13 @@ PreparedEncoder *CreateConfiguredEncoder(...);
 ```
 
 All 16 encoder plugin `init` functions return raw `new`-allocated pointers. Callers immediately wrap in `unique_ptr` but the API itself doesn't enforce ownership transfer. Should return `std::unique_ptr<PreparedEncoder>`.
+
+**Fixed** in `a2b996c9d` — the whole boundary (`EncoderPlugin::init`,
+`CreateConfiguredEncoder`, `PreparedEncoder::Open`) now moves
+`std::unique_ptr`, and no `return new` is left in `src/encoder/`.
+`src/output/plugins/ShineOutputPlugin.cxx` was deliberately left alone: it is
+registered in no `CMakeLists.txt` and does not take part in the build (see
+«V1» above).
 
 ---
 
@@ -376,9 +505,18 @@ Maintains iterators across function calls (stored as member). This is fragile �
 
 ## Recommendations
 
-> **Status as of 2026-12-06:** Priority 1 is fully done (`3fd858d7f`). In
-> Priority 2, P2/P8/P11 are done (`204812abe`), P1 is open. Priority 3 is
-> open in full. The effort estimates below are the original ones.
+> **Status as of 2026-12-06 — all three priorities closed out.** Priority 1 is
+> done in full (`3fd858d7f`), plus the four `new[]` sites the audit missed
+> (`72b9f8613`); no raw `new[]` allocation is left in `src/`. Priority 2:
+> P2/P8/P11 done in `204812abe`; P1 done for the audio path in `0095b1fce`;
+> P3/P4/P9 declined — see «Declined / not applied» above; P5/P6/P12 left open,
+> each of them needing a design decision (event-loop lock granularity, a
+> per-item size cap in the remote tag cache, a concrete reason to want
+> thread-local state) rather than a mechanical sweep. Priority 3: C8/Q4 done in
+> `a2b996c9d`, Q1/Q3/Q5 in `2b4549214`, Q7 in `204812abe`; Q6 turned out to be
+> dead code; Q10/Q11 open. The effort column below is the original estimate and
+> was not revisited — per-item state and the evidence for it live in
+> «Current Status» at the top of this file.
 
 ### Priority 1 (Fix Now — UB / Leak Risk)
 
@@ -561,7 +699,12 @@ the build.
 - Link with **jemalloc** (`pkgs.jemalloc`) — still open, though the payoff is
   now small: with the database unloaded the heap holds 2.6 MiB
 - Replace `std::list` with a ring buffer in the audio output path (httpd,
-  snapcast) — P1, still open
+  snapcast) — **done** in `0095b1fce`; both queues are `std::deque`-backed now
+  (`std::queue<PagePtr, std::deque<PagePtr>>`, `SnapcastChunkQueue`), which was
+  enough: a ring buffer would have to bound the encoder backlog and drop audio
+- Same API migration for the output plugins: `AudioOutputPlugin::create` and
+  `OutputPlugin::init` still hand out raw `AudioOutput *` / `Output *` (the
+  encoder side got `std::unique_ptr` in `a2b996c9d`)
 - Give `SongArena` a free list: 64 surviving objects currently pin a whole
   2 MiB block and keep it from `munmap`
 - `ScheduleQueueEviction()` is not called when a command ends in

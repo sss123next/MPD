@@ -46,26 +46,51 @@
 - ⬜ 5.3.7: ресурс exe (иконка/версия) не генерируется — `win32/` без
   `CMakeLists.txt`, `CMakeLists.txt:611-614` пустая заготовка
 
-## Этап 6: Аудит кода и оптимизация ✅ (критическое исправлено, остальное открыто)
+## Этап 6: Аудит кода и оптимизация ✅ (закрыт: критическое + Priority 2/3)
 - ✅ Проведён анализ (STAGE6-REPORT.md)
 - ✅ Исправлены критические проблемы (C1–C7):
   - RAII для raw new[]/delete[] (MadDecoder, ShineEncoder, Tag, Queue и др.)
   - FfmpegIo buffer leak
   - PcmNormalizer, IcyMetaDataParser — std::vector/string
-- ⬜ Performance (Priority 2): `std::list`→ring buffer (P1) — открыто;
-  `unordered_set` для реестров плагинов (P2) — сделано, как и P8/P11/Q7
-  (`204812abe`); P3–P7, P9, P10, P12 не трогались
-- ⬜ Code Quality (Priority 3): C-style casts, encoder API unique_ptr —
-  полностью открыто (C8/Q4, Q1, Q6); Q3 — 103 файла с `#include <string.h>`
+- ✅ Сырого `new[]` в `src/` не осталось: Q8/Q9 и четыре места, которые аудит
+  пропустил (AlsaOutput `silence`, `PeriodBuffer`, OpusEncoder `buffer`,
+  OpusDecoder `output_buffer`) — `72b9f8613`
+- ✅ Performance (Priority 2): P2/P8/P11/Q7 — `204812abe`; P1 (очереди httpd и
+  snapcast на `std::deque`) и P10 (`PlaylistVector` → `std::vector`) —
+  `0095b1fce`; P3/P4/P9 разобраны и отклонены с обоснованием в отчёте
+- ✅ Code Quality (Priority 3): C8/Q4 — API энкодеров возвращает
+  `std::unique_ptr<PreparedEncoder>`, `PreparedEncoder::Open()` →
+  `std::unique_ptr<Encoder>` (`a2b996c9d`); Q1 (C-casts), Q3 (`#include
+  <string.h>`: 103 файла → 2), Q5 (`sscanf`), P7 (`sprintf`) — `2b4549214`
+- ⬜ Открыто: P5 (один мьютекс в `EventLoop`), P6 (нет лимита на размер
+  элемента в `RemoteTagCache`), P12 (`thread_local`), Q6 (мёртвый
+  `UnsafeCopyString`), Q10 (контракты потокобезопасности в комментариях),
+  Q11 (итераторы через вызовы в `CompositeStorage`)
 - Статус каждого пункта аудита по файлам и строкам — в таблице
   «Current Status» отчёта STAGE6-REPORT.md
+- ✅ Проверка финального состояния: `build/` (166 целей), `build-full/`
+  (645 целей) и `build-asan/` (645 целей) собираются без ошибок; два ASAN-прогона
+  на реальной библиотеке (64230 файлов / 52727 записей БД) — ленивая загрузка +
+  выгрузка, очередь на 2500 треков, move/shuffle/del/crop/clear, три цикла
+  unload — и прогон путей энкодеров (`recorder` с фиксированным `path` и с
+  `format_path`, `httpd` + `opus`): ни одного отчёта санитайзера
+- 🐞 Два дефекта, найденных проверкой (оба в этом форке, исправление вне рамок
+  этапа — подробно в STAGE6-REPORT.md, раздел «Defects found while verifying»):
+  V1 — `shout` собирается и линкуется, но не регистрируется (`ENABLE_SHOUT`
+  против guard-макроса `HAVE_SHOUT`, которого `src/output/CMakeLists.txt` не
+  задаёт), любая конфигурация с `type "shout"` обрывает запуск; V2 —
+  `SimpleDatabase::LoadIfNeeded()` содержит `assert(false)` для случая «не
+  low_memory и БД не загрузилась», т.е. debug-сборка падает, а release тихо
+  работает с пустым деревом и первым `update` затирает файл БД
 
 ---
 **Прогресс:** Этапы 1, 2 и 4 завершены полностью. Этап 3 завершён для `src/`:
 обвязка (`test/`, `test/fuzzer/`, `systemd/`, `win32/`, `android/`) не
 перенесена, см. пункты ⬜ выше. Этап 5 закрыт, кроме ресурса exe (5.3.7).
-Этап 6: аудит и критические фиксы (C1–C7) сделаны, Priority 2 частично,
-Priority 3 не начиналась. Проект собирается cmake+ninja на Linux с поддержкой
+Этап 6 закрыт: критическое (C1–C7), Priority 2 целиком разобрана (P1/P2/P8/P10/P11
+исправлены, P3/P4/P9 отклонены по мотивам из отчёта), Priority 3 — C8/Q4, Q1, Q3,
+Q5, Q7 сделаны; открыты P5, P6, P12, Q6, Q10, Q11 (см. «Still open» в отчёте).
+Проект собирается cmake+ninja на Linux с поддержкой
 Windows (юникодный вывод, имена тредов, GitHub CI); юнит-тесты в сборку не
 включены и не выполняются, Linux-сборка в CI отсутствует (единственный
 workflow — `release-windows.yml`).
@@ -177,7 +202,29 @@ file-backed + 2.6 МиБ куча.
     блок в 2 МиБ от `munmap`
 - ⬜ **Вытеснение при `KILL`/`FINISH`/`CLOSE`** — `ScheduleQueueEviction()`
     не вызывается из `src/client/Read.cxx` на этих исходах команды
-- ⬜ **`std::list→ring buffer`** (P1 из аудита) — httpd output, snapcast
+- ⬜ **`AudioOutputPlugin::create` / `OutputPlugin::init`** — отдают сырые
+    `AudioOutput *` / `Output *`; на стороне энкодеров такое уже исправлено
+    (`a2b996c9d`), здесь это ~20 мест в плагинах и отдельная миграция API
+- 🐞 **V1: вернуть `shout`** — одна строка в `src/output/CMakeLists.txt`:
+    `if(ENABLE_SHOUT) set(HAVE_SHOUT 1) endif()`; сейчас плагин собирается и
+    линкуется, но не попадает в `audio_output_plugins[]`, и конфигурация с
+    `type "shout"` обрывает запуск («No such audio output plugin: shout»).
+    Заодно сверить остальные guard-макросы этого файла — часть называется
+    `ENABLE_*`, часть `HAVE_*`, и `output/plugins/ShineOutputPlugin.cxx` не
+    помянут ни в одном `CMakeLists.txt` (в сборке не участвует)
+- 🐞 **V2: `SimpleDatabase::LoadIfNeeded()`** — убрать `assert(false)` для
+    «не low_memory и загрузка в `Open()` не удалась»: `catch` в `Open()`
+    оставляет `loaded == false`, и первый же запрос к БД в debug-сборке
+    приводит к `SIGABRT`, а в release тихо обслуживает пустое дерево и первым
+    `update` перезаписывает файл БД пустым деревом. Минимум — `loaded = true`
+    в этом `catch` (`mtime` остаётся `min()`, что требует полную
+    пересканизацию, как в upstream); требует решения о семантике `Save()` и
+    тестов, которых нет
+- ✅ ~~`std::list→ring buffer` (P1 из аудита) — httpd output, snapcast~~ —
+    сделано в `0095b1fce`: обе очереди теперь на `std::deque`
+    (`std::queue<PagePtr, std::deque<PagePtr>>`, `SnapcastChunkQueue`);
+    кольцевой буфер не понадобился — он потребовал бы политики переполнения
+    (дроп аудиоданных) там, где список просто рос
 
 **Известные проблемы:**
 - Android-сборка не портирована на cmake (нужен NDK toolchain)
