@@ -5,5 +5,5 @@ add_library(io_fs STATIC
   ../FileOutputStream.cxx
 )
 target_include_directories(io_fs PUBLIC ${INC_BASE} ${INC_BUILD})
-target_link_libraries(io_fs PUBLIC io fs)
+target_link_libraries(io_fs PUBLIC io fs fmt_helpers)
 mpd_add_compile_flags(io_fs)

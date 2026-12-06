@@ -139,3 +139,31 @@ target_link_libraries(test-time PRIVATE
   doctest::doctest trompeloeil::trompeloeil
 )
 add_test(NAME test-time COMMAND test-time)
+
+# ---- config ----
+#
+# Мезон-эталон (test/config/meson.build до 174a842f^): TestConfig из
+# TestParser.cxx и .../src/config/Parser.cxx, зависимости fmt и util.
+# Parser.cxx компилировался прямо в тест, потому что отдельной
+# библиотеки config тогда не было.  У неё есть своя цель (src/config),
+# поэтому здесь линкуется она: зависимости fmt/fs/log тянутся сами по
+# PUBLIC-линковке, а дублировать исходники в тест — только плодить
+# разные версии одного файла.
+add_executable(test-config doctest_main.cxx
+  config/TestParser.cxx
+  # TestBlock.cxx — новый: эталон проверял только разбор значений, а
+  # Block.cxx (сообщение «в настройке X на строке N») не покрывал ничем.
+  config/TestBlock.cxx
+)
+target_link_libraries(test-config PRIVATE
+  # fmt_helpers сюда приходит по PUBLIC-линковке от config/fs/io_fs — все три
+  # зовут VFmtRuntimeError/VFmtSystemError напрямую, а объявлены они в
+  # src/lib/fmt.  Раньше их определения добавлял только финальный mpd, и
+  # тестовый бинарник (первый потребитель не-mpd) падал на undefined
+  # reference; порядок в линковке при этом решает всё — статические архивы
+  # ld сканирует слева направо, поэтому зависимость обязана быть у самой
+  # библиотеки, а не перечислена в таргете теста.
+  config
+  doctest::doctest trompeloeil::trompeloeil
+)
+add_test(NAME test-config COMMAND test-config)

@@ -28,7 +28,7 @@ endif()
 
 add_library(fs STATIC ${FS_SOURCES})
 target_include_directories(fs PUBLIC ${INC_BASE} ${INC_BUILD})
-target_link_libraries(fs PUBLIC fs_path io icu fmt::fmt)
+target_link_libraries(fs PUBLIC fs_path io icu fmt::fmt fmt_helpers)
 if(IS_WINDOWS)
   target_link_libraries(fs PUBLIC shlwapi)
 endif()
