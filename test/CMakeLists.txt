@@ -116,3 +116,26 @@ target_link_libraries(test-util PRIVATE
   doctest::doctest trompeloeil::trompeloeil
 )
 add_test(NAME test-util COMMAND test-util)
+
+# ---- time ----
+#
+# Мезон-эталон (test/time/meson.build до 174a842f^): один TestTime из
+# TestConvert.cxx и TestISO8601.cxx, зависимость — time.  Третий файл
+# области, TestFileTime.cxx, эталон добавлял только под is_windows
+# (он тянет <tchar.h> и WIN32_FILE_ATTRIBUTE_DATA) — повторяем тот же
+# гейт, иначе Linux-сборка просто не сконфигурируется.
+set(MPD_TEST_TIME_SOURCES
+  time/TestConvert.cxx
+  time/TestISO8601.cxx
+)
+
+if(IS_WINDOWS)
+  list(APPEND MPD_TEST_TIME_SOURCES time/TestFileTime.cxx)
+endif()
+
+add_executable(test-time doctest_main.cxx ${MPD_TEST_TIME_SOURCES})
+target_link_libraries(test-time PRIVATE
+  time
+  doctest::doctest trompeloeil::trompeloeil
+)
+add_test(NAME test-time COMMAND test-time)
