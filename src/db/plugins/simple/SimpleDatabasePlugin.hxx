@@ -8,6 +8,7 @@
 #include "db/Interface.hxx"
 #include "db/Ptr.hxx"
 #include "event/CoarseTimerEvent.hxx"
+#include "event/InjectEvent.hxx"
 #include "fs/AllocatedPath.hxx"
 #include "util/Manual.hxx"
 #include "config.h"
@@ -85,6 +86,13 @@ class SimpleDatabase : public Database {
 	std::unique_ptr<CoarseTimerEvent> idle_unload_timer;
 
 	/**
+	 * Moves a #TouchAccess() call onto the thread which runs
+	 * #idle_unload_timer.  Created together with it, because
+	 * #CoarseTimerEvent may not be scheduled from another thread.
+	 */
+	std::unique_ptr<InjectEvent> idle_unload_touch;
+
+	/**
 	 * Non-zero while a database update is in progress on the
 	 * update thread.  Prevents Unload() from destroying the
 	 * directory tree while the update thread is accessing it.
@@ -119,12 +127,28 @@ class SimpleDatabase : public Database {
 	/**
 	 * Called on every database access to reset the idle
 	 * unload timer.  No-op during an update (the timer
-	 * would be irrelevant, and this may be called from
-	 * the update thread where the timer is not
-	 * thread-safe).
+	 * would be irrelevant).
+	 *
+	 * This is called on whichever thread served the last
+	 * request (a client command, or the update thread),
+	 * while #CoarseTimerEvent requires all of its methods
+	 * to be called from the thread running its
+	 * #EventLoop.  Therefore the reschedule is not done
+	 * here but injected into the main loop.
 	 */
 	void TouchAccess() noexcept {
-		if (idle_unload_timer &&
+		if (idle_unload_touch != nullptr &&
+		    !updating.load(std::memory_order_relaxed)) {
+			idle_unload_touch->Schedule();
+		}
+	}
+
+	/* #InjectEvent callback: reschedule #idle_unload_timer
+	   from the thread which owns it.  #updating is checked
+	   again here because an update may have started while
+	   the injection was in flight. */
+	void OnTouchAccess() noexcept {
+		if (idle_unload_timer != nullptr &&
 		    !updating.load(std::memory_order_relaxed)) {
 			idle_unload_timer->Schedule(
 				std::chrono::seconds(idle_unload_timeout));

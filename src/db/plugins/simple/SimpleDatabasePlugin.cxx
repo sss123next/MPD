@@ -64,6 +64,9 @@ inline SimpleDatabase::SimpleDatabase(const ConfigBlock &block,
 		idle_unload_timer = std::make_unique<CoarseTimerEvent>(
 			main_event_loop,
 			BIND_THIS_METHOD(OnIdleUnload));
+		idle_unload_touch = std::make_unique<InjectEvent>(
+			main_event_loop,
+			BIND_THIS_METHOD(OnTouchAccess));
 	}
 }
 
