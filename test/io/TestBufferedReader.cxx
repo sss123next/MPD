@@ -7,13 +7,27 @@
 #include "util/ByteSizes.hxx"
 #include "util/SpanCast.hxx"
 
-#include <gtest/gtest.h>
+#include <doctest/doctest.h>
 
 #include <algorithm>
+#include <cstddef>
 #include <stdexcept>
 #include <string_view>
 
 using std::string_view_literals::operator""sv;
+
+namespace {
+
+/**
+ * doctest compares a #const char* by address unless
+ * DOCTEST_CONFIG_TREAT_CHAR_STAR_AS_STRING is defined, so the text of a line
+ * is compared as #std::string_view.
+ */
+constexpr std::string_view
+ToStringView(const char *p) noexcept
+{
+	return p != nullptr ? std::string_view{p} : "<null>"sv;
+}
 
 /**
  * A #Reader which produces the specified number of bytes.
@@ -52,14 +66,16 @@ public:
 		:src(_src) {}
 
 	std::size_t Read(std::span<std::byte> dest) override {
-		std::size_t n = std::min(src.size(), dest.size());
+		const std::size_t n = std::min(src.size(), dest.size());
 		std::copy_n(src.begin(), n, dest.begin());
 		src = src.subspan(n);
 		return n;
 	}
 };
 
-TEST(BufferedReader, LongLine)
+} // namespace
+
+TEST_CASE("[io] BufferedReader: a line longer than the buffer")
 {
 	FillReader fill{1_MiB, std::byte{'x'}};
 	CopyReader copy{AsBytes("\n"sv)};
@@ -67,27 +83,65 @@ TEST(BufferedReader, LongLine)
 	BufferedReader buffered{reader};
 
 	/* this must not be mistaken for the end of the file */
-	EXPECT_THROW(buffered.ReadLine(), std::runtime_error);
+	CHECK_THROWS_AS(buffered.ReadLine(), std::runtime_error);
 }
 
-TEST(BufferedReader, ShortLine)
+TEST_CASE("[io] BufferedReader: short lines")
 {
 	FillReader fill{7, std::byte{'x'}};
 	CopyReader copy{AsBytes("\nyyy\nzz"sv)};
 	ConcatReader reader{fill, copy};
 	BufferedReader buffered{reader};
 
+	/* the first line ends exactly where the two readers are glued
+	   together */
 	const char *line = buffered.ReadLine();
-	ASSERT_NE(line, nullptr);
-	EXPECT_EQ(std::string_view{line}, "xxxxxxx");
+	REQUIRE(line != nullptr);
+	CHECK(ToStringView(line) == "xxxxxxx");
 
 	line = buffered.ReadLine();
-	ASSERT_NE(line, nullptr);
-	EXPECT_EQ(std::string_view{line}, "yyy"sv);
+	REQUIRE(line != nullptr);
+	CHECK(ToStringView(line) == "yyy");
 
 	line = buffered.ReadLine();
-	ASSERT_NE(line, nullptr);
-	EXPECT_EQ(std::string_view{line}, "zz"sv);
+	REQUIRE(line != nullptr);
+	CHECK(ToStringView(line) == "zz");
 
-	EXPECT_EQ(buffered.ReadLine(), nullptr);
+	/* the last piece had no newline: it is a line of its own, and only
+	   after it comes the end of file */
+	CHECK(buffered.ReadLine() == nullptr);
+}
+
+TEST_CASE("[io] BufferedReader: the line counter")
+{
+	/*
+	 * New: the meson reference (test/io/meson.build before 174a842fc) had
+	 * no case for GetLineNumber(), which is what lets a client say "line
+	 * 7" in an error message -- including the line that ends at end of
+	 * file without a newline, the one the class handles separately.
+	 */
+	CopyReader copy{AsBytes("one\ntwo\nthree"sv)};
+	BufferedReader buffered{copy};
+
+	CHECK(buffered.GetLineNumber() == 0U);
+
+	const char *line = buffered.ReadLine();
+	REQUIRE(line != nullptr);
+	CHECK(ToStringView(line) == "one");
+	CHECK(buffered.GetLineNumber() == 1U);
+
+	/* the pointer refers into the internal buffer, so read the next line
+	   only after the previous one has been compared */
+	line = buffered.ReadLine();
+	REQUIRE(line != nullptr);
+	CHECK(ToStringView(line) == "two");
+	CHECK(buffered.GetLineNumber() == 2U);
+
+	line = buffered.ReadLine();
+	REQUIRE(line != nullptr);
+	CHECK(ToStringView(line) == "three");
+	CHECK(buffered.GetLineNumber() == 3U);
+
+	CHECK(buffered.ReadLine() == nullptr);
+	CHECK(buffered.GetLineNumber() == 3U);
 }

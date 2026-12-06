@@ -1,66 +1,80 @@
-/*
- * Unit tests for mixramp_interpolate()
- */
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright The Music Player Daemon Project
 
+/*
+ * Unit tests for mixramp_interpolate().
+ *
+ * The function is static in src/player/CrossFade.cxx, so the meson reference
+ * (test/tag/meson.build before 174a842fc) included that translation unit
+ * here and this test does the same -- which is also why the `player` library
+ * must not be linked into this executable: it carries its own copy of these
+ * definitions.
+ */
 #include "player/CrossFade.cxx"
 
-#include <gtest/gtest.h>
+#include <doctest/doctest.h>
 
-#include <string.h>
+#include <cmath>
 
-TEST(MixRamp, Interpolate)
+TEST_CASE("[tag] MixRamp: interpolating a ramp list")
 {
-	const char *input = "1.0 0.00;3.0 0.10;6.0 2.50;";
+	static constexpr char ramp[] = "1.0 0.00;3.0 0.10;6.0 2.50;";
 
-	char *foo = strdup(input);
-	EXPECT_NEAR(0.,
-		    mixramp_interpolate(foo, 0).count(),
-		    0.05);
-	free(foo);
+	/*
+	 * mixramp_interpolate() only reads the list (ParseFloat() takes a
+	 * const char*), so the literal can be passed straight in -- the
+	 * reference strdup()ed and free()d a copy in front of every single
+	 * call.
+	 *
+	 * gtest's EXPECT_NEAR() is an absolute margin while doctest::Approx()
+	 * counts a relative epsilon, so the margin is spelled out here rather
+	 * than translated into a scale factor that would change with the
+	 * expected value.
+	 */
+	CHECK(std::abs(mixramp_interpolate(ramp, 0).count() - 0.0) <= 0.05);
+	CHECK(std::abs(mixramp_interpolate(ramp, 1).count() - 0.0) <= 0.005);
+	CHECK(std::abs(mixramp_interpolate(ramp, 3).count() - 0.1) <= 0.005);
+	CHECK(std::abs(mixramp_interpolate(ramp, 6).count() - 2.5) <= 0.01);
+	CHECK(std::abs(mixramp_interpolate(ramp, 2).count() - 0.05) <= 0.05);
+	CHECK(std::abs(mixramp_interpolate(ramp, 4).count() - 0.9) <= 0.05);
+	CHECK(std::abs(mixramp_interpolate(ramp, 4.5).count() - 1.3) <= 0.05);
+	CHECK(std::abs(mixramp_interpolate(ramp, 5).count() - 1.7) <= 0.05);
 
-	foo = strdup(input);
-	EXPECT_NEAR(0.,
-		    mixramp_interpolate(foo, 1).count(),
-		    0.005);
-	free(foo);
+	/* past the last entry of the list there is no overlap left */
+	CHECK(mixramp_interpolate(ramp, 6.1) < FloatDuration::zero());
+}
 
-	foo = strdup(input);
-	EXPECT_NEAR(0.1,
-		    mixramp_interpolate(foo, 3).count(),
-		    0.005);
-	free(foo);
+TEST_CASE("[tag] MixRamp: a ramp list that cannot be parsed")
+{
+	static constexpr char ramp[] = "1.0 0.00;3.0 0.10;6.0 2.50;";
 
-	foo = strdup(input);
-	EXPECT_NEAR(2.5,
-		    mixramp_interpolate(foo, 6).count(),
-		    0.01);
-	free(foo);
+	/*
+	 * New: the reference covered no broken list at all, although mpd
+	 * reads this string out of a tag.  Everything that is not a
+	 * "<dB> <seconds>;" pair ends the list, and reaching the end without
+	 * a match is signalled by a negative duration.
+	 */
+	CHECK(mixramp_interpolate("", 0) < FloatDuration::zero());
+	CHECK(mixramp_interpolate("foo", 0) < FloatDuration::zero());
+	/* a dB value without the space that must separate it from the time */
+	CHECK(mixramp_interpolate("1.0", 0) < FloatDuration::zero());
+	/* the time is missing */
+	CHECK(mixramp_interpolate("1.0 ", 0) < FloatDuration::zero());
 
-	foo = strdup(input);
-	EXPECT_LT(mixramp_interpolate(foo, 6.1), FloatDuration::zero());
-	free(foo);
+	/* a list that ends after one pair is still a list */
+	static constexpr char single[] = "0.5 1.5;";
+	CHECK(std::abs(mixramp_interpolate(single, 0.5).count() - 1.5) <= 0.005);
+}
 
-	foo = strdup(input);
-	EXPECT_NEAR(0.05,
-		    mixramp_interpolate(foo, 2).count(),
-		    0.05);
-	free(foo);
+TEST_CASE("[tag] MixRamp: interpolating below the first entry")
+{
+	static constexpr char ramp[] = "1.0 0.00;3.0 0.10;6.0 2.50;";
 
-	foo = strdup(input);
-	EXPECT_NEAR(1.3,
-		    mixramp_interpolate(foo, 4.5).count(),
-		    0.05);
-	free(foo);
-
-	foo = strdup(input);
-	EXPECT_NEAR(0.9,
-		    mixramp_interpolate(foo, 4).count(),
-		    0.05);
-	free(foo);
-
-	foo = strdup(input);
-	EXPECT_NEAR(1.7,
-		    mixramp_interpolate(foo, 5).count(),
-		    0.05);
-	free(foo);
+	/*
+	 * New: for a required dB below the first entry there is no previous
+	 * pair to interpolate from, so the first duration is the floor --
+	 * mixramp_interpolate() returns it instead of extrapolating into
+	 * negative time.
+	 */
+	CHECK(std::abs(mixramp_interpolate(ramp, 0.5).count() - 0.0) <= 0.005);
 }

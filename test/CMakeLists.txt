@@ -208,6 +208,77 @@ target_link_libraries(test-config PRIVATE
 )
 add_test(NAME test-config COMMAND test-config)
 
+# ---- tag: микшрейпы и построитель тегов ----
+#
+# Мезон-эталон (test/tag/meson.build до 174a842f^) собирал два исполняемых:
+# TestMixRamp (TestMixRampParser.cxx + TestMixRampInterpolate.cxx) и
+# TestTagBuilder.  Здесь на область один бинарник: разъединять их заставляло
+# только то, что эталон компилировал src/tag/MixRampParser.cxx внутрь теста,
+# а библиотека tag владеет этим файлом и теперь (src/tag/CMakeLists.txt) —
+# добавить его и туда, и сюда значит определить каждую функцию дважды.
+#
+# TestMixRampInterpolate.cxx включает src/player/CrossFade.cxx целиком:
+# mixramp_interpolate() там static, другого способа её проверить нет (эталон
+# делал так же).  Из-за этого в линковке НЕ должно быть цели `player` — иначе
+# вторая копия тех же определений встанет рядом с нашей; вместо неё
+# перечислены log и util, которые CrossFade.cxx действительно зовёт
+# (FmtDebug/LogWarning, Domain).
+add_executable(test-tag doctest_main.cxx
+  tag/TestMixRampParser.cxx
+  tag/TestMixRampInterpolate.cxx
+  tag/TestTagBuilder.cxx
+)
+target_link_libraries(test-tag PRIVATE
+  tag log util
+  doctest::doctest trompeloeil::trompeloeil
+)
+add_test(NAME test-tag COMMAND test-tag)
+
+# ---- protocol: разбор аргументов команды ----
+#
+# Мезон-эталон (test/protocol/meson.build до 174a842f^) назывался TestProtocol
+# и компилировал src/protocol/ArgParser.cxx прямо в тест: библиотека protocol
+# этого файла не содержит (src/protocol/CMakeLists.txt — только Verify.cxx и
+# FixString.cxx), поэтому он и здесь в списке исходников.
+#
+# Имя не test-protocol: его занимает живой сьют ниже, а слить их нельзя — тот
+# бинарник намеренно не линкует ни одну библиотеку MPD.
+add_executable(test-argparser doctest_main.cxx
+  protocol/TestArgParser.cxx
+  ${CMAKE_SOURCE_DIR}/src/protocol/ArgParser.cxx
+)
+target_link_libraries(test-argparser PRIVATE
+  protocol util fmt::fmt
+  doctest::doctest trompeloeil::trompeloeil
+)
+add_test(NAME test-argparser COMMAND test-argparser)
+
+# ---- io: буферизованное чтение ----
+#
+# Мезон-эталон (test/io/meson.build до 174a842f^): TestIo из
+# TestBufferedReader.cxx, зависимости io и gtest.  Плоский список, гейтов нет.
+add_executable(test-io doctest_main.cxx
+  io/TestBufferedReader.cxx
+)
+target_link_libraries(test-io PRIVATE
+  io
+  doctest::doctest trompeloeil::trompeloeil
+)
+add_test(NAME test-io COMMAND test-io)
+
+# ---- co: генератор-корутина ----
+#
+# Мезон-эталон (test/co/meson.build до 174a842f^) линковал только gtest:
+# co/Generator.hxx — библиотека заголовков, своего CMakeLists у src/co нет, а
+# путь до инклюда даёт глобальный include_directories() (CMakeLists.txt:308).
+add_executable(test-co doctest_main.cxx
+  co/TestGenerator.cxx
+)
+target_link_libraries(test-co PRIVATE
+  doctest::doctest trompeloeil::trompeloeil
+)
+add_test(NAME test-co COMMAND test-co)
+
 # ---- protocol: живой протокол ----
 #
 # Область новая: в meson-этлоне живых сьютов не было (он проверял только
@@ -219,9 +290,9 @@ add_test(NAME test-config COMMAND test-config)
 # add_test здесь условный, и это не случайность: без MPD_TEST_MPD сьют
 # пропускает каждый кейс, а ctest показал бы «Passed» на пустом прогоне.
 # Незарегистрированный тест так не соврёт.  Счётчик по этой мере честный:
-# grep -c '^[[:space:]]*add_test(NAME' даёт 7 — столько сьютов в наборе, а
-# зарегистрированных в конфигурации без MPD_TEST_MPD — 6 (мерялось:
-# «100% tests passed out of 6»).
+# grep -c '^[[:space:]]*add_test(NAME' даёт 11 — столько сьютов в наборе, а
+# зарегистрированных в конфигурации без MPD_TEST_MPD — 10 (мерялось:
+# «100% tests passed out of 10»).
 #
 # Значение окружения читается на этапе конфигурации, поэтому в ctest сьют
 # попадает только если MPD_TEST_MPD была задана ещё до cmake.  Запускать его
