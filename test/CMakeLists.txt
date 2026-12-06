@@ -279,6 +279,38 @@ target_link_libraries(test-co PRIVATE
 )
 add_test(NAME test-co COMMAND test-co)
 
+# ---- pcm: формат и обработка PCM ----
+#
+# Мезон-эталон (test/meson.build до 174a842fc, запись test_pcm) собирал все
+# десять файлов в один TestPcm с зависимостями pcm и gtest; здесь то же
+# самое, только файлы переехали из test/ в test/pcm/ и переименованы по
+# конвенции области (test_pcm_mix.cxx -> TestMix.cxx), потому что в корневом
+# каталоге test/ они лежали ровно из-за отсутствия подкаталогов в meson.
+#
+# Файлы до этой пачки НЕ собирались вообще: CMake их не перечислял, и за
+# время переезда с meson их API-вызовы могли разъехаться с production —
+# поэтому первый прогон здесь и есть проверка, что они ещё живые.
+add_executable(test-pcm doctest_main.cxx
+  pcm/TestAudioFormat.cxx
+  pcm/TestChannels.cxx
+  pcm/TestDither.cxx
+  pcm/TestExport.cxx
+  pcm/TestFormat.cxx
+  pcm/TestInterleave.cxx
+  pcm/TestMix.cxx
+  pcm/TestPack.cxx
+  pcm/TestResampler.cxx
+  pcm/TestVolume.cxx
+)
+# одного pcm хватает: он публично линкует util, pcm_basic, log и config, а
+# DSD-кейсы TestExport.cxx гейтятся pcm/Features.h (ENABLE_DSD), который
+# генерируется в INC_BUILD и виден отовсюду.
+target_link_libraries(test-pcm PRIVATE
+  pcm
+  doctest::doctest trompeloeil::trompeloeil
+)
+add_test(NAME test-pcm COMMAND test-pcm)
+
 # ---- protocol: живой протокол ----
 #
 # Область новая: в meson-этлоне живых сьютов не было (он проверял только
@@ -290,9 +322,9 @@ add_test(NAME test-co COMMAND test-co)
 # add_test здесь условный, и это не случайность: без MPD_TEST_MPD сьют
 # пропускает каждый кейс, а ctest показал бы «Passed» на пустом прогоне.
 # Незарегистрированный тест так не соврёт.  Счётчик по этой мере честный:
-# grep -c '^[[:space:]]*add_test(NAME' даёт 11 — столько сьютов в наборе, а
-# зарегистрированных в конфигурации без MPD_TEST_MPD — 10 (мерялось:
-# «100% tests passed out of 10»).
+# grep -c '^[[:space:]]*add_test(NAME' даёт 12 — столько сьютов в наборе, а
+# зарегистрированных в конфигурации без MPD_TEST_MPD — 11 (мерялось:
+# «100% tests passed out of 11»).
 #
 # Значение окружения читается на этапе конфигурации, поэтому в ctest сьют
 # попадает только если MPD_TEST_MPD была задана ещё до cmake.  Запускать его
