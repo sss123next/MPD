@@ -223,12 +223,19 @@ set(MPD_C_WARN_FLAGS
 set(MPD_CXX_WARN_FLAGS
   -Wcast-qual -Wdouble-promotion -Wmissing-declarations
   -Wshadow -Wunused -Wvla -Wwrite-strings
-  -Wcomma-subscript -Wextra-semi -Wmismatched-tags
+  -Wextra-semi -Wmismatched-tags
   -Woverloaded-virtual -Wsign-promo -Wsuggest-override
-  -Wvolatile -Wvirtual-inheritance
   -Wno-missing-field-initializers
   -Wno-non-virtual-dtor
 )
+
+# GCC-only: в clang этих предупреждений нет, и он на каждую единицу выводит
+# unknown-warning-option (в Windows CI за сборку набегало 396 строк).
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU")
+  list(APPEND MPD_CXX_WARN_FLAGS
+    -Wcomma-subscript -Wvolatile -Wvirtual-inheritance
+  )
+endif()
 
 # Clang-specific
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")

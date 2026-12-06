@@ -21,7 +21,7 @@
 #cmakedefine ENABLE_DATABASE
 #cmakedefine ENABLE_NEIGHBOR_PLUGINS
 
-/* Library features (from src/lib/*) */
+/* Library features (from src/lib/...) */
 #cmakedefine ENABLE_ALSA
 #cmakedefine ENABLE_CHROMAPRINT
 #cmakedefine ENABLE_CURL
