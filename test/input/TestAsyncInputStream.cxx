@@ -12,7 +12,7 @@
 #include "net/TimeoutError.hxx"
 #include "util/ByteSizes.hxx"
 
-#include <gtest/gtest.h>
+#include <doctest/doctest.h>
 
 #include <algorithm>
 #include <chrono>
@@ -20,7 +20,10 @@
 #include <limits>
 #include <random>
 #include <stdexcept>
+#include <string>
 #include <vector>
+
+#include <fmt/format.h>
 
 using namespace std::chrono_literals;
 
@@ -60,6 +63,8 @@ struct FakeOptions {
 
 	bool seekable = true;
 };
+
+namespace {
 
 /**
  * An #AsyncInputStream which produces a deterministic byte pattern in
@@ -241,8 +246,15 @@ ReadWithTimeout(FakeAsyncInputStream &is, std::unique_lock<Mutex> &lock,
 /**
  * Read up to the specified number of bytes (less at the end of the
  * stream) and verify them.
+ *
+ * @return an empty string on success, the reason of the failure
+ *	otherwise (the meson-era test returned
+ *	::testing::AssertionResult and streamed the reason into it;
+ *	doctest has no such type, and no streaming operator after the
+ *	assertion macro either, so the message travels as a string and
+ *	the caller prints it with CHECK_MESSAGE)
  */
-static ::testing::AssertionResult
+static std::string
 ReadAndVerify(FakeAsyncInputStream &is, std::unique_lock<Mutex> &lock,
 	      offset_type length, std::size_t read_size=4096)
 {
@@ -259,43 +271,39 @@ ReadAndVerify(FakeAsyncInputStream &is, std::unique_lock<Mutex> &lock,
 			if (!is.KnownSize() && is.IsEOF())
 				break;
 
-			return ::testing::AssertionFailure()
-				<< "Premature end at offset " << offset;
+			return fmt::format("Premature end at offset {}", offset);
 		}
 
 		if (is.GetOffset() != offset + nbytes)
-			return ::testing::AssertionFailure()
-				<< "Wrong offset " << is.GetOffset()
-				<< " after reading " << nbytes
-				<< " bytes at " << offset;
+			return fmt::format("Wrong offset {} after reading {} bytes at {}",
+					   is.GetOffset(), nbytes, offset);
 
 		for (std::size_t i = 0; i < nbytes; ++i)
 			if (dest[i] != PatternAt(offset + i))
-				return ::testing::AssertionFailure()
-					<< "Wrong data at offset " << (offset + i);
+				return fmt::format("Wrong data at offset {}", offset + i);
 
 		length -= nbytes;
 	}
 
-	return ::testing::AssertionSuccess();
+	return {};
 }
 
-static ::testing::AssertionResult
+static std::string
 ReadToEnd(FakeAsyncInputStream &is, std::unique_lock<Mutex> &lock,
 	  std::size_t read_size=4096)
 {
-	if (auto r = ReadAndVerify(is, lock, std::numeric_limits<offset_type>::max(), read_size); !r)
-		return r;
+	if (auto error = ReadAndVerify(is, lock, std::numeric_limits<offset_type>::max(), read_size);
+	    !error.empty())
+		return error;
 
 	std::byte buffer[16];
 	if (const std::size_t nbytes = ReadWithTimeout(is, lock, buffer); nbytes != 0)
-		return ::testing::AssertionFailure()
-			<< "Read " << nbytes << " bytes past the end";
+		return fmt::format("Read {} bytes past the end", nbytes);
 
 	if (!is.IsEOF())
-		return ::testing::AssertionFailure() << "Not EOF";
+		return "Not EOF";
 
-	return ::testing::AssertionSuccess();
+	return {};
 }
 
 /**
@@ -321,12 +329,16 @@ Flush(FakeAsyncInputStream &is, std::unique_lock<Mutex> &lock)
 	lock.lock();
 }
 
-class AsyncInputStreamTest : public ::testing::Test {
-protected:
+/**
+ * The gtest fixture #AsyncInputStreamTest: the #EventThread is
+ * started once both it and the #Mutex are constructed, which is what
+ * SetUp() did there.
+ */
+struct AsyncInputStreamFixture {
 	EventThread thread;
 	Mutex mutex;
 
-	void SetUp() override {
+	AsyncInputStreamFixture() {
 		thread.Start();
 	}
 
@@ -335,68 +347,76 @@ protected:
 	}
 };
 
-TEST_F(AsyncInputStreamTest, ReadAll)
+} // namespace
+
+TEST_CASE_FIXTURE(AsyncInputStreamFixture, "[input] AsyncInputStream: ReadAll")
 {
 	for (const std::size_t chunk_size : {7U, 4096U, 5000U, 1U << 20}) {
 		FakeAsyncInputStream is{GetEventLoop(), mutex, {.chunk_size = chunk_size}};
 		std::unique_lock lock{mutex};
 
 		/* let it pause, so it must be resumed */
-		ASSERT_TRUE(WaitFull(is, lock));
-		ASSERT_TRUE(is.IsPaused());
+		REQUIRE(WaitFull(is, lock));
+		REQUIRE(is.IsPaused());
 
-		EXPECT_TRUE(ReadToEnd(is, lock, 1000)) << "chunk_size=" << chunk_size;
-		EXPECT_EQ(is.n_seek, 0U);
-		EXPECT_GT(is.n_resume, 0U);
+		const auto error = ReadToEnd(is, lock, 1000);
+		CHECK_MESSAGE(error.empty(), "chunk_size=" << chunk_size << ' ' << error);
+		CHECK_EQ(is.n_seek, 0U);
+		CHECK_GT(is.n_resume, 0U);
 	}
 }
 
-TEST_F(AsyncInputStreamTest, SmallerThanBuffer)
+TEST_CASE_FIXTURE(AsyncInputStreamFixture, "[input] AsyncInputStream: SmallerThanBuffer")
 {
 	FakeAsyncInputStream is{GetEventLoop(), mutex, {.size = 1000}};
 	std::unique_lock lock{mutex};
 
-	ASSERT_TRUE(WaitFull(is, lock));
-	EXPECT_FALSE(is.IsPaused());
-	EXPECT_TRUE(ReadToEnd(is, lock));
-	EXPECT_EQ(is.n_resume, 0U);
+	REQUIRE(WaitFull(is, lock));
+	CHECK(!is.IsPaused());
+	const auto error = ReadToEnd(is, lock);
+	CHECK_MESSAGE(error.empty(), error);
+	CHECK_EQ(is.n_resume, 0U);
 }
 
-TEST_F(AsyncInputStreamTest, Empty)
+TEST_CASE_FIXTURE(AsyncInputStreamFixture, "[input] AsyncInputStream: Empty")
 {
 	FakeAsyncInputStream is{GetEventLoop(), mutex, {.size = 0}};
 	std::unique_lock lock{mutex};
 
-	EXPECT_TRUE(ReadToEnd(is, lock));
+	const auto error = ReadToEnd(is, lock);
+	CHECK_MESSAGE(error.empty(), error);
 }
 
-TEST_F(AsyncInputStreamTest, SeekNoop)
+TEST_CASE_FIXTURE(AsyncInputStreamFixture, "[input] AsyncInputStream: SeekNoop")
 {
 	FakeAsyncInputStream is{GetEventLoop(), mutex};
 	std::unique_lock lock{mutex};
 
-	ASSERT_TRUE(ReadAndVerify(is, lock, 1000));
+	const auto e1 = ReadAndVerify(is, lock, 1000);
+	REQUIRE_MESSAGE(e1.empty(), e1);
 	is.Seek(lock, 1000);
-	EXPECT_EQ(is.n_seek, 0U);
-	EXPECT_TRUE(ReadAndVerify(is, lock, 1000));
+	CHECK_EQ(is.n_seek, 0U);
+	const auto e2 = ReadAndVerify(is, lock, 1000);
+	CHECK_MESSAGE(e2.empty(), e2);
 }
 
 /**
  * Seek forward into the buffered data; this must not ask the
  * implementation to seek.
  */
-TEST_F(AsyncInputStreamTest, SeekWithinBuffer)
+TEST_CASE_FIXTURE(AsyncInputStreamFixture, "[input] AsyncInputStream: SeekWithinBuffer")
 {
 	FakeAsyncInputStream is{GetEventLoop(), mutex};
 	std::unique_lock lock{mutex};
 
-	ASSERT_TRUE(WaitFull(is, lock));
-	ASSERT_TRUE(is.IsPaused());
+	REQUIRE(WaitFull(is, lock));
+	REQUIRE(is.IsPaused());
 
 	is.Seek(lock, 1234);
-	EXPECT_EQ(is.GetOffset(), 1234U);
-	EXPECT_EQ(is.n_seek, 0U);
-	EXPECT_TRUE(ReadToEnd(is, lock));
+	CHECK_EQ(is.GetOffset(), 1234U);
+	CHECK_EQ(is.n_seek, 0U);
+	const auto error = ReadToEnd(is, lock);
+	CHECK_MESSAGE(error.empty(), error);
 }
 
 /**
@@ -404,231 +424,262 @@ TEST_F(AsyncInputStreamTest, SeekWithinBuffer)
  * stream is paused.  This drains the buffer without Read(), and the
  * stream must still be resumed.
  */
-TEST_F(AsyncInputStreamTest, SeekDrainsFullBuffer)
+TEST_CASE_FIXTURE(AsyncInputStreamFixture, "[input] AsyncInputStream: SeekDrainsFullBuffer")
 {
 	FakeAsyncInputStream is{GetEventLoop(), mutex};
 	std::unique_lock lock{mutex};
 
-	ASSERT_TRUE(WaitFull(is, lock));
-	ASSERT_TRUE(is.IsPaused());
+	REQUIRE(WaitFull(is, lock));
+	REQUIRE(is.IsPaused());
 
 	const auto end_of_buffer = is.GetNextOffset();
-	ASSERT_GT(end_of_buffer, RESUME_AT);
+	REQUIRE_GT(end_of_buffer, RESUME_AT);
 
 	is.Seek(lock, end_of_buffer);
-	EXPECT_EQ(is.GetOffset(), end_of_buffer);
-	EXPECT_EQ(is.n_seek, 0U);
-	EXPECT_TRUE(ReadToEnd(is, lock));
+	CHECK_EQ(is.GetOffset(), end_of_buffer);
+	CHECK_EQ(is.n_seek, 0U);
+	const auto error = ReadToEnd(is, lock);
+	CHECK_MESSAGE(error.empty(), error);
 }
 
 /**
  * Seek forward to just below the resume threshold.
  */
-TEST_F(AsyncInputStreamTest, SeekBelowResumeThreshold)
+TEST_CASE_FIXTURE(AsyncInputStreamFixture, "[input] AsyncInputStream: SeekBelowResumeThreshold")
 {
 	FakeAsyncInputStream is{GetEventLoop(), mutex};
 	std::unique_lock lock{mutex};
 
-	ASSERT_TRUE(WaitFull(is, lock));
-	ASSERT_TRUE(is.IsPaused());
+	REQUIRE(WaitFull(is, lock));
+	REQUIRE(is.IsPaused());
 
 	is.Seek(lock, is.GetNextOffset() - RESUME_AT + 1);
-	EXPECT_EQ(is.n_seek, 0U);
-	EXPECT_TRUE(ReadToEnd(is, lock));
+	CHECK_EQ(is.n_seek, 0U);
+	const auto error = ReadToEnd(is, lock);
+	CHECK_MESSAGE(error.empty(), error);
 }
 
-TEST_F(AsyncInputStreamTest, SeekBeyondBuffer)
+TEST_CASE_FIXTURE(AsyncInputStreamFixture, "[input] AsyncInputStream: SeekBeyondBuffer")
 {
 	FakeAsyncInputStream is{GetEventLoop(), mutex};
 	std::unique_lock lock{mutex};
 
-	ASSERT_TRUE(WaitFull(is, lock));
-	ASSERT_TRUE(is.IsPaused());
+	REQUIRE(WaitFull(is, lock));
+	REQUIRE(is.IsPaused());
 
 	is.Seek(lock, is.GetNextOffset() + 1);
-	EXPECT_EQ(is.n_seek, 1U);
-	EXPECT_TRUE(ReadToEnd(is, lock));
+	CHECK_EQ(is.n_seek, 1U);
+	const auto error = ReadToEnd(is, lock);
+	CHECK_MESSAGE(error.empty(), error);
 }
 
-TEST_F(AsyncInputStreamTest, SeekBackward)
+TEST_CASE_FIXTURE(AsyncInputStreamFixture, "[input] AsyncInputStream: SeekBackward")
 {
 	FakeAsyncInputStream is{GetEventLoop(), mutex};
 	std::unique_lock lock{mutex};
 
-	ASSERT_TRUE(ReadAndVerify(is, lock, 10000));
+	const auto e1 = ReadAndVerify(is, lock, 10000);
+	REQUIRE_MESSAGE(e1.empty(), e1);
 	is.Seek(lock, 5000);
-	EXPECT_EQ(is.n_seek, 1U);
-	EXPECT_TRUE(ReadToEnd(is, lock));
+	CHECK_EQ(is.n_seek, 1U);
+	const auto error = ReadToEnd(is, lock);
+	CHECK_MESSAGE(error.empty(), error);
 }
 
-TEST_F(AsyncInputStreamTest, SeekToEnd)
+TEST_CASE_FIXTURE(AsyncInputStreamFixture, "[input] AsyncInputStream: SeekToEnd")
 {
 	FakeAsyncInputStream is{GetEventLoop(), mutex};
 	std::unique_lock lock{mutex};
 
 	is.Seek(lock, is.GetSize());
-	EXPECT_TRUE(ReadToEnd(is, lock));
+	const auto error = ReadToEnd(is, lock);
+	CHECK_MESSAGE(error.empty(), error);
 }
 
 /**
  * Seek after the stream has been closed at the end.
  */
-TEST_F(AsyncInputStreamTest, SeekAfterEOF)
+TEST_CASE_FIXTURE(AsyncInputStreamFixture, "[input] AsyncInputStream: SeekAfterEOF")
 {
 	FakeAsyncInputStream is{GetEventLoop(), mutex, {.size = 100000}};
 	std::unique_lock lock{mutex};
 
-	ASSERT_TRUE(ReadToEnd(is, lock));
+	const auto e1 = ReadToEnd(is, lock);
+	REQUIRE_MESSAGE(e1.empty(), e1);
 
 	is.Seek(lock, 1234);
-	EXPECT_EQ(is.n_seek, 1U);
-	EXPECT_TRUE(ReadToEnd(is, lock));
+	CHECK_EQ(is.n_seek, 1U);
+	const auto error = ReadToEnd(is, lock);
+	CHECK_MESSAGE(error.empty(), error);
 }
 
-TEST_F(AsyncInputStreamTest, Error)
+TEST_CASE_FIXTURE(AsyncInputStreamFixture, "[input] AsyncInputStream: Error")
 {
 	static constexpr offset_type FAIL_AT = 200000;
 	FakeAsyncInputStream is{GetEventLoop(), mutex, {.fail_at = FAIL_AT}};
 	std::unique_lock lock{mutex};
 
-	EXPECT_THROW((void)ReadAndVerify(is, lock, is.GetSize()), std::runtime_error);
-	EXPECT_LE(is.GetOffset(), FAIL_AT);
+	CHECK_THROWS_AS((void)ReadAndVerify(is, lock, is.GetSize()), std::runtime_error);
+	CHECK_LE(is.GetOffset(), FAIL_AT);
 
 	/* the stream can recover by seeking */
 	is.Seek(lock, 1000);
-	EXPECT_TRUE(ReadAndVerify(is, lock, 1000));
+	const auto error = ReadAndVerify(is, lock, 1000);
+	CHECK_MESSAGE(error.empty(), error);
 }
 
 /**
  * Random reads and seeks, including seeks to the end of the buffer
  * while paused.
  */
-TEST_F(AsyncInputStreamTest, Random)
+TEST_CASE_FIXTURE(AsyncInputStreamFixture, "[input] AsyncInputStream: Random")
 {
 	static constexpr offset_type SIZE_ = offset_type{1} << 20;
 
 	for (unsigned seed = 0; seed < 8; ++seed) {
-		SCOPED_TRACE(::testing::Message() << "seed=" << seed);
+		/* the scope: doctest keeps an INFO() message until its
+		   scope ends, so a loop must open one per iteration to
+		   avoid printing every previous seed (gtest's
+		   SCOPED_TRACE did this by itself) */
+		{
+			INFO("seed=" << seed);
 
-		std::mt19937 rng{seed};
-		const std::size_t chunk_size =
-			std::uniform_int_distribution<std::size_t>{1, 20000}(rng);
+			std::mt19937 rng{seed};
+			const std::size_t chunk_size =
+				std::uniform_int_distribution<std::size_t>{1, 20000}(rng);
 
-		FakeAsyncInputStream is{GetEventLoop(), mutex,
-					{.size = SIZE_, .chunk_size = chunk_size}};
-		std::unique_lock lock{mutex};
+			FakeAsyncInputStream is{GetEventLoop(), mutex,
+						{.size = SIZE_, .chunk_size = chunk_size}};
+			std::unique_lock lock{mutex};
 
-		for (unsigned i = 0; i < 200; ++i) {
-			switch (std::uniform_int_distribution{0, 4}(rng)) {
-			case 0:
-				ASSERT_TRUE(ReadAndVerify(is, lock,
-							  std::uniform_int_distribution<offset_type>{1, 100000}(rng),
-							  std::uniform_int_distribution<std::size_t>{1, 8192}(rng)));
-				break;
+			for (unsigned i = 0; i < 200; ++i) {
+				switch (std::uniform_int_distribution{0, 4}(rng)) {
+				case 0: {
+					const auto error = ReadAndVerify(is, lock,
+									  std::uniform_int_distribution<offset_type>{1, 100000}(rng),
+									  std::uniform_int_distribution<std::size_t>{1, 8192}(rng));
+					REQUIRE_MESSAGE(error.empty(), error);
+					break;
+				}
 
-			case 1:
-				is.Seek(lock, std::uniform_int_distribution<offset_type>{0, SIZE_}(rng));
-				break;
+				case 1:
+					is.Seek(lock, std::uniform_int_distribution<offset_type>{0, SIZE_}(rng));
+					break;
 
-			case 2:
-				is.Seek(lock, std::min(SIZE_, is.GetOffset() +
-						       std::uniform_int_distribution<offset_type>{0, 2 * BUFFER_SIZE}(rng)));
-				break;
+				case 2:
+					is.Seek(lock, std::min(SIZE_, is.GetOffset() +
+							       std::uniform_int_distribution<offset_type>{0, 2 * BUFFER_SIZE}(rng)));
+					break;
 
-			case 3:
-				/* seek to the end of the buffer */
-				ASSERT_TRUE(WaitFull(is, lock));
-				is.Seek(lock, is.GetNextOffset());
-				break;
+				case 3:
+					/* seek to the end of the buffer */
+					REQUIRE(WaitFull(is, lock));
+					is.Seek(lock, is.GetNextOffset());
+					break;
 
-			case 4:
-				/* seek into the buffer near the resume
-				   threshold */
-				ASSERT_TRUE(WaitFull(is, lock));
-				is.Seek(lock, std::clamp<offset_type>(is.GetNextOffset() - RESUME_AT - 1 +
-								   std::uniform_int_distribution<offset_type>{0, 2}(rng),
-								   is.GetOffset(), SIZE_));
-				break;
+				case 4:
+					/* seek into the buffer near the resume
+					   threshold */
+					REQUIRE(WaitFull(is, lock));
+					is.Seek(lock, std::clamp<offset_type>(is.GetNextOffset() - RESUME_AT - 1 +
+									     std::uniform_int_distribution<offset_type>{0, 2}(rng),
+									     is.GetOffset(), SIZE_));
+					break;
+				}
+
+				const auto error = ReadAndVerify(is, lock, 1);
+				REQUIRE_MESSAGE(error.empty(), error);
 			}
 
-			ASSERT_TRUE(ReadAndVerify(is, lock, 1));
+			const auto error = ReadToEnd(is, lock);
+			CHECK_MESSAGE(error.empty(), error);
 		}
-
-		EXPECT_TRUE(ReadToEnd(is, lock));
 	}
 }
 
-TEST_F(AsyncInputStreamTest, UnknownSize)
+TEST_CASE_FIXTURE(AsyncInputStreamFixture, "[input] AsyncInputStream: UnknownSize")
 {
 	FakeAsyncInputStream is{GetEventLoop(), mutex,
 				{.size = 100000, .known_size = false}};
 	std::unique_lock lock{mutex};
 
-	EXPECT_FALSE(is.KnownSize());
-	EXPECT_TRUE(ReadToEnd(is, lock));
-	EXPECT_EQ(is.GetOffset(), 100000U);
+	CHECK(!is.KnownSize());
+	const auto error = ReadToEnd(is, lock);
+	CHECK_MESSAGE(error.empty(), error);
+	CHECK_EQ(is.GetOffset(), 100000U);
 }
 
-TEST_F(AsyncInputStreamTest, NotSeekable)
+TEST_CASE_FIXTURE(AsyncInputStreamFixture, "[input] AsyncInputStream: NotSeekable")
 {
 	FakeAsyncInputStream is{GetEventLoop(), mutex, {.seekable = false}};
 	std::unique_lock lock{mutex};
 
-	ASSERT_TRUE(ReadAndVerify(is, lock, 1000));
+	const auto e1 = ReadAndVerify(is, lock, 1000);
+	REQUIRE_MESSAGE(e1.empty(), e1);
 	is.Seek(lock, 1000);
-	EXPECT_THROW(is.Seek(lock, 0), std::runtime_error);
-	EXPECT_EQ(is.n_seek, 0U);
-	EXPECT_TRUE(ReadToEnd(is, lock));
+	CHECK_THROWS_AS(is.Seek(lock, 0), std::runtime_error);
+	CHECK_EQ(is.n_seek, 0U);
+	const auto error = ReadToEnd(is, lock);
+	CHECK_MESSAGE(error.empty(), error);
 }
 
 /**
  * The stream must be resumed when the buffer gets below the
  * threshold, and not earlier.
  */
-TEST_F(AsyncInputStreamTest, ResumeThreshold)
+TEST_CASE_FIXTURE(AsyncInputStreamFixture, "[input] AsyncInputStream: ResumeThreshold")
 {
 	FakeAsyncInputStream is{GetEventLoop(), mutex};
 	std::unique_lock lock{mutex};
 
-	ASSERT_TRUE(WaitFull(is, lock));
-	ASSERT_TRUE(is.IsPaused());
+	REQUIRE(WaitFull(is, lock));
+	REQUIRE(is.IsPaused());
 
 	const auto buffered = is.GetNextOffset() - is.GetOffset();
-	ASSERT_GT(buffered, RESUME_AT);
+	REQUIRE_GT(buffered, RESUME_AT);
 
-	ASSERT_TRUE(ReadAndVerify(is, lock, buffered - RESUME_AT));
+	{
+		const auto error = ReadAndVerify(is, lock, buffered - RESUME_AT);
+		REQUIRE_MESSAGE(error.empty(), error);
+	}
 	Flush(is, lock);
-	EXPECT_TRUE(is.IsPaused());
-	EXPECT_EQ(is.n_resume, 0U);
+	CHECK(is.IsPaused());
+	CHECK_EQ(is.n_resume, 0U);
 
-	ASSERT_TRUE(ReadAndVerify(is, lock, 1));
+	{
+		const auto error = ReadAndVerify(is, lock, 1);
+		REQUIRE_MESSAGE(error.empty(), error);
+	}
 	Flush(is, lock);
-	EXPECT_EQ(is.n_resume, 1U);
+	CHECK_EQ(is.n_resume, 1U);
 
-	EXPECT_TRUE(ReadToEnd(is, lock));
+	const auto error = ReadToEnd(is, lock);
+	CHECK_MESSAGE(error.empty(), error);
 }
 
 /**
  * After DoSeek() has failed, Read() must not wait forever.
  */
-TEST_F(AsyncInputStreamTest, SeekError)
+TEST_CASE_FIXTURE(AsyncInputStreamFixture, "[input] AsyncInputStream: SeekError")
 {
 	FakeAsyncInputStream is{GetEventLoop(), mutex};
 	std::unique_lock lock{mutex};
 
-	ASSERT_TRUE(ReadAndVerify(is, lock, 10000));
+	const auto e1 = ReadAndVerify(is, lock, 10000);
+	REQUIRE_MESSAGE(e1.empty(), e1);
 
 	is.fail_seek = true;
-	EXPECT_THROW(is.Seek(lock, 0), std::runtime_error);
+	CHECK_THROWS_AS(is.Seek(lock, 0), std::runtime_error);
 
 	std::byte buffer[16];
-	EXPECT_EQ(ReadWithTimeout(is, lock, buffer), 0U);
-	EXPECT_TRUE(is.IsEOF());
+	CHECK_EQ(ReadWithTimeout(is, lock, buffer), 0U);
+	CHECK(is.IsEOF());
 
 	/* a successful seek reopens the stream */
 	is.fail_seek = false;
 	is.Seek(lock, 1000);
-	EXPECT_TRUE(ReadToEnd(is, lock));
+	const auto error = ReadToEnd(is, lock);
+	CHECK_MESSAGE(error.empty(), error);
 }
 
 /**
@@ -636,13 +687,13 @@ TEST_F(AsyncInputStreamTest, SeekError)
  * buffered data can be read, and then Read() reports end-of-file
  * instead of waiting forever.
  */
-TEST_F(AsyncInputStreamTest, ResumeError)
+TEST_CASE_FIXTURE(AsyncInputStreamFixture, "[input] AsyncInputStream: ResumeError")
 {
 	FakeAsyncInputStream is{GetEventLoop(), mutex};
 	std::unique_lock lock{mutex};
 
-	ASSERT_TRUE(WaitFull(is, lock));
-	ASSERT_TRUE(is.IsPaused());
+	REQUIRE(WaitFull(is, lock));
+	REQUIRE(is.IsPaused());
 
 	const auto end = is.GetNextOffset();
 	is.fail_resume = true;
@@ -654,7 +705,7 @@ TEST_F(AsyncInputStreamTest, ResumeError)
 		try {
 			nbytes = ReadWithTimeout(is, lock, buffer);
 		} catch (const std::runtime_error &) {
-			EXPECT_FALSE(error);
+			CHECK(!error);
 			error = true;
 			continue;
 		}
@@ -663,17 +714,17 @@ TEST_F(AsyncInputStreamTest, ResumeError)
 			break;
 	}
 
-	EXPECT_TRUE(error);
-	EXPECT_EQ(is.GetOffset(), end);
-	EXPECT_TRUE(is.IsEOF());
+	CHECK(error);
+	CHECK_EQ(is.GetOffset(), end);
+	CHECK(is.IsEOF());
 }
 
-TEST_F(AsyncInputStreamTest, Tag)
+TEST_CASE_FIXTURE(AsyncInputStreamFixture, "[input] AsyncInputStream: Tag")
 {
 	FakeAsyncInputStream is{GetEventLoop(), mutex};
 	is.InjectTag();
 
 	std::unique_lock lock{mutex};
-	EXPECT_NE(is.ReadTag(), nullptr);
-	EXPECT_EQ(is.ReadTag(), nullptr);
+	CHECK(is.ReadTag() != nullptr);
+	CHECK(is.ReadTag() == nullptr);
 }

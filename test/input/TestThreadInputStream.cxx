@@ -8,7 +8,7 @@
 #include "net/TimeoutError.hxx"
 #include "util/ByteSizes.hxx"
 
-#include <gtest/gtest.h>
+#include <doctest/doctest.h>
 
 #include <algorithm>
 #include <chrono>
@@ -20,8 +20,11 @@
 #include <mutex>
 #include <random>
 #include <stdexcept>
+#include <string>
 #include <thread>
 #include <vector>
+
+#include <fmt/format.h>
 
 using namespace std::chrono_literals;
 
@@ -102,6 +105,8 @@ struct FakeOptions {
 
 	bool fail_seek = false;
 };
+
+namespace {
 
 /**
  * A #ThreadInputStream which produces a deterministic byte pattern.
@@ -247,8 +252,14 @@ ReadWithTimeout(FakeThreadInputStream &is, std::unique_lock<Mutex> &lock,
 /**
  * Read up to the specified number of bytes (less at the end of the
  * stream) and verify them.
+ *
+ * @return an empty string on success, the reason of the failure
+ *	otherwise (the meson-era test returned
+ *	::testing::AssertionResult and streamed the reason into it;
+ *	doctest has no such type, so the message travels as a string
+ *	and the caller prints it)
  */
-static ::testing::AssertionResult
+static std::string
 ReadAndVerify(FakeThreadInputStream &is, std::unique_lock<Mutex> &lock,
 	      offset_type length, std::size_t read_size=4096)
 {
@@ -268,205 +279,249 @@ ReadAndVerify(FakeThreadInputStream &is, std::unique_lock<Mutex> &lock,
 			if (!is.KnownSize() && is.IsEOF())
 				break;
 
-			return ::testing::AssertionFailure()
-				<< "Premature end at offset " << offset;
+			return fmt::format("Premature end at offset {}", offset);
 		}
 
 		if (is.GetOffset() != offset + nbytes)
-			return ::testing::AssertionFailure()
-				<< "Wrong offset " << is.GetOffset()
-				<< " after reading " << nbytes
-				<< " bytes at " << offset;
+			return fmt::format("Wrong offset {} after reading {} bytes at {}",
+					   is.GetOffset(), nbytes, offset);
 
 		for (std::size_t i = 0; i < nbytes; ++i)
 			if (dest[i] != PatternAt(offset + i))
-				return ::testing::AssertionFailure()
-					<< "Wrong data at offset " << (offset + i);
+				return fmt::format("Wrong data at offset {}", offset + i);
 
 		length -= nbytes;
 	}
 
-	return ::testing::AssertionSuccess();
+	return {};
 }
 
-static ::testing::AssertionResult
+static std::string
 ReadToEnd(FakeThreadInputStream &is, std::unique_lock<Mutex> &lock,
 	  std::size_t read_size=4096)
 {
-	if (auto r = ReadAndVerify(is, lock, std::numeric_limits<offset_type>::max(), read_size); !r)
-		return r;
+	if (auto error = ReadAndVerify(is, lock, std::numeric_limits<offset_type>::max(), read_size);
+	    !error.empty())
+		return error;
 
 	std::byte buffer[16];
 	if (const std::size_t nbytes = ReadWithTimeout(is, lock, buffer); nbytes != 0)
-		return ::testing::AssertionFailure()
-			<< "Read " << nbytes << " bytes past the end";
+		return fmt::format("Read {} bytes past the end", nbytes);
 
 	if (!is.IsEOF())
-		return ::testing::AssertionFailure() << "Not EOF";
+		return "Not EOF";
 
-	return ::testing::AssertionSuccess();
+	return {};
 }
 
-class ThreadInputStreamTest : public ::testing::Test {
-protected:
+} // namespace
+
+TEST_CASE("[input] ThreadInputStream: ReadAll")
+{
 	Mutex mutex;
 	Watchdog watchdog;
-};
 
-TEST_F(ThreadInputStreamTest, ReadAll)
-{
 	for (const std::size_t chunk_size : {7U, 4096U, 5000U, 1U << 20}) {
 		FakeThreadInputStream is{mutex, {.chunk_size = chunk_size}};
 		std::unique_lock lock{mutex};
 
-		EXPECT_TRUE(ReadToEnd(is, lock, 1000)) << "chunk_size=" << chunk_size;
+		const auto error = ReadToEnd(is, lock, 1000);
+		CHECK_MESSAGE(error.empty(), "chunk_size=" << chunk_size << ' ' << error);
 	}
 }
 
-TEST_F(ThreadInputStreamTest, Empty)
+TEST_CASE("[input] ThreadInputStream: Empty")
 {
+	Mutex mutex;
+	Watchdog watchdog;
+
 	FakeThreadInputStream is{mutex, {.size = 0}};
 	std::unique_lock lock{mutex};
 
-	EXPECT_TRUE(ReadToEnd(is, lock));
+	const auto error = ReadToEnd(is, lock);
+	CHECK_MESSAGE(error.empty(), error);
 }
 
-TEST_F(ThreadInputStreamTest, UnknownSize)
+TEST_CASE("[input] ThreadInputStream: UnknownSize")
 {
+	Mutex mutex;
+	Watchdog watchdog;
+
 	FakeThreadInputStream is{mutex, {.size = 100000, .known_size = false}};
 	std::unique_lock lock{mutex};
 
-	ASSERT_TRUE(WaitReady(is, lock));
-	EXPECT_FALSE(is.KnownSize());
-	EXPECT_TRUE(ReadToEnd(is, lock));
-	EXPECT_EQ(is.GetOffset(), 100000U);
+	REQUIRE(WaitReady(is, lock));
+	CHECK(!is.KnownSize());
+	const auto error = ReadToEnd(is, lock);
+	CHECK_MESSAGE(error.empty(), error);
+	CHECK_EQ(is.GetOffset(), 100000U);
 }
 
 /**
  * Drain the buffer while the thread is inside ThreadRead(), writing
  * to the buffer.
  */
-TEST_F(ThreadInputStreamTest, DrainWhileReading)
+TEST_CASE("[input] ThreadInputStream: DrainWhileReading")
 {
+	Mutex mutex;
+	Watchdog watchdog;
+
 	FakeThreadInputStream is{mutex, {.chunk_size = 1000, .hold_at = 1000}};
 	std::unique_lock lock{mutex};
 
 	lock.unlock();
-	ASSERT_TRUE(is.WaitHolding());
+	REQUIRE(is.WaitHolding());
 	lock.lock();
 
-	ASSERT_TRUE(ReadAndVerify(is, lock, 1000));
-	EXPECT_FALSE(is.IsAvailable());
+	const auto e1 = ReadAndVerify(is, lock, 1000);
+	CHECK_MESSAGE(e1.empty(), e1);
+	CHECK(!is.IsAvailable());
 
 	is.Release();
-	EXPECT_TRUE(ReadToEnd(is, lock));
+	const auto e2 = ReadToEnd(is, lock);
+	CHECK_MESSAGE(e2.empty(), e2);
 }
 
 /**
  * GetOffset() must return the new offset right after Seek(), even if
  * the thread has not executed it yet.
  */
-TEST_F(ThreadInputStreamTest, SeekOffset)
+TEST_CASE("[input] ThreadInputStream: SeekOffset")
 {
+	Mutex mutex;
+	Watchdog watchdog;
+
 	FakeThreadInputStream is{mutex};
 	std::unique_lock lock{mutex};
 
-	ASSERT_TRUE(ReadAndVerify(is, lock, 10000));
+	const auto e1 = ReadAndVerify(is, lock, 10000);
+	REQUIRE_MESSAGE(e1.empty(), e1);
 
 	is.Seek(lock, 500000);
-	EXPECT_EQ(is.GetOffset(), 500000U);
+	CHECK_EQ(is.GetOffset(), 500000U);
 
 	/* relative to the new offset */
 	is.Skip(lock, 1000);
-	EXPECT_EQ(is.GetOffset(), 501000U);
+	CHECK_EQ(is.GetOffset(), 501000U);
 
-	EXPECT_TRUE(ReadAndVerify(is, lock, 10000));
+	const auto e2 = ReadAndVerify(is, lock, 10000);
+	CHECK_MESSAGE(e2.empty(), e2);
 }
 
-TEST_F(ThreadInputStreamTest, SeekNoop)
+TEST_CASE("[input] ThreadInputStream: SeekNoop")
 {
+	Mutex mutex;
+	Watchdog watchdog;
+
 	FakeThreadInputStream is{mutex, {.seekable = false}};
 	std::unique_lock lock{mutex};
 
-	ASSERT_TRUE(ReadAndVerify(is, lock, 1000));
-	EXPECT_NO_THROW(is.Seek(lock, 1000));
-	EXPECT_TRUE(ReadToEnd(is, lock));
+	const auto e1 = ReadAndVerify(is, lock, 1000);
+	REQUIRE_MESSAGE(e1.empty(), e1);
+	CHECK_NOTHROW(is.Seek(lock, 1000));
+	const auto e2 = ReadToEnd(is, lock);
+	CHECK_MESSAGE(e2.empty(), e2);
 }
 
 /**
  * Seeking a non-seekable stream must fail without breaking the
  * stream.
  */
-TEST_F(ThreadInputStreamTest, NotSeekable)
+TEST_CASE("[input] ThreadInputStream: NotSeekable")
 {
+	Mutex mutex;
+	Watchdog watchdog;
+
 	FakeThreadInputStream is{mutex, {.seekable = false}};
 	std::unique_lock lock{mutex};
 
-	ASSERT_TRUE(ReadAndVerify(is, lock, 1000));
-	EXPECT_THROW(is.Rewind(lock), std::runtime_error);
-	EXPECT_EQ(is.GetOffset(), 1000U);
-	EXPECT_TRUE(ReadToEnd(is, lock));
+	const auto e1 = ReadAndVerify(is, lock, 1000);
+	REQUIRE_MESSAGE(e1.empty(), e1);
+	CHECK_THROWS_AS(is.Rewind(lock), std::runtime_error);
+	CHECK_EQ(is.GetOffset(), 1000U);
+	const auto e2 = ReadToEnd(is, lock);
+	CHECK_MESSAGE(e2.empty(), e2);
 
 	/* the thread has finished; this must not hang */
-	EXPECT_THROW(is.Rewind(lock), std::runtime_error);
-	EXPECT_TRUE(is.IsEOF());
+	CHECK_THROWS_AS(is.Rewind(lock), std::runtime_error);
+	CHECK(is.IsEOF());
 }
 
-TEST_F(ThreadInputStreamTest, SeekBackward)
+TEST_CASE("[input] ThreadInputStream: SeekBackward")
 {
+	Mutex mutex;
+	Watchdog watchdog;
+
 	FakeThreadInputStream is{mutex};
 	std::unique_lock lock{mutex};
 
-	ASSERT_TRUE(ReadAndVerify(is, lock, 300000));
+	const auto e1 = ReadAndVerify(is, lock, 300000);
+	REQUIRE_MESSAGE(e1.empty(), e1);
 	is.Seek(lock, 1000);
-	EXPECT_TRUE(ReadToEnd(is, lock));
+	const auto e2 = ReadToEnd(is, lock);
+	CHECK_MESSAGE(e2.empty(), e2);
 }
 
-TEST_F(ThreadInputStreamTest, SeekAfterEOF)
+TEST_CASE("[input] ThreadInputStream: SeekAfterEOF")
 {
+	Mutex mutex;
+	Watchdog watchdog;
+
 	FakeThreadInputStream is{mutex, {.size = 100000}};
 	std::unique_lock lock{mutex};
 
-	ASSERT_TRUE(ReadToEnd(is, lock));
+	const auto e1 = ReadToEnd(is, lock);
+	REQUIRE_MESSAGE(e1.empty(), e1);
 
 	is.Seek(lock, 1000);
-	EXPECT_FALSE(is.IsEOF());
-	EXPECT_TRUE(ReadToEnd(is, lock));
+	CHECK(!is.IsEOF());
+	const auto e2 = ReadToEnd(is, lock);
+	CHECK_MESSAGE(e2.empty(), e2);
 }
 
 /**
  * Read() without waiting for IsAvailable() after a failed seek must
  * throw instead of waiting forever.
  */
-TEST_F(ThreadInputStreamTest, SeekError)
+TEST_CASE("[input] ThreadInputStream: SeekError")
 {
+	Mutex mutex;
+	Watchdog watchdog;
+
 	FakeThreadInputStream is{mutex, {.fail_seek = true}};
 	std::unique_lock lock{mutex};
 
-	ASSERT_TRUE(ReadAndVerify(is, lock, 1000));
+	const auto e1 = ReadAndVerify(is, lock, 1000);
+	REQUIRE_MESSAGE(e1.empty(), e1);
 
 	is.Seek(lock, 5000);
 
 	std::byte buffer[16];
-	EXPECT_THROW(is.Read(lock, buffer), FakeError);
+	CHECK_THROWS_AS(is.Read(lock, buffer), FakeError);
 }
 
-TEST_F(ThreadInputStreamTest, Error)
+TEST_CASE("[input] ThreadInputStream: Error")
 {
+	Mutex mutex;
+	Watchdog watchdog;
+
 	static constexpr offset_type FAIL_AT = 200000;
 	FakeThreadInputStream is{mutex, {.fail_at = FAIL_AT}};
 	std::unique_lock lock{mutex};
 
-	ASSERT_TRUE(WaitReady(is, lock));
-	EXPECT_THROW((void)ReadAndVerify(is, lock, is.GetSize()), FakeError);
-	EXPECT_LE(is.GetOffset(), FAIL_AT);
+	REQUIRE(WaitReady(is, lock));
+	CHECK_THROWS_AS((void)ReadAndVerify(is, lock, is.GetSize()), FakeError);
+	CHECK_LE(is.GetOffset(), FAIL_AT);
 }
 
 /**
  * Random reads and seeks.
  */
-TEST_F(ThreadInputStreamTest, Random)
+TEST_CASE("[input] ThreadInputStream: Random")
 {
+	Mutex mutex;
+	Watchdog watchdog;
+
 	static constexpr offset_type SIZE_ = offset_type{1} << 20;
 
 	for (unsigned seed = 0; seed < 8; ++seed) {
@@ -474,7 +529,7 @@ TEST_F(ThreadInputStreamTest, Random)
 
 		FakeThreadInputStream is{mutex, {.size = SIZE_, .chunk_size = 1 + rng() % 10000}};
 		std::unique_lock lock{mutex};
-		ASSERT_TRUE(WaitReady(is, lock));
+		REQUIRE(WaitReady(is, lock));
 
 		for (unsigned i = 0; i < 100; ++i) {
 			switch (rng() % 4) {
@@ -487,11 +542,13 @@ TEST_F(ThreadInputStreamTest, Random)
 								    SIZE_ - is.GetOffset()));
 				break;
 
-			default:
-				ASSERT_TRUE(ReadAndVerify(is, lock, rng() % 100000,
-							  1 + rng() % 8192))
-					<< "seed=" << seed << " i=" << i;
+			default: {
+				const auto error = ReadAndVerify(is, lock, rng() % 100000,
+								 1 + rng() % 8192);
+				CHECK_MESSAGE(error.empty(),
+					      "seed=" << seed << " i=" << i << ' ' << error);
 				break;
+			}
 			}
 		}
 	}

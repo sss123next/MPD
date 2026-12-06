@@ -5,10 +5,13 @@
 #include "input/InputStream.hxx"
 #include "thread/Mutex.hxx"
 
-#include <gtest/gtest.h>
+#include <doctest/doctest.h>
 
 #include <algorithm>
+#include <memory>
 #include <stdexcept>
+
+namespace {
 
 /**
  * An #InputStream which declares a size of #DECLARED_SIZE bytes, but
@@ -43,14 +46,16 @@ public:
 			return 0;
 
 		const std::size_t nbytes = std::min<std::size_t>(dest.size(),
-								 ACTUAL_SIZE - offset);
+							 ACTUAL_SIZE - offset);
 		std::fill_n(dest.data(), nbytes, std::byte{'x'});
 		offset += nbytes;
 		return nbytes;
 	}
 };
 
-TEST(BufferingInputStream, PrematureEnd)
+} // namespace
+
+TEST_CASE("[input] BufferingInputStream: PrematureEnd")
 {
 	Mutex mutex;
 	BufferingInputStream bis{std::make_unique<ShortInputStream>(mutex)};
@@ -58,8 +63,8 @@ TEST(BufferingInputStream, PrematureEnd)
 	std::unique_lock lock{mutex};
 
 	std::byte buffer[64];
-	EXPECT_EQ(bis.Read(lock, 0, buffer), std::size_t{16});
+	CHECK_EQ(bis.Read(lock, 0, buffer), std::size_t{16});
 
 	/* this must fail instead of hanging forever */
-	EXPECT_THROW(bis.Read(lock, 16, buffer), std::runtime_error);
+	CHECK_THROWS_AS(bis.Read(lock, 16, buffer), std::runtime_error);
 }

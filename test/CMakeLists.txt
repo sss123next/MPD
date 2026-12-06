@@ -266,6 +266,54 @@ target_link_libraries(test-io PRIVATE
 )
 add_test(NAME test-io COMMAND test-io)
 
+# ---- input: буферизованное перематываемое чтение ----
+#
+# Мезон-эталон собирал для этой области по исполняемому на файл:
+# TestRewindInputStream, TestBufferingInputStream, TestThreadInputStream — с
+# зависимостью input_glue_dep, TestAsyncInputStream — input_glue_dep +
+# event_dep (test/meson.build до 174a842fc:31-85).  Здесь на область один
+# бинарник, как в остальных: разделять их заставлял только gtest со своим
+# main на файл, а doctest_main.cxx компилируется в таргет ровно один.
+add_executable(test-input doctest_main.cxx
+  input/TestRewindInputStream.cxx
+  input/TestBufferingInputStream.cxx
+  input/TestThreadInputStream.cxx
+  input/TestAsyncInputStream.cxx
+)
+# event — как в эталоне у TestAsyncInputStream; формально его даёт и
+# публичная линковка input_basic (src/input/CMakeLists.txt:25), но
+# AsyncInputStream.cxx зовёт EventLoop напрямую.  tag — ради TestAsyncInputStream:
+# ~Tag()/Tag::Clear() объявлены в Tag.hxx инлайном, а определение Clear() живёт
+# в libtag.  Мезон-эталон получал её через input_glue_dep транзитивно
+# (src/input/meson.build до 174a842fc:85 — tag_dep в dependencies), публичная
+# линковка цели input_glue сюда её не приносит.
+target_link_libraries(test-input PRIVATE
+  input_glue event tag
+  doctest::doctest trompeloeil::trompeloeil
+)
+add_test(NAME test-input COMMAND test-input)
+
+# ---- tag: ICY-заголовки ----
+#
+# Мезон-эталон (test/meson.build до 174a842fc) строил test_icy_parser внутри
+# if curl_dep.found() — случайность: зависимости записи — icu_dep и tag_dep,
+# к curl ICY-разбор не обращается.  Гейта здесь нет именно поэтому: в этой
+# конфигурации ENABLE_CURL=OFF, а сьют рабочий и ничего не пропускает.
+#
+# Таргет отдельный, а не третий файл в test-input: тест включает
+# tag/IcyMetaDataParser.cxx целиком (icy_parse_tag там static, другого способа
+# проверить разбор нет — эталон делал так же), а при ENABLE_CURL=ON этот же
+# файл компилируется в input_plugins (src/input/plugins/CMakeLists.txt) и
+# попал бы в линковку через input_glue — две копии IcyMetaDataParser::Meta().
+add_executable(test-icy doctest_main.cxx
+  input/TestIcyParser.cxx
+)
+target_link_libraries(test-icy PRIVATE
+  tag icu
+  doctest::doctest trompeloeil::trompeloeil
+)
+add_test(NAME test-icy COMMAND test-icy)
+
 # ---- co: генератор-корутина ----
 #
 # Мезон-эталон (test/co/meson.build до 174a842f^) линковал только gtest:

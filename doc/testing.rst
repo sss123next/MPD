@@ -8,9 +8,10 @@ The test suite uses `doctest <https://github.com/doctest/doctest>`__ for
 assertions and trompeloeil for mocks, both taken from the build environment
 rather than vendored into the tree.  Like the Meson suite it replaced, there
 is one executable per area (``test-net``, ``test-uri``, ``test-util``,
-``test-time``, ``test-config``, ``test-live``), and the sources of an area are
-selected by the same feature flags which guard the library itself, so an
-executable never claims to cover code which this configuration did not build.
+``test-time``, ``test-config``, ``test-input``, ``test-icy``, ``test-live``),
+and the sources of an area are selected by the same feature flags which guard
+the library itself, so an executable never claims to cover code which this
+configuration did not build.
 
 ``test/`` is configured only with ``-DBUILD_TESTING=ON``; without that option
 the directory is absent from the build system entirely.
