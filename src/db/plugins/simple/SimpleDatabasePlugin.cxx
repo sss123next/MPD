@@ -200,9 +200,19 @@ SimpleDatabase::Open()
 		} catch (...) {
 			LogError(std::current_exception());
 
-			delete root;
-
+			/* Check() before the tree is touched: it only stats the
+			   file system, and it throws when the parent directory
+			   of the db file is missing.  Freeing the root first
+			   left that throw with a dangling #root, which the
+			   caller still owns — its #DatabasePtr then read the
+			   freed Directory on the way out. */
 			Check();
+
+			/* No db_mutex: Open() runs before this instance is
+			   reachable by anyone else — Main.cxx publishes it
+			   afterwards, and Mount() mounts it only once Open()
+			   has returned. */
+			delete root;
 
 			root = Directory::NewRoot();
 
