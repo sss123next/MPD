@@ -11,6 +11,8 @@
 
 #include <mmsystem.h>
 
+#include <cmath>
+
 class WinmmMixer final : public Mixer {
 	WinmmOutput &output;
 
