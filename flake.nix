@@ -57,6 +57,7 @@
 
               # Optional / plugin dependencies
               zlib
+              bzip2
               dbus
               libpulseaudio
               pipewire

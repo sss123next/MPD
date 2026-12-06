@@ -19,6 +19,10 @@ else()
   set(ENABLE_ARCHIVE FALSE PARENT_SCOPE)
 endif()
 
+if(ENABLE_BZIP2)
+  set(ENABLE_BZ2 1)
+endif()
+
 if(NOT ENABLE_ARCHIVE)
   # Generate Features.h with ENABLE_ARCHIVE=0
   configure_file(
