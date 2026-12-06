@@ -142,6 +142,38 @@ target_link_libraries(test-time PRIVATE
 )
 add_test(NAME test-time COMMAND test-time)
 
+# ---- fs: пути ----
+#
+# Мезон-эталон (test/fs/meson.build до 174a842f^): TestFs из TestGlob.cxx,
+# TestPath.cxx, TestTraits.cxx, TestReservedName.cxx и исходника
+# ../../src/fs/ReservedName.cxx; зависимости — fs и gtest.  Двух файлов
+# эталона здесь нет намеренно:
+#   * TestLookupFile.cxx — переписан: он дёргал LookupFile("config.h") и
+#     "src/foo/bar" относительно CWD и создавал ./dummy без удаления, т. е.
+#     результат зависел от того, откуда запущен ctest;
+#   * TestParsePath.cxx — переехал в test/config/ (ParsePath живёт в
+#     src/config/) и переписан: эталон подменял GetHomeDir(), GetUserConfigDir()
+#     и даже ConfigData::GetString() своими заглушками, то есть проверял не
+#     тот код, который собирается в mpd.
+#
+# ReservedName.cxx добавлен в исходники таргета, а не берётся из `fs`:
+# та цель компилирует его только под IS_WINDOWS (см. src/fs/CMakeLists.txt),
+# поэтому на Linux проверка Windows-логики линковалась бы с undefined
+# reference.  Мезон-эталон делал ровно так же.
+add_executable(test-fs doctest_main.cxx
+  fs/TestGlob.cxx
+  fs/TestPath.cxx
+  fs/TestTraits.cxx
+  fs/TestReservedName.cxx
+  fs/TestLookupFile.cxx
+  ${CMAKE_SOURCE_DIR}/src/fs/ReservedName.cxx
+)
+target_link_libraries(test-fs PRIVATE
+  fs
+  doctest::doctest trompeloeil::trompeloeil
+)
+add_test(NAME test-fs COMMAND test-fs)
+
 # ---- config ----
 #
 # Мезон-эталон (test/config/meson.build до 174a842f^): TestConfig из
@@ -156,6 +188,12 @@ add_executable(test-config doctest_main.cxx
   # TestBlock.cxx — новый: эталон проверял только разбор значений, а
   # Block.cxx (сообщение «в настройке X на строке N») не покрывал ничем.
   config/TestBlock.cxx
+  # TestParsePath.cxx — новый: в эталоне этот сьют жил в test/fs/ и
+  # подменял GetHomeDir()/GetUserConfigDir()/ConfigData::GetString()
+  # заглушками.  Здесь линкуются настоящие src/config/Path.cxx и
+  # fs_glue, а окружение (HOME) подставляется настоящее — временный
+  # каталог, созданным самим тестом.
+  config/TestParsePath.cxx
 )
 target_link_libraries(test-config PRIVATE
   # fmt_helpers сюда приходит по PUBLIC-линковке от config/fs/io_fs — все три
@@ -181,8 +219,9 @@ add_test(NAME test-config COMMAND test-config)
 # add_test здесь условный, и это не случайность: без MPD_TEST_MPD сьют
 # пропускает каждый кейс, а ctest показал бы «Passed» на пустом прогоне.
 # Незарегистрированный тест так не соврёт.  Счётчик по этой мере честный:
-# grep -c '^[[:space:]]*add_test(NAME' даёт 6 — столько сьютов в наборе, а
-# зарегистрированных в конфигурации без MPD_TEST_MPD — 5.
+# grep -c '^[[:space:]]*add_test(NAME' даёт 7 — столько сьютов в наборе, а
+# зарегистрированных в конфигурации без MPD_TEST_MPD — 6 (мерялось:
+# «100% tests passed out of 6»).
 #
 # Значение окружения читается на этапе конфигурации, поэтому в ctest сьют
 # попадает только если MPD_TEST_MPD была задана ещё до cmake.  Запускать его
