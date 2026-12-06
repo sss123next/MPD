@@ -238,6 +238,14 @@ public:
 	[[gnu::nonnull]]
 	bool Mount(const char *local_uri, const char *storage_uri);
 
+	/**
+	 * Remove the mount point and destroy the mounted database.
+	 *
+	 * Takes db_mutex itself and keeps it held while the mounted
+	 * #Database is closed and destroyed.
+	 *
+	 * @return false if there is no mount point at this URI
+	 */
 	[[gnu::nonnull]]
 	bool Unmount(const char *uri) noexcept;
 
@@ -271,8 +279,6 @@ private:
 	 * Throws #std::runtime_error on error.
 	 */
 	void Load();
-
-	DatabasePtr LockUmountSteal(const char *uri) noexcept;
 };
 
 extern const DatabasePlugin simple_db_plugin;

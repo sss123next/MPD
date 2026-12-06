@@ -604,29 +604,26 @@ SimpleDatabase::Mount(const char *local_uri, const char *storage_uri)
 	return exists;
 }
 
-inline DatabasePtr
-SimpleDatabase::LockUmountSteal(const char *uri) noexcept
-{
-	ScopeDatabaseLock protect;
-
-	auto r = root->LookupDirectory(uri);
-	if (r.rest.data() != nullptr || !r.directory->IsMount())
-		return nullptr;
-
-	auto db = std::move(r.directory->mounted_database);
-	r.directory->Delete();
-
-	return db;
-}
-
 bool
 SimpleDatabase::Unmount(const char *uri) noexcept
 {
-	auto db = LockUmountSteal(uri);
-	if (db == nullptr)
+	const ScopeDatabaseLock protect;
+
+	auto r = root->LookupDirectory(uri);
+	if (r.rest.data() != nullptr || !r.directory->IsMount())
 		return false;
 
-	db->Close();
+	/* The mounted database dies here, inside the lock.  A client which
+	   crosses this mount point visits the mounted database's tree while
+	   holding db_mutex: #Directory::Walk() drops the lock only because
+	   the mounted #SimpleDatabase::Visit() acquires it again, and
+	   #WalkMount() does not lock at all.  Handing the #DatabasePtr to
+	   the caller and letting the last delete happen after this scope
+	   ends would free a tree another thread may be standing in. */
+	r.directory->mounted_database->Close();
+	r.directory->mounted_database.reset();
+
+	r.directory->Delete();
 	return true;
 }
 
