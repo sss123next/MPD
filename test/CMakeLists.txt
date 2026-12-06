@@ -498,6 +498,42 @@ target_link_libraries(test-playlist-plugins PRIVATE
 )
 add_test(NAME test-playlist-plugins COMMAND test-playlist-plugins)
 
+# ---- icu: конвертер и канонический вид строк ----
+#
+# Мезон-эталон (test/meson.build до 174a842fc, запись TestIcu) собирал
+# TestIcu.cxx на util_dep + icu_dep вообще без гейта: файл прятался под
+# #ifdef HAVE_ICU_CONVERTER сам, поэтому без ICU получался пустой объект и
+# зарегистрированный сьют с нулём кейсов.  Условие перенесено в CMake —
+# пустой бинарник не регистрируется вообще.
+#
+# Гейт по HAVE_ICU/HAVE_ICONV, а не по ENABLE_*: обе переменные заданы в
+# корневом CMakeLists.txt (строки 688-698) ДО add_subdirectory(test) (851),
+# поэтому здесь они видны — в отличие от HAVE_TCP/HAVE_UN из
+# src/net/CMakeLists.txt, которые живут в чужой directory-области (см. шапку
+# файла).  HAVE_ICU_CONVERTER это HAVE_ICU ИЛИ HAVE_ICONV
+# (src/lib/icu/Converter.hxx), а каноникализация — только HAVE_ICU
+# (src/lib/icu/Canonicalize.hxx), отсюда раздельные условия в списке.
+set(MPD_TEST_ICU_SOURCES "")
+
+if(HAVE_ICU)
+  list(APPEND MPD_TEST_ICU_SOURCES icu/TestIcuCanonicalize.cxx)
+endif()
+
+if(HAVE_ICU OR HAVE_ICONV)
+  list(APPEND MPD_TEST_ICU_SOURCES icu/TestIcuConverter.cxx)
+endif()
+
+if(MPD_TEST_ICU_SOURCES)
+  add_executable(test-icu doctest_main.cxx ${MPD_TEST_ICU_SOURCES})
+  # у meson-эталона зависимости были util + icu, повторяем: Util.cxx
+  # (UCharFromUTF8/UCharToUTF8) и AllocatedString сюда попадают именно так
+  target_link_libraries(test-icu PRIVATE
+    icu util
+    doctest::doctest trompeloeil::trompeloeil
+  )
+  add_test(NAME test-icu COMMAND test-icu)
+endif()
+
 # ---- protocol: живой протокол ----
 #
 # Область новая: в meson-этлоне живых сьютов не было (он проверял только
