@@ -1,13 +1,21 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Copyright The Music Player Daemon Project
 
-#include "lib/sqlite/Generator.hxx"
+/*
+ * Port of the meson-era gtest suite (test/sqlite/TestGenerator.cxx).  The
+ * subject is Co::Generator<Row>, i.e. the row iterator that every SQLite
+ * query in MPD goes through; the interesting behaviour is what happens at
+ * the edges -- stopping early, a NULL column, an error surfacing halfway
+ * through a result set.
+ */
+
 #include "lib/sqlite/Database.hxx"
 #include "lib/sqlite/Error.hxx"
+#include "lib/sqlite/Generator.hxx"
 #include "lib/sqlite/Row.hxx"
 #include "lib/sqlite/Util.hxx"
 
-#include <gtest/gtest.h>
+#include <doctest/doctest.h>
 
 #include <sqlite3.h>
 
@@ -26,14 +34,12 @@ struct StatementDeleter {
 using UniqueStatement = std::unique_ptr<sqlite3_stmt, StatementDeleter>;
 
 UniqueStatement
-PrepareUnique(sqlite3 *db, const char *sql)
-{
+PrepareUnique(sqlite3 *db, const char *sql) {
 	return UniqueStatement{Sqlite::Prepare(db, sql)};
 }
 
 void
-Execute(sqlite3 *db, const char *sql)
-{
+Execute(sqlite3 *db, const char *sql) {
 	Sqlite::ExecuteCommand(PrepareUnique(db, sql).get());
 }
 
@@ -42,8 +48,7 @@ Execute(sqlite3 *db, const char *sql)
  * the third one has a NULL name.
  */
 Sqlite::Database
-CreateTestDatabase()
-{
+CreateTestDatabase() {
 	Sqlite::Database db{":memory:"};
 	Execute(db, "CREATE TABLE t (id INTEGER PRIMARY KEY, name TEXT)");
 	Execute(db, "INSERT INTO t (id, name) VALUES (1, 'one'), (2, 'two'), (3, NULL)");
@@ -55,8 +60,7 @@ CreateTestDatabase()
  * represented as "(null)".
  */
 std::vector<std::string>
-CollectColumn(sqlite3_stmt &stmt, unsigned column)
-{
+CollectColumn(sqlite3_stmt &stmt, unsigned column) {
 	std::vector<std::string> result;
 
 	for (const Sqlite::Row &row : Sqlite::GenerateRows(stmt)) {
@@ -67,18 +71,18 @@ CollectColumn(sqlite3_stmt &stmt, unsigned column)
 	return result;
 }
 
-} // anonymous namespace
+} // namespace
 
-TEST(SqliteGenerator, Empty)
+TEST_CASE("[sqlite] GenerateRows: empty result")
 {
 	const auto db = CreateTestDatabase();
 	const auto stmt = PrepareUnique(db, "SELECT name FROM t WHERE id > 100");
 
 	auto rows = Sqlite::GenerateRows(*stmt);
-	EXPECT_TRUE(rows.begin() == rows.end());
+	CHECK(rows.begin() == rows.end());
 }
 
-TEST(SqliteGenerator, Rows)
+TEST_CASE("[sqlite] GenerateRows: three rows, one NULL column")
 {
 	const auto db = CreateTestDatabase();
 	const auto stmt = PrepareUnique(db, "SELECT id, name FROM t ORDER BY id");
@@ -87,46 +91,46 @@ TEST(SqliteGenerator, Rows)
 	for (const Sqlite::Row &row : Sqlite::GenerateRows(*stmt)) {
 		++n;
 
-		ASSERT_NE(row[0], nullptr);
-		EXPECT_EQ(std::string{row[0]}, std::to_string(n));
+		REQUIRE(row[0] != nullptr);
+		CHECK(std::string{row[0]} == std::to_string(n));
 
 		switch (n) {
 		case 1:
-			ASSERT_NE(row[1], nullptr);
-			EXPECT_STREQ(row[1], "one");
+			REQUIRE(row[1] != nullptr);
+			CHECK(std::string{row[1]} == "one");
 			break;
 
 		case 2:
-			ASSERT_NE(row[1], nullptr);
-			EXPECT_STREQ(row[1], "two");
+			REQUIRE(row[1] != nullptr);
+			CHECK(std::string{row[1]} == "two");
 			break;
 
 		case 3:
 			/* NULL values are returned as nullptr */
-			EXPECT_EQ(row[1], nullptr);
+			CHECK(row[1] == nullptr);
 			break;
 		}
 	}
 
-	EXPECT_EQ(n, 3U);
+	CHECK(n == 3U);
 }
 
-TEST(SqliteGenerator, Bind)
+TEST_CASE("[sqlite] GenerateRows: bound parameter")
 {
 	const auto db = CreateTestDatabase();
 	const auto stmt = PrepareUnique(db, "SELECT name FROM t WHERE id >= ? ORDER BY id");
 
-	ASSERT_EQ(sqlite3_bind_int(stmt.get(), 1, 2), SQLITE_OK);
-	EXPECT_EQ(CollectColumn(*stmt, 0),
-		  (std::vector<std::string>{"two", "(null)"}));
+	REQUIRE(sqlite3_bind_int(stmt.get(), 1, 2) == SQLITE_OK);
+	CHECK(CollectColumn(*stmt, 0) ==
+	      std::vector<std::string>{"two", "(null)"});
 }
 
-/**
- * Stop iterating after the first row, then reset the statement and
- * iterate again; the first generator must not have consumed more
- * rows, and the statement must be usable again.
+/*
+ * Stop iterating after the first row, then reset the statement and iterate
+ * again: the first generator must not have consumed more rows, and the
+ * statement must be usable again.
  */
-TEST(SqliteGenerator, Break)
+TEST_CASE("[sqlite] GenerateRows: destroyed mid-iteration")
 {
 	const auto db = CreateTestDatabase();
 	const auto stmt = PrepareUnique(db, "SELECT id FROM t ORDER BY id");
@@ -134,28 +138,31 @@ TEST(SqliteGenerator, Break)
 	{
 		auto rows = Sqlite::GenerateRows(*stmt);
 		auto i = rows.begin();
-		ASSERT_FALSE(i == rows.end());
+		REQUIRE_FALSE(i == rows.end());
 
 		const Sqlite::Row &row = *i;
-		ASSERT_NE(row[0], nullptr);
-		EXPECT_STREQ(row[0], "1");
+		REQUIRE(row[0] != nullptr);
+		CHECK(std::string{row[0]} == "1");
 
 		/* destroy the generator without advancing it */
 	}
 
 	/* the statement is still positioned at the first row */
-	EXPECT_EQ(sqlite3_column_int(stmt.get(), 0), 1);
+	CHECK(sqlite3_column_int(stmt.get(), 0) == 1);
 
-	ASSERT_EQ(sqlite3_reset(stmt.get()), SQLITE_OK);
-	EXPECT_EQ(CollectColumn(*stmt, 0),
-		  (std::vector<std::string>{"1", "2", "3"}));
+	REQUIRE(sqlite3_reset(stmt.get()) == SQLITE_OK);
+	CHECK(CollectColumn(*stmt, 0) ==
+	      std::vector<std::string>{"1", "2", "3"});
 }
 
-/**
- * An error in sqlite3_step() after some rows have been returned must
- * be thrown as #SqliteError by the range-based "for" loop.
+/*
+ * An error in sqlite3_step() after some rows have been returned must be
+ * thrown as SqliteError by the range-based for loop.  The exception is
+ * caught and its fields checked outside the loop on purpose: a fatal doctest
+ * assert (REQUIRE/FAIL) inside the try block would be swallowed by the
+ * handler and reported as "no exception thrown" instead of the real defect.
  */
-TEST(SqliteGenerator, Error)
+TEST_CASE("[sqlite] GenerateRows: error thrown mid-iteration")
 {
 	const auto db = CreateTestDatabase();
 
@@ -168,18 +175,27 @@ TEST(SqliteGenerator, Error)
 					" FROM t ORDER BY id");
 
 	std::vector<std::string> values;
+	bool thrown = false;
+	int code = -1;
+	std::string message;
 
 	try {
 		for (const Sqlite::Row &row : Sqlite::GenerateRows(*stmt)) {
-			ASSERT_NE(row[0], nullptr);
+			if (row[0] == nullptr) {
+				values.emplace_back("<null>");
+				continue;
+			}
+
 			values.emplace_back(row[0]);
 		}
-
-		FAIL() << "No exception thrown";
 	} catch (const SqliteError &e) {
-		EXPECT_EQ(e.GetCode(), SQLITE_ERROR);
-		EXPECT_STREQ(e.what(), "sqlite3_step() failed: integer overflow");
+		thrown = true;
+		code = e.GetCode();
+		message = e.what();
 	}
 
-	EXPECT_EQ(values, (std::vector<std::string>{"1", "2"}));
+	CHECK(thrown);
+	CHECK(code == SQLITE_ERROR);
+	CHECK(message == "sqlite3_step() failed: integer overflow");
+	CHECK(values == std::vector<std::string>{"1", "2"});
 }

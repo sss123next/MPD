@@ -327,6 +327,30 @@ target_link_libraries(test-co PRIVATE
 )
 add_test(NAME test-co COMMAND test-co)
 
+# ---- sqlite: итератор строк поверх Co::Generator ----
+#
+# Мезон-эталон (test/sqlite/meson.build до 174a842fc) начинался с
+# `if not sqlite_dep.found() subdir_done()`, то есть сьют исчезал вместе с
+# фичей — здесь то же самое, только условие переехало в CMake и пустой
+# бинарник не регистрируется.
+#
+# Гейт по ENABLE_SQLITE И SQLITE_FOUND, а не по одному ENABLE_SQLITE:
+# src/lib/sqlite/CMakeLists.txt:1 смотрит только на ENABLE_SQLITE, поэтому
+# при включённой опции и ненайденном sqlite3 там собралась бы цель без
+# ${SQLITE_LIBRARIES} (это отдельный давний дефект, не здесь).  Тесту нужен
+# заголовок <sqlite3.h>, так что проверить наличие библиотеки здесь и
+# правильно, и полезнее.
+if(ENABLE_SQLITE AND SQLITE_FOUND)
+  add_executable(test-sqlite doctest_main.cxx
+    sqlite/TestGenerator.cxx
+  )
+  target_link_libraries(test-sqlite PRIVATE
+    sqlite
+    doctest::doctest trompeloeil::trompeloeil
+  )
+  add_test(NAME test-sqlite COMMAND test-sqlite)
+endif()
+
 # ---- pcm: формат и обработка PCM ----
 #
 # Мезон-эталон (test/meson.build до 174a842fc, запись test_pcm) собирал все
