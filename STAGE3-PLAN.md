@@ -1,7 +1,13 @@
-# Этап 3: Порт → cmake — Детальный план (ВЫПОЛНЕН ✅)
+# Этап 3: Порт → cmake — Детальный план (ядро выполнено, обвязка нет ⚠️)
 
-> **Статус:** Реализовано в коммите `a31238bf4`.
-> Все meson.build удалены, проект собирается cmake + ninja.
+> **Статус:** Собран основной порт в коммите `a31238bf4`; meson.build удалены,
+> `src/` и сам `mpd` собираются cmake + ninja.
+>
+> **Не сделано:** перенос `test/`, `test/fuzzer/`, `systemd/`, `win32/`,
+> `android/` (пункты 40, 42–44 ниже). Итог — юнит-тесты не собираются и не
+> запускаются, systemd-юниты не устанавливаются, Windows-ресурс exe не
+> генерируется. Пункт 41 (`doc/CMakeLists.txt`) — единственный выполненный
+> из этого списка.
 
 ## Файлы для создания
 
@@ -69,17 +75,50 @@
 37. src/storage/CMakeLists.txt + plugins
 38. src/db/CMakeLists.txt + plugins
 39. Корневой target (mpd executable)
-40. test/CMakeLists.txt
-41. doc/CMakeLists.txt
-42. android/CMakeLists.txt
-43. win32/CMakeLists.txt
-44. systemd/CMakeLists.txt
+40. ⬜ test/CMakeLists.txt — не создан (в `test/` 129 файлов, включая
+    собственные `test_lazy_queue.cxx` и `test_queue_priority.cxx`; в
+    `build.ninja` ноль тестовых target'ов)
+41. ✅ doc/CMakeLists.txt
+42. ⬜ android/CMakeLists.txt — не создан (нужен NDK toolchain)
+43. ⬜ win32/CMakeLists.txt — не создан; в корневом `CMakeLists.txt:611-614`
+    пустой блок `if(IS_WINDOWS)` с комментарием «Will be done in win32/»
+44. ⬜ systemd/CMakeLists.txt — не создан
 
 ## После создания
-- Удалить все meson.build
-- Обновить CI/CD документацию
+- ✅ Удалить все meson.build — выполнено: ни одного `meson.build`,
+    `meson_options.txt` или `*.wrap` в репозитории, `flake.nix` о meson не
+    упоминает
+- ⬜ Обновить CI/CD документацию — Linux-сборки в CI нет, единственный
+    workflow `.github/workflows/release-windows.yml`
 
 ## Верификация
-- cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
-- ninja -C build
-- ninja -C build test
+- ✅ `cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug` — с дефолтными
+    опциями проходит (собирать внутри `nix develop`: вне его нет
+    `pkg-config`, и конфигурация молча теряет все include/lib пути)
+- ✅ `ninja -C build`
+- ⬜ `ninja -C build test` — **невыполнима**: `-DBUILD_TESTING=ON` падает
+    ещё на конфигурации, воспроизведённый вывод:
+
+    ```text
+    CMake Error at CMakeLists.txt:629 (add_subdirectory):
+      The source directory
+
+        /home/sss/git/MPD/test
+
+      does not contain a CMakeLists.txt file.
+
+
+    CMake Error at CMakeLists.txt:644 (add_subdirectory):
+      The source directory
+
+        /home/sss/git/MPD/systemd
+
+      does not contain a CMakeLists.txt file.
+
+
+    -- Configuring incomplete, errors occurred!
+    ```
+
+    Обе опции по умолчанию `OFF` (строки 39 и 36), поэтому обычная сборка
+    этого не видит; `BUILD_FUZZER` (строка 40) ломается так же на
+    `add_subdirectory(test/fuzzer)` (строка 634).

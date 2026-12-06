@@ -1,6 +1,8 @@
 # Stage 5: Windows compatibility fixes for MPD
 
-> **Context**: MPD v0.26, CMake build (Stage 3 complete). Current build works on Linux.
+> **Context**: MPD v0.26, CMake build (Stage 3 core — `src/` only; `test/`,
+> `systemd/`, `win32/` were never ported, see STAGE3-PLAN.md).
+> Current build works on Linux.
 > **Git start**: `a31238bf4` (Stage 3 completion)
 
 ## 5.1 Fix invalid UTF-8 in Windows console
@@ -99,7 +101,25 @@ The `src/event/config.h.cmake` → `config.h` generation is set up in `src/event
 
 ### 5.3.7 Windows resource file
 
-The `win32/` CMakeLists.txt is set up correctly. Status: **OK**.
+**Not done.** There is no `win32/CMakeLists.txt` (Stage 3 item 43), and the
+`if(IS_WINDOWS)` block in the root `CMakeLists.txt:611-614` is an empty
+placeholder:
+
+```cmake
+# ---- Windows-specific ----
+if(IS_WINDOWS)
+  # Generate Windows resource file
+  # Will be done in win32/
+endif()
+```
+
+The inputs are present in the tree — `win32/res/mpd.rc.in` and
+`win32/res/mpd.ico`, left over from the Meson build together with
+`win32/build.py` / `win32/configure.py` — but nothing configures the `.rc`
+or adds it to the `mpd` target, so the Windows executable carries no icon or
+version resource. Status: **OPEN**.
+(The `src/win32/` *library* — `Win32Main.cxx`, `HRESULTToString` etc. — does
+exist and is linked; only the resource file is missing.)
 
 ### 5.3.8 `src/fs/ReservedName.hxx` — Windows reserved filenames
 

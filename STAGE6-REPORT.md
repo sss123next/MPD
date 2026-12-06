@@ -1,15 +1,80 @@
 # Stage 6: Code Audit Report
 
-**Project:** MPD (Music Player Daemon) v0.26.x  
-**Commit:** 90d822c63 (Stage 5: Windows compatibility)  
-**Language:** C++17, ~84k lines, ~1644 source files  
-**Audit Date:** 2026-12-04  
+**Project:** MPD (Music Player Daemon) v0.26.x
+**Commit:** 90d822c63 (Stage 5: Windows compatibility)
+**Language:** C++17, ~84k lines, ~1644 source files
+**Audit Date:** 2026-12-04
+**Status re-verified against the working tree:** 2026-12-06 (see
+«Current Status» below — the item bodies here are the original audit record
+and were not rewritten)
 
 ---
 
 ## Summary
 
 Audited 50+ key files across decoder, output, player, PCM, event, filter, input, and utility subsystems. Found **8 critical** (potential UB / leaks), **12 performance** (excess allocations, suboptimal containers, cache-unfriendly patterns), and **11 code-quality** issues (raw pointers at API boundaries, C-style casts, non-idiomatic C++). The codebase is generally well-structured with good use of RAII and modern C++ features (span, intrusive containers, unique_ptr), but several legacy C patterns persist in the decoder hot path, tag system, and queue management.
+
+---
+
+## Current Status (re-verified 2026-12-06)
+
+Each line was checked in the working tree, not from memory.
+
+### Fixed
+
+| ID | Commit | Evidence in the tree |
+|----|--------|----------------------|
+| C1 | `3fd858d7f` | `AllocatedArray<long>` / `AllocatedArray<mad_timer_t>` — `MadDecoderPlugin.cxx:124-125,189` |
+| C2 | `3fd858d7f` | `AllocatedArray<int16_t> stereo[CHANNELS]` — `ShineEncoderPlugin.cxx:32,41` |
+| C3, Q2 | `3fd858d7f` | `std::vector<int> peaks` — `Normalizer.hxx:23,31` (no manual `delete[]`) |
+| C4 | `3fd858d7f` | no `new TagItem` anywhere in `src/tag/`; `TagItems::Create()` — `Builder.cxx:122` |
+| C5 | `3fd858d7f` | no `new char[` in `IcyMetaDataParser.cxx` (string_view/std::string) |
+| C6 | `3fd858d7f` | `std::vector<Item> items` / `std::vector<unsigned> order` — `Queue.hxx:110,113`; `std::vector<int> data` — `IdTable.hxx:45` |
+| C7 | `3fd858d7f` | `av_free(buffer)` on the `avio_alloc_context()` failure path — `FfmpegIo.cxx:105-106` |
+| P2 | `204812abe` | `std::unordered_set` in the plugin registry API — `DecoderPlugin.hxx:44,49`, `InputPlugin.hxx:13` |
+| P8 | `204812abe` | `std::atomic<unsigned> size` — `MusicPipe.hxx:28`, lock-free `GetSize()` |
+| P11 | `204812abe` | `std::vector<ISongFilterPtr> items` — `AndSongFilter.hxx:15` |
+| Q7 | `204812abe` | function-local static with a lambda initialiser — `FfmpegDecoderPlugin.cxx:800-812` |
+
+### Still open
+
+| ID | Verified current state |
+|----|------------------------|
+| C8 / Q4 | `PreparedEncoder *(*init)(const ConfigBlock &)` — `EncoderPlugin.hxx:16`, `Configured.hxx:20`; 16 plugins still `return new …` |
+| P1 | 16 files still use `std::list`, incl. the audio path: `httpd/HttpdClient.hxx:44`, `snapcast/Chunk.hxx` |
+| P3 | `std::map` in `Permission.cxx:42`, `Count.cxx:27`, `CompositeStorage.hxx:35` |
+| P4 | `std::string{uri}.c_str()` — `decoder/Thread.cxx:95,288`; `LoadChain.cxx:25` |
+| P5 | single `Mutex mutex` — `event/Loop.hxx:78` |
+| P6 | `MAX_SIZE` eviction only, no per-item size cap — `RemoteTagCache.cxx:95` |
+| P7 | 3× `sprintf` — `pcm/AudioFormat.cxx:39,46,49` |
+| P9 | wrapper allocation per filter — `filter/LoadChain.cxx:14-25` |
+| P10 | `class PlaylistVector : protected std::list<PlaylistInfo>` — `PlaylistVector.hxx:12` (the item body below says "publicly"; it is `protected`) |
+| P12 | zero `thread_local` in `src/` |
+| Q1 | `*(AvioStream *)opaque` — `FfmpegIo.cxx:76,84`; `(unsigned char *)av_malloc(…)` — `:93`; `(AFvirtualfile *)malloc(…)` — `AudiofileDecoderPlugin.cxx:117`; `(unsigned char *)dest` — `LameEncoderPlugin.cxx:171,191` |
+| Q3 | 103 files still `#include <string.h>` |
+| Q5 | `sscanf` — `system/KernelVersion.cxx:19` |
+| Q6 | `strcpy(dest, src)` — `util/StringAPI.hxx:100` |
+| Q8 | `new PathTraitsFS::value_type[l + 3]` — `fs/DirectoryReader.hxx:28` |
+| Q9 | `new unsigned char[comments_size]` — `OpusEncoderPlugin.cxx:334` |
+| Q10 | thread-safety contracts still under-documented |
+| Q11 | cross-call iterators over a local `std::set` — `CompositeStorage.cxx:25-26` |
+
+### Raw `new[]` the audit missed
+
+Same class of problem as C1–C6/Q8/Q9, found while re-verifying; none of these
+is listed above:
+
+- `src/output/plugins/AlsaOutputPlugin.cxx:590` — `silence = new std::byte[…]`
+- `src/lib/alsa/PeriodBuffer.hxx:43` — `buffer = new std::byte[capacity + frame_size - 1]`
+- `src/encoder/plugins/OpusEncoderPlugin.cxx:144` — `buffer(new std::byte[buffer_size])`
+  (the audit listed only `:334` = Q9)
+- `src/decoder/plugins/OpusDecoderPlugin.cxx:230` — `output_buffer = new opus_int16[…]`
+
+### Testing caveat
+
+None of the fixes above was validated by unit tests: `test/` is not part of
+the build (see STAGE3-PLAN.md). Validation was compile + runtime smoke tests +
+one ASAN run of the queue/memory changes.
 
 ---
 
@@ -311,6 +376,10 @@ Maintains iterators across function calls (stored as member). This is fragile �
 
 ## Recommendations
 
+> **Status as of 2026-12-06:** Priority 1 is fully done (`3fd858d7f`). In
+> Priority 2, P2/P8/P11 are done (`204812abe`), P1 is open. Priority 3 is
+> open in full. The effort estimates below are the original ones.
+
 ### Priority 1 (Fix Now — UB / Leak Risk)
 
 | ID | Action | Est. Effort |
@@ -365,6 +434,13 @@ Maintains iterators across function calls (stored as member). This is fragile �
 
 ## Memory Analysis (Added 2026-12-05)
 
+> **⚠️ Superseded 2026-12-06.** The numbers in "Problem" and "Root Cause"
+> below are projections that were never measured and did not survive
+> measurement: RSS at idle was 41.8 MiB (not 200-300 MB), and the gap was not
+> malloc fragmentation but lifecycle — the database and the queue kept
+> everything loaded forever. See "Measured impact" at the end of this section.
+> Kept verbatim as the record of what was assumed at the time.
+
 ### Problem
 With 65,000 tracks in the database and playlist, MPD consumes 200-300 MB RSS.
 The theoretical minimum for the data structures is ~37 MB:
@@ -395,22 +471,80 @@ just bumps the array's refcount — no allocation, no pool lock, no per-item ops
 - Eliminates 650k+ `tag_pool_dup_item()` calls with mutex contention
 - Saves ~5 MB (one shared array instead of per-copy duplicates)
 
-#### 2. Arena Allocator for TagPool (`src/tag/Arena.hxx`)
-**Before:** Each unique tag string allocated via `malloc()` (through `NewVarSize`).
-**After:** Allocations served from 1 MB bump-pointer arena blocks.
-- Eliminates 100K+ individual mallocs → a few large blocks
-- No per-allocation metadata overhead (~1.5 MB saved)
-- No fragmentation — allocations are sequential, no gaps
-- Better cache locality — TagPoolItems are adjacent in memory
+#### 2. ~~Arena Allocator for TagPool (`src/tag/Arena.hxx`)~~ — **REVERTED**
+
+**Status: this "fix" never worked and has been deleted** (commit `b68d9d857`).
+`TagPoolArena` was not called from anywhere: `src/tag/Pool.cxx` allocated every
+item through `std::malloc` (`:75`) and freed it with `std::free` (`:138`), so
+the arena was dead code from the day it was added. `src/tag/Arena.hxx` is
+gone; `grep -i arena src/tag/` now returns nothing.
+
+The claims below ("eliminates 100K+ individual mallocs", "no per-allocation
+metadata overhead", "better cache locality") were **estimates that were never
+measured, and the mechanism they describe did not run**. The real tag-side win
+is item 1 (shared `TagItems`), which is genuinely wired:
+`Directory.cxx:352`, `Builder.cxx:122`, `Tag.hxx:39`.
+
+Actual arenas in the tree live elsewhere and were added later, after
+measuring: `src/song/SongArena.{hxx,cxx}` (bump allocator for `DetachedSong`
+in 2 MiB mmap blocks) and `src/util/UriPool.{hxx,cxx}` (URI interning over one
+`PROT_NONE | MAP_NORESERVE` reservation).
 
 #### 3. `malloc_trim(0)` After DB Load (`SimpleDatabasePlugin.cxx`)
 - Returns unused glibc arena pages to the OS
-- Can reclaim 50-100 MB after database loading
 
-### Expected Impact
-- RSS reduction from 200-300 MB to ~40-80 MB (est. 60-75% reduction)
-- Reduced allocation count: 230K+ mallocs → a dozen arena blocks
-- No functional changes — all APIs and on-disk format remain compatible
+#### 4. Changes made after this report, on measured evidence (2026-12-06)
+
+The "200-300 MB" figure below never reproduced; see "Measured impact". The
+work that actually moved RSS targeted the lifetime of memory rather than the
+allocator:
+
+- `low_memory` + `idle_unload_timeout` in the `simple` database plugin —
+  the DB is read on first access and dropped from memory after N idle seconds
+- `lazy_queue` + `max_loaded_songs` — the queue stores URIs and loads
+  `DetachedSong` on demand (`Queue::Get()`), capped by `EvictExcess()`
+- `Queue::EvictExcess()` evicts from the **end** of the queue and is followed
+  by `malloc_trim(0)`, so the freed pages actually leave the process
+  (`ff28ba1e3`, `0a7564455`)
+- `SongArena` — `DetachedSong` objects come from 2 MiB mmap blocks released
+  with `munmap`; ownership lives in `DetachedSong::Destroy()`, so
+  `Queue::Item` no longer carries an arena pointer (48 → 40 bytes,
+  `98978296e`, `7cb00314e`, `16587b6a2`)
+- `UriPool` v2 — one `PROT_NONE | MAP_NORESERVE` reservation grown in 256 KiB
+  commits plus a flat open-addressed table, replacing
+  `deque<string>` + `unordered_map` (`a4b8655ea`); `Clear()` is one `munmap`
+- Directory-level shared tag prefix (`ExtractCommonTagsRecursive`,
+  `ebd16f966`)
+
+### Measured impact (replaces "Expected Impact")
+
+Real library — 64230 files, 52727 database entries; `VmRSS` summed from
+`/proc/PID/smaps`, no profiler attached; `low_memory` +
+`idle_unload_timeout` + `lazy_queue`:
+
+| Point | RSS |
+|-------|-----|
+| After startup, DB untouched | 7.3 MiB |
+| First database access | 45.3 MiB |
+| Peak while reading tags of the whole queue | 55.9 MiB |
+| **Idle, DB unloaded** | **19.5 MiB** (was 41.8 MiB before this series) |
+| After a reload | 19.5 MiB |
+
+Heap in use after unload: 32.7 → 2.6 MiB. Idle segments: 9.8 MiB of anonymous
+mmap (the `UriPool` reservation) + 7.0 MiB file-backed + 2.6 MiB heap.
+
+The peak barely moved (57.0 → 55.9 MiB) — expected: the win is that live data
+is not held while nothing is happening, not that live data got smaller.
+"200-300 MB → ~40-80 MB" and "230K+ mallocs → a dozen arena blocks" were
+projections and should not be quoted as results.
+
+Note on measurement: `mallinfo2().hblkhd` is useless here — glibc reserves
+~128 MiB of per-thread arena while keeping ~2.5 MiB of it resident.
+
+ASAN run (2500 songs; load, full tag read with eviction, move, shuffle,
+random, delete, crop, clear + `UriPool::Clear()`, two unload/reload cycles,
+SIGTERM): no sanitizer reports. Not covered by unit tests — `test/` is not in
+the build.
 
 ### Files Changed
 | File | Change |
@@ -419,11 +553,18 @@ just bumps the array's refcount — no allocation, no pool lock, no per-item ops
 | `src/tag/Tag.cxx` | Updated copy/destroy for shared items |
 | `src/tag/Builder.cxx` | Updated Commit() to use `TagItems::Create()` |
 | `src/tag/Items.hxx` | **NEW** — refcounted `TagItems` struct with flexible array |
-| `src/tag/Arena.hxx` | **NEW** — bump-pointer arena allocator for tag pool |
-| `src/tag/Pool.cxx` | Use arena for allocations; skip free() on refcount 0 |
+| ~~`src/tag/Arena.hxx`~~ | ~~NEW — bump-pointer arena allocator for tag pool~~ — added in `8ff463c3e`, **deleted as dead code in `b68d9d857`** |
+| ~~`src/tag/Pool.cxx`~~ | ~~Use arena for allocations~~ — the arena was never called; `Pool.cxx:75` allocates with `std::malloc` again |
 | `src/db/plugins/simple/SimpleDatabasePlugin.cxx` | Added `malloc_trim(0)` after DB load |
 
 ### Future Work
-- Link with **jemalloc** for additional 20-30% RSS reduction (available in nixpkgs)
-- Replace `std::list` with ring buffer in audio output path (httpd, snapcast)
-- Make `MusicPipe::size` atomic to reduce lock contention
+- Link with **jemalloc** (`pkgs.jemalloc`) — still open, though the payoff is
+  now small: with the database unloaded the heap holds 2.6 MiB
+- Replace `std::list` with a ring buffer in the audio output path (httpd,
+  snapcast) — P1, still open
+- Give `SongArena` a free list: 64 surviving objects currently pin a whole
+  2 MiB block and keep it from `munmap`
+- `ScheduleQueueEviction()` is not called when a command ends in
+  `KILL`/`FINISH`/`CLOSE` (`src/client/Read.cxx`), so such a command can leave
+  the queue fully loaded
+- Make `MusicPipe::size` atomic — **done** in `204812abe`, see Current Status
