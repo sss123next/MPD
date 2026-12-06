@@ -341,6 +341,42 @@ target_link_libraries(test-song PRIVATE
 )
 add_test(NAME test-song COMMAND test-song)
 
+# ---- queue: порядок и приоритеты в очереди ----
+#
+# Мезон-эталон (test/meson.build до 174a842fc, запись test_queue) собирал
+# один исполняемый из test_queue_priority.cxx, TestIdTable.cxx и
+# ../src/queue/Queue.cxx с зависимостями util и gtest.  Queue.cxx компилился
+# в тест потому, что библиотеки queue нет ни там, ни здесь (src/queue/*.cxx
+# перечислены прямо в src/CMakeLists.txt) — повторяем эталон.
+#
+# Отличия от эталона, оба сознательные:
+#   * эталон подменял Tag::Tag(const Tag &)/Tag::Clear()/DetachedSong::operator
+#     LightSong() своими заглушками, потому что не линковал ни song, ни tag.
+#     Здесь линкуются настоящие библиотеки: подменный Tag означал, что
+#     переполнение строки или порча тегов в Queue::Item этот сьют бы не
+#     заметили;
+#   * Queue.cxx зовёт DatabaseDetachSong() в Queue::LoadLazy.  Эта ссылка
+#     реальна: ENABLE_DATABASE — option() со значением ON по умолчанию, так
+#     что #ifdef вокруг LoadLazy открыт (мерялось: без библиотеки линковка
+#     даёт undefined reference к DatabaseDetachSong).  Поэтому здесь
+#     прилинкован db_glue — тот таргет, которому принадлежит
+#     src/db/DatabaseSong.cxx (таргета `db` нет: есть db_api и db_glue, а при
+#     ENABLE_DATABASE=OFF db_glue — INTERFACE-заглушка).  Мезон-эталон этой
+#     ссылки не знал: в src/queue/Queue.cxx ревизии 174a842fc^ нет ни
+#     LoadLazy, ни uri_pool (мерялось grep'ом: 0 против 5 в текущем) —
+#     ленивая загрузка и интернинг URI появились уже в этом форке, а опция
+#     database в мезоне и тогда была включена по умолчанию.
+add_executable(test-queue doctest_main.cxx
+  queue/TestQueuePriority.cxx
+  queue/TestIdTable.cxx
+  ${CMAKE_SOURCE_DIR}/src/queue/Queue.cxx
+)
+target_link_libraries(test-queue PRIVATE
+  song tag log util db_glue
+  doctest::doctest trompeloeil::trompeloeil
+)
+add_test(NAME test-queue COMMAND test-queue)
+
 # ---- protocol: живой протокол ----
 #
 # Область новая: в meson-этлоне живых сьютов не было (он проверял только
@@ -352,9 +388,9 @@ add_test(NAME test-song COMMAND test-song)
 # add_test здесь условный, и это не случайность: без MPD_TEST_MPD сьют
 # пропускает каждый кейс, а ctest показал бы «Passed» на пустом прогоне.
 # Незарегистрированный тест так не соврёт.  Счётчик по этой мере честный:
-# grep -c '^[[:space:]]*add_test(NAME' даёт 13 — столько сьютов в наборе, а
-# зарегистрированных в конфигурации без MPD_TEST_MPD — 12 (мерялось:
-# «100% tests passed out of 12»).
+# grep -c '^[[:space:]]*add_test(NAME' даёт 14 — столько сьютов в наборе, а
+# зарегистрированных в конфигурации без MPD_TEST_MPD — 13 (мерялось:
+# «100% tests passed out of 13»).
 #
 # Значение окружения читается на этапе конфигурации, поэтому в ctest сьют
 # попадает только если MPD_TEST_MPD была задана ещё до cmake.  Запускать его
