@@ -36,6 +36,13 @@ HttpdOutput::HttpdOutput(EventLoop &_loop, const ConfigBlock &block)
 	 website(block.GetBlockValue("website", "Set website in config")),
 	 clients_max(block.GetBlockValue("max_clients", 0U))
 {
+	/* DSCP is an IP-only concept: ServerSocket::SetDscpClass() exists only
+	 * with HAVE_TCP, and so does ParseDscpClass() -- DscpParser.cxx is not
+	 * even compiled without TCP.  Upstream leaves this call unguarded and
+	 * therefore cannot build "httpd" with tcp=false; the plugin itself does
+	 * work without TCP (bind_to_address may name a local socket), so guard
+	 * the parameter instead of dropping the whole plugin. */
+#ifdef HAVE_TCP
 	if (const auto *p = block.GetBlockParam("dscp_class"))
 		p->With([this](const char *s){
 			const int value = ParseDscpClass(s);
@@ -44,6 +51,7 @@ HttpdOutput::HttpdOutput(EventLoop &_loop, const ConfigBlock &block)
 
 			ServerSocket::SetDscpClass(value);
 		});
+#endif
 
 	/* set up bind_to_address */
 

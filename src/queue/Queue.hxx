@@ -184,6 +184,20 @@ struct Queue {
 	Queue(const Queue &) = delete;
 	Queue &operator=(const Queue &) = delete;
 
+	/**
+	 * Enable URI string interning.  When set, Append() stores
+	 * a #string_view into the pool instead of duplicating the
+	 * URI string.  The pool must outlive this queue.
+	 *
+	 * Deliberately outside #ifdef ENABLE_DATABASE: UriPool and the
+	 * #uri_pool member do not touch the database, and Partition owns
+	 * its pool unconditionally (src/Partition.hxx), so both call sites
+	 * in src/Partition.cxx are unconditional too.
+	 */
+	void SetUriPool(UriPool &pool) noexcept {
+		uri_pool = &pool;
+	}
+
 #ifdef ENABLE_DATABASE
 	/**
 	 * Enable lazy loading mode.  In this mode, songs are not
@@ -201,15 +215,6 @@ struct Queue {
 		max_loaded = _max_loaded;
 		lazy_db = &db;
 		lazy_storage = &storage;
-	}
-
-	/**
-	 * Enable URI string interning.  When set, Append() stores
-	 * a #string_view into the pool instead of duplicating the
-	 * URI string.  The pool must outlive this queue.
-	 */
-	void SetUriPool(UriPool &pool) noexcept {
-		uri_pool = &pool;
 	}
 #endif
 

@@ -18,18 +18,21 @@
 - ✅ Перенести компиляторные флаги и линковку
 - ✅ Обеспечить сборку (cmake + ninja, ~490+ объектных файлов)
 - ✅ Проверить: cmake сборка работает
-- ⬜ `test/CMakeLists.txt` — не создан. Корневой `add_subdirectory(test)`
-  (строка 629) под `BUILD_TESTING` падает с «does not contain a
-  CMakeLists.txt file»: 129 файлов из `test/` не собираются и не запускаются,
-  включая собственные `test_lazy_queue.cxx` и `test_queue_priority.cxx`
-- ⬜ `test/fuzzer/CMakeLists.txt` — не создан; опция `BUILD_FUZZER`
-  объявлена (строка 40), но `-DBUILD_FUZZER=ON` падает на
-  `add_subdirectory(test/fuzzer)` (строка 634)
+- ⬜ `test/CMakeLists.txt` — не создан **по решению**, и это не недосмотр
+  переноса: старый набор (`test/`, 129 файлов) не будем воспроизводить как есть,
+  его предполагается переписать.  Пока это выглядит так: корневой
+  `add_subdirectory(test)` (`CMakeLists.txt:746`) под `BUILD_TESTING` роняет
+  конфигурацию целиком («CMakeLists.txt file not found»), а не просто ничего не
+  прогоняет; не собираются и собственные `test_lazy_queue.cxx` с
+  `test_queue_priority.cxx`
+- ⬜ `test/fuzzer/CMakeLists.txt` — не создан там же; опция `BUILD_FUZZER`
+  объявлена (`CMakeLists.txt:40`), но `-DBUILD_FUZZER=ON` падает на
+  `add_subdirectory(test/fuzzer)` (`CMakeLists.txt:751`)
 - ⬜ `systemd/CMakeLists.txt` — не создан: `-DENABLE_SYSTEMD=ON` падает на
-  `add_subdirectory(systemd)` (строка 644), юниты не устанавливаются
-- ⬜ `win32/CMakeLists.txt` — не создан; в `CMakeLists.txt:611-614` пустой
-  блок `if(IS_WINDOWS)` с комментарием «Will be done in win32/» — ресурс с
-  иконкой и версией exe не генерируется
+  `add_subdirectory(systemd)` (`CMakeLists.txt:761`), юниты не устанавливаются
+- ⬜ `win32/CMakeLists.txt` — не создан; пустые блоки с комментарием
+  «Will be done in win32/» остались в `CMakeLists.txt:730` и
+  `src/CMakeLists.txt:257` — ресурс с иконкой и версией exe не генерируется
 - ⬜ Верификация `ninja -C build test` из этого плана невозможна
 
 ## Этап 4: Удаление ✅
@@ -379,11 +382,12 @@ file-backed + 2.6 МиБ куча.
   переведены на `IS_ANDROID` в `78107a786` (переменной `ANDROID` в CMake не
   бывает), но NDK-тулчейна локально нет, так что этап закрыт только на уровне
   исходников
-- Юнит-тесты (`test/`, 129 файлов) не перенесены, и это не «просто не
-  запускаются»: корневой `CMakeLists.txt:726-728` зовёт `add_subdirectory(test)`,
-  своего `CMakeLists.txt` в `test/` нет, поэтому `-DBUILD_TESTING=ON` падает на
-  конфигурировании («CMakeLists.txt file not found»).  `test/fuzzer/` и
-  `BUILD_FUZZER` — то же самое (см. ⬜ этапа 2)
+- Юнит-тесты (`test/`, 129 файлов) не перенесены **по решению**: набор будем
+  переписывать, а не тащить как есть.  Формально это всё же дырка, и не
+  «просто не запускаются»: корневой `CMakeLists.txt:744-747` зовёт
+  `add_subdirectory(test)`, своего `CMakeLists.txt` в `test/` нет, поэтому
+  `-DBUILD_TESTING=ON` падает на конфигурировании («CMakeLists.txt file not
+  found»).  `test/fuzzer/` и `BUILD_FUZZER` — то же самое (см. ⬜ этапа 3)
 - Linux-сборка в CI отсутствует: из workflow'ов существует только
   `.github/workflows/release-windows.yml`
 - Локальные коммиты не запушены в `origin/master` (счётчик здесь не указываем —

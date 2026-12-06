@@ -340,6 +340,18 @@ else()
   set(ENABLE_INOTIFY_ACTUAL FALSE)
 endif()
 
+# config.h читает #cmakedefine ENABLE_INOTIFY, т.е. опцию, а не результат:
+# исходные списки (src/event/CMakeLists.txt:29, src/db/CMakeLists.txt:51)
+# гейтятся ENABLE_INOTIFY_ACTUAL, а макрос оставался истинным и при
+# -DENABLE_DATABASE=OFF — meson же считает
+#   enable_inotify = get_option('inotify') and is_linux and enable_database
+# и именно это кладёт в config.h.  Без этого соответствия mpd --version
+# врал: в конфигурации без базы он печатал «inotify», хотя
+# InotifyEvent.cxx/InotifyManager.cxx не компилировались.  #cmakedefine не
+# умеет смотреть в переменную под другим именем, поэтому имя подставляется
+# здесь (тот же приём, что set(HAVE_TCP ${ENABLE_TCP}) в src/net).
+set(ENABLE_INOTIFY ${ENABLE_INOTIFY_ACTUAL})
+
 # ---- Version.h generation ----
 set(SYSTEM_CONFIG_FILE_LOCATION "${CMAKE_INSTALL_SYSCONFDIR}/mpd.conf")
 set(VERSION_H_CONTENT
@@ -380,6 +392,12 @@ configure_file(
 )
 
 # ---- Global config.h ----
+# Внимание: этот список сейчас никуда не подставлен (config.h рождается
+# configure_file() ниже из config.h.cmake).  В текущем виде он и не должен
+# подключаться: HAVE_X=${HAVE_X} при ненайденной функции разворачивается в
+# -DHAVE_X= или -DHAVE_X=FALSE, а это по-прежнему #define — #ifdef HAVE_X
+# остался бы истинным.  Если список оживлять, то только по инварианту
+# «тело 1, выключенное не определяется вовсе», как в mpd_find_package.
 set(CONFIG_H_DEFINES
   "PACKAGE=\"mpd\""
   "PACKAGE_NAME=\"mpd\""

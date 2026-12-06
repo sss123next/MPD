@@ -67,6 +67,14 @@ Queue::LoadLazy(unsigned position) const noexcept
 	}
 }
 
+#endif
+
+/* EvictExcess() is deliberately outside #ifdef ENABLE_DATABASE above: it
+ * reads max_loaded and DetachedSong::Destroy() only, no database or storage,
+ * while its declaration (src/queue/Queue.hxx) and both call sites
+ * (src/Partition.cxx) are unconditional.  Without a lazy loader max_loaded
+ * stays 0 and the function returns on its first line.
+ */
 void
 Queue::EvictExcess(std::span<const unsigned> protect) noexcept
 {
@@ -114,8 +122,6 @@ Queue::EvictExcess(std::span<const unsigned> protect) noexcept
 		--count;
 	}
 }
-
-#endif
 
 LightSong
 Queue::GetLight(unsigned position) const noexcept

@@ -281,6 +281,19 @@ mpd_add_compile_flags(mpd)
 # Link all module libraries
 # Use --start-group/--end-group around all static libs to handle
 # circular references between output_plugins and encoder libs.
+#
+# db_plugins/storage_* собраны в MPD_DATABASE_LIBS и подставляются в группу
+# ниже только при ENABLE_DATABASE, потому что meson при enable_database: false
+# эти цели не заводит вовсе (src/storage/meson.build вызывается из-под
+# if enable_database, в src/db/meson.build стоит subdir_done() сразу после
+# db_api), а CMake не знает имён несозданных целей и превращает их в
+# -ldb_plugins — линковка падает.  db_glue и db_api остаются безусловно: db_api
+# meson строит всегда, а db_glue при выключенной базе это INTERFACE-цель,
+# ссылающаяся на db_api (наш src/db/CMakeLists.txt делает ровно так же).
+if(ENABLE_DATABASE)
+  set(MPD_DATABASE_LIBS db_plugins storage_glue storage_api storage_plugins)
+endif()
+
 target_link_libraries(mpd PRIVATE
   -Wl,--start-group
   cmdline
@@ -318,10 +331,7 @@ target_link_libraries(mpd PRIVATE
   playlist_plugins
   db_glue
   db_api
-  db_plugins
-  storage_glue
-  storage_api
-  storage_plugins
+  ${MPD_DATABASE_LIBS}
   song
   tag
   time
