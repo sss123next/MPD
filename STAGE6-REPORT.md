@@ -46,6 +46,11 @@ Each line was checked in the working tree, not from memory.
 | C8 / Q4 | `a2b996c9d` | `std::unique_ptr<PreparedEncoder> (*init)(const ConfigBlock &)` — `EncoderPlugin.hxx:18`, `CreateConfiguredEncoder` — `Configured.hxx:22`, `PreparedEncoder::Open` → `std::unique_ptr<Encoder>` — `EncoderInterface.hxx:110`; no `return new` left in `src/encoder/`; the four callers hold `std::unique_ptr<Encoder>` |
 | Q6 | `189b2195a` | `UnsafeCopyString`/`UnsafeCopyStringP` deleted — the last `strcpy()` in `src/`, `grep -rn strcpy src/` now empty; landed as a stand-alone commit because `util/StringAPI.hxx` is included by nearly every TU (162/162 targets in `build/`, 157 TU recompiled in `build-full/`) |
 | C8 (output half) | `4a0fc25f3` | `std::unique_ptr<AudioOutput> (*init)(EventLoop &, const ConfigBlock &)` — `output/OutputPlugin.hxx:41`, `ao_plugin_init()` — same file `:62`; all 26 output factories return `std::unique_ptr<AudioOutput>(new …)`; the four hand-rolled `Timer *` members are `std::optional<Timer>` — `plugins/NullOutputPlugin.cxx:13`, `plugins/FifoOutputPlugin.cxx:31`, `plugins/httpd/HttpdInternal.hxx:84`, `plugins/snapcast/Internal.hxx:74` |
+| V5 (rest) | `d8aa79853` | the libvorbis probe is derived from the names that actually exist — `if(ENABLE_VORBIS_DECODER OR ENABLE_VORBISENC) set(ENABLE_VORBIS ON)`, and a miss sets both back to `OFF`; `flake.nix` no longer passes `-DENABLE_VORBIS=ON` |
+| V6 B | `51e01e25d` | `LockUmountSteal()` is gone (`grep -rn LockUmountSteal src/` empty); `Unmount()` closes and `reset()`s `mounted_database` inside its own `ScopeDatabaseLock` — `SimpleDatabasePlugin.cxx:670-688` |
+| V6 C | `8357e91b9` | `TouchAccess()` schedules an `InjectEvent` — `SimpleDatabasePlugin.hxx:148-153`; the `CoarseTimerEvent::Schedule()` call lives in `OnTouchAccess()` (`:159`), on the loop that owns the timer |
+| D1 | `b0b502f61` | a failed lazy load discards the tree only while `!updating`, and under `db_mutex` — `SimpleDatabasePlugin.cxx:308-311`; sanitizer report before and clean run after, both under «V7» |
+| D2 | `cadde02bd` | `Open()` runs `Check()` before `delete root` — `SimpleDatabasePlugin.cxx:209-217`; SIGABRT before, orderly startup failure after, under «V8» |
 
 ### Still open
 
@@ -57,7 +62,7 @@ Each line was checked in the working tree, not from memory.
 | Q10 | thread-safety contracts still under-documented |
 | Q11 | cross-call iterators over a local `std::set` — `CompositeStorage.cxx:25-26` |
 | P1 (rest) | 5 `std::list` sites left on purpose: `Instance.hxx:132` (`partitions`, referenced by clients), `event/ServerSocket.hxx:25` (`AddAddress()` returns a reference to an element), `db/update/Queue.hxx:43` + `InotifyQueue.hxx:17` (FIFO with `erase(i)` in the middle, size in the tens), `sticker/Database.{cxx,hxx}` + `CleanupService.cxx:63` (`list::splice`) |
-| V6 (rest) | three locking gaps recorded under «V6» and left unfixed on purpose: `Directory::~Directory()` frees `mounted_database` outside db_mutex, `LockUmountSteal()` lets the stolen `DatabasePtr` die after its lock is released, `TouchAccess()` schedules a `CoarseTimerEvent` from a client thread |
+| V6 (residue) | `db/update/Service.cxx:72,83` and `:195,199` dereference `lr.directory` / `mounted_database` after their `ScopeDatabaseLock` block (`:68`, `:191`).  Not fixed: it is unreachable while `CancelMount()` joins the update thread before a mount can disappear, and `db/DatabaseLock.hxx` already states the contract («Obtain the global database lock.  This is needed before dereferencing a #song or #directory»).  There is still no end-to-end mount/unmount test either — `local_storage_plugin` has no `create_uri` and `flake.nix` sets `ENABLE_WEBDAV FALSE`, so no plugin in these trees can mount anything |
 
 ### Declined / not applied (analysed 2026-12-06)
 
@@ -395,17 +400,25 @@ OFF-regression for all three: `build/`, `build-full/` and `build-asan/` rebuilt,
 symbols for the vorbis / mikmod / modplug decoders plus `bz2_archive_plugin` and
 `shine_encoder_plugin` are each exactly 1.
 
-Gap this work found and deliberately left open: `ENABLE_VORBIS_DECODER` is a bare
-`option()` (`CMakeLists.txt:108`) with no detector of its own.  libvorbis itself is
-found by `mpd_find_package(VORBIS vorbis)` (`:426`), whose
+Gap this work found and left open, closed afterwards in `d8aa79853`:
+`ENABLE_VORBIS_DECODER` was a bare `option()` (`CMakeLists.txt:108`) with no
+detector of its own.  Libvorbis is probed under a *different* name —
+`mpd_find_package(VORBIS vorbis)` (`:426`) keys on `ENABLE_VORBIS`, a variable no
+`option()` declares and no source reads, because the two users of the library call
+themselves `ENABLE_VORBIS_DECODER` and `ENABLE_VORBISENC`.  Its
 `add_compile_definitions(ENABLE_VORBIS_DECODER)` cannot reach
-`decoder/Features.h.cmake` — `#cmakedefine` reads CMake variables, not compiler
-command lines — and there is no `option(ENABLE_VORBIS_DECODER)`-shaped
-self-disable either.  Inside the flake the pairing holds because `flake.nix:198`
-turns the option on and libvorbis is in the build inputs; a bare
-`-DENABLE_VORBIS_DECODER=ON` outside it would compile the decoder and link it
-against nothing.  Wiring that option to the libvorbis probe is a separate change
-from the tremor gate, which only rejects the conflicting pair explicitly.
+`decoder/Features.h.cmake` either — `#cmakedefine` reads CMake variables, not
+compiler command lines — and nothing was shaped like a self-disable of the option
+that is actually asked for.  Inside the flake the pairing held only because
+`flake.nix` passed `-DENABLE_VORBIS=ON`; a bare `-DENABLE_VORBIS_DECODER=ON`
+outside it compiled the decoder against empty `VORBIS_LIBRARIES`.  The fix derives
+the probe from the names that exist (`if(ENABLE_VORBIS_DECODER OR ENABLE_VORBISENC)
+set(ENABLE_VORBIS ON)`) and propagates a miss back to both, and the flake's
+`-DENABLE_VORBIS=ON` is gone.  All three branches were configured and built:
+request + libvorbis (decoder in the link line, and `vorbis: Xiph.Org libVorbis
+1.3.7` in the runtime banner of the resulting binary), request without libvorbis
+(both options forced off, no `vorbis` string left in `build.ninja`), no request
+(behaves as before).
 
 ### V6. `Unload()` destroyed the tree with no lock at all — **fixed**
 
@@ -437,20 +450,150 @@ timer with ~1 s granularity.  This is a lock-discipline fix argued from the thre
 topology; after it, the same 24000-track harness ran 8 iterations with 5 unloads
 going through `UnloadLocked()`, no sanitizer report, clean `SIGTERM`.
 
-Read in the same pass and **not** fixed, each outside what this pass was asked to
-change:
+Read in the same pass and reported as unfixed.  All three were dealt with in the
+follow-up, and one of them turned out not to be a race at all:
 
-- `Directory::~Directory()` (`Directory.cxx:42`) destroys `mounted_database`
-  without db_mutex on the `Close()`/destructor path, while
-  `db/update/Service.cxx:68,191` lock around the very same `LookupDirectory` — the
-  codebase itself states that mount teardown belongs under the lock.
-- `SimpleDatabase::LockUmountSteal()` (`SimpleDatabasePlugin.cxx:595-607`) returns
-  a `DatabasePtr` whose destructor runs after its `ScopeDatabaseLock` is released,
-  so the last `delete` of the stolen tree happens unlocked.
-- `TouchAccess()` calls `CoarseTimerEvent::Schedule()` from whichever client
-  thread touched the database last, which `CoarseTimerEvent.hxx` forbids in its own
-  header («all methods must be called from the thread that runs the #EventLoop»).
-  It is also why the deadline is not recomputed while the loop sleeps.
+- **`LockUmountSteal()` — fixed in `51e01e25d`.**  It returned a `DatabasePtr`
+  whose destructor ran after its `ScopeDatabaseLock` was released, so the last
+  `delete` of the stolen tree happened unlocked.  The method is gone; `Unmount()`
+  (`SimpleDatabasePlugin.cxx:670-688`) closes and `reset()`s `mounted_database`
+  while it still holds the lock, which is where that tree was always meant to die.
+- **`TouchAccess()` — fixed in `8357e91b9`.**  It called
+  `CoarseTimerEvent::Schedule()` from whichever client thread last touched the
+  database, which `CoarseTimerEvent.hxx` forbids in its own header («all methods
+  must be called from the thread that runs the #EventLoop»), and it is also why the
+  deadline was not recomputed while the loop slept.  It now schedules an
+  `InjectEvent` (`SimpleDatabasePlugin.hxx:148-153`) and `OnTouchAccess()` (`:159`)
+  re-arms the timer on the loop that owns it, re-checking `updating` because an
+  update may have started while the injection was in flight.
+- **`Directory::~Directory()` — not a race, and saying so is part of the result.**
+  It does destroy `mounted_database` outside db_mutex, and
+  `db/update/Service.cxx:68,191` do lock around the very same `LookupDirectory`,
+  which is what made this read as a gap.  But when that destructor runs the
+  instance is unreachable: the `Directory` mounting it is itself being destroyed,
+  and `Close()` asserts `borrowed_song_count == 0`.  A client crossing a mount
+  point stands in the mounted tree **under** db_mutex — `Directory::Walk()` drops
+  the lock only because the mounted `SimpleDatabase::Visit()` acquires it again,
+  and `WalkMount()` (`Mount.cxx:51-88`) locks nothing at all.  What does read the
+  tree outside the lock is the caller: `db/update/Service.cxx:72,83` and `:195,199`
+  dereference `lr.directory` / `mounted_database` after their lock block.  That is
+  unreachable while `CancelMount()` joins the update thread, it is recorded under
+  «Still open», and it is precisely the contract `db/DatabaseLock.hxx` states in
+  words: «Obtain the global database lock.  This is needed before dereferencing a
+  #song or #directory.»
+
+### V7. A failed lazy load freed the tree out from under the update thread — **fixed**
+
+The V2/V3 fallback inside `LoadIfNeeded()` — log, replace the tree with an empty
+one, mark it loaded — freed `root` with no lock at all. Unlike V6, this one is not
+an argument from thread topology: `build/loadfailrace.sh` makes ASAN abort on the
+pre-fix binary, and `b0b502f61` is the fix.
+
+Why the four earlier ASAN attempts missed it: `lazyloadcheck.sh` writes the cache
+file in its first phase and `unloadrace3.sh` has the db file on disk before its
+race loop, so in both the load *succeeds* and the catch never executes. The crash
+needs the load to throw, and the way to make it throw is not to corrupt the file —
+it is to not have it yet. mpd schedules its own initial update at startup, so
+`low_memory "1"`, no db file, and a client issuing `stats`/`listall` while that
+update populates the tree is a state any first launch can reach:
+
+    exception: Failed to load database: Failed to open "/tmp/unload3.db": No such file or directory
+    update: added a024/b06/s04867.wav
+
+`Load()` throws in `AutoGunzipFileLineReader`'s `open()`, before `directory_load()`
+ever runs, so the tree the catch then discards is entirely the update thread's own
+work.  On the pre-fix binary (12000 generated files, 40 client requests, SIGABRT,
+exit 134, 1322 tracks added before the crash):
+
+    ==450117==ERROR: AddressSanitizer: heap-use-after-free on address 0x7cdfee2161c8
+    READ of size 8 at 0x7cdfee2161c8 thread T3
+    #2 Directory::AddSong           src/db/plugins/simple/Directory.cxx:188
+    #3 UpdateWalk::UpdateSongFile2  src/db/update/UpdateSong.cxx:72
+    SUMMARY: AddressSanitizer: heap-use-after-free src/util/IntrusiveList.hxx:600 in IntrusiveList<Song, ...>::insert(...)
+
+    freed by thread T0 here:
+    #4  Directory::~Directory()            src/db/plugins/simple/Directory.cxx:52
+    #9  SimpleDatabase::LoadIfNeeded() const src/db/plugins/simple/SimpleDatabasePlugin.cxx:257
+    #10 SimpleDatabase::Visit() const      src/db/plugins/simple/SimpleDatabasePlugin.cxx:407
+    #12 handle_listall()                   src/command/DatabaseCommands.cxx:286
+
+The reader held the lock, the freer did not.  Two changes were needed:
+
+- The teardown takes `db_mutex`.  It can not be hoisted to cover the whole load:
+  `db_load_internal()` takes that lock itself for the whole of `directory_load()`
+  (`DatabaseSave.cxx:123`) and `db_lock()` asserts `!holding_db_lock()`, so an
+  outer `ScopeDatabaseLock` is an assertion in a debug build and a self-deadlock in
+  a release one.  By the time the catch runs, unwinding has destroyed that scope,
+  so taking the lock here does not nest.
+- The lock alone is still insufficient.  `UpdateWalk` holds `Directory &` across
+  the intervals where it drops db_mutex itself (`Walk.cxx:135,239,414,436,551`) and
+  would go on writing into memory freed under its hands.  The teardown is gated on
+  `!updating`, the same guard `OnIdleUnload()` uses — which is also the common case
+  in this particular failure, because what throws here is a file the update is
+  still about to create.
+
+`load_mutex` — the obvious first instinct, keeping two threads out of
+`LoadIfNeeded()` — was implemented, measured, and deleted.  Nothing else calls the
+method: client commands are read by `ClientListener` on `instance.event_loop`
+(`Partition.cxx:38`), the one command class that runs on its own thread
+(`chromaprint`, `FingerprintCommands.cxx:31`) carries a URI and never enters the
+tree, the update thread enters through `GetRoot()` (`db/update/Service.cxx:116`),
+and the idle unload timer is a `CoarseTimerEvent` on that same loop.  32
+simultaneous clients against a cold 12000-entry database over 10 unload/reload
+cycles produced exactly one load per cycle.  The topology is now written down at
+`loaded` and `LoadIfNeeded()` rather than paid for with a mutex that never blocks.
+
+After the fix the same run reports the same `Failed to load database` — the window
+still fires, which is the point — but the server answers all 40 requests,
+`Songs: 12000`, the db file is written (38275 bytes), no sanitizer report, exit 0.
+Regressions on the fixed binary: `build/unloadrace3.sh` 12000 files / 25
+iterations → 13 unload events, no report, exit 0; `build/lazyloadcheck.sh` → 6
+loads / 5 unloads over 6 cycles, 0 load errors, `DONE OK`.  What is *not* claimed:
+`loadfailrace.sh` has not been run against a build of the exact pre-fix commit
+after the comment-only rewording, i.e. the negative control used
+`/tmp/mpd-prefix-asan` produced by `build/prefixcontrol.sh` (source of this commit
+with the fix reverted), and the mount/unmount paths are untouched by this test.
+
+### V8. `Open()` left a dangling root when `Check()` threw — **fixed**
+
+The non-`low_memory` branch of `Open()` did this on a db file it could not read:
+
+    delete root;
+    Check();
+    root = Directory::NewRoot();
+
+and `Check()` throws exactly when the file is missing and its parent directory is
+unstatable — `PathExists(path)` false, `FileInfo(dirPath)` throws,
+`std::throw_with_nested(std::runtime_error("On parent directory of db file"))`
+(`SimpleDatabasePlugin.cxx:102-120`).  That is the ordinary configuration
+accident: the directory for the db file was deleted or is not mounted.  The
+instance was then left with a freed `root`.
+
+Not benign, because `Open()` runs on an instance the caller already owns:
+`Main.cxx:195` calls `db->Open()` and only `:200` publishes
+`instance.database = std::move(db)`, `DatabasePtr` is `std::unique_ptr<Database>`
+(`db/Ptr.hxx:12`), and `Database` has a virtual destructor — so the throw destroys
+the instance, `~SimpleDatabase` does `delete root` a second time, and the first
+operation on that tree reads freed memory.  `cadde02bd` moves `Check()` ahead of
+the `delete`; `Check()` only stats the file system, so nothing else in the branch
+moves.
+
+Evidence, same harness (`build/lazyloadcheck.sh`, phase 3 points the config at a
+directory deleted just before launch), pre-fix binary:
+
+    ==447839==ERROR: AddressSanitizer: heap-use-after-free on address 0x7cdfee1e0288
+    SUMMARY: AddressSanitizer: heap-use-after-free src/db/plugins/simple/Directory.cxx:41 in Directory::~Directory()
+
+with the first delete visible in the freed-by stack —
+`SimpleDatabase::Open() … SimpleDatabasePlugin.cxx:203` ←
+`glue_db_init_and_load src/Main.cxx:195` ← `InitDatabaseAndStorage :218`.
+`Directory.cxx:41` is `if (mounted_database != nullptr)`, the destructor's first
+read of the object it is already halfway through destroying.  Reproduced twice
+(PIDs 447839 and 448874).  After the fix: exit 1, `Failed to open database plugin`
+/ `On parent directory of db file` / `Failed to access /tmp/lazy-cache`, no
+reports.  No db_mutex here, unlike V7, and for a reason rather than by omission:
+at this moment nobody else can reach the instance — `Main.cxx` publishes it after
+`Open()` returns, and `Mount()` mounts only an already-open database.
 
 ### Things investigated and deliberately left alone
 
@@ -502,6 +645,44 @@ change:
   `src/unix/Daemon.cxx`, there is no `foreground` setting and no
   `--no-daemon` option left, and `doc/user.rst` says plain `mpd` starts in the
   foreground.  So the pid a harness spawns *is* the server.)
+
+Bugs found later, while chasing the lazy-loading defects (V7, V8); several of
+these had already invalidated an earlier test without leaving a trace:
+
+- **The parent directory of the db file has to exist.**  The first lazy-load
+  repro pointed `cache_directory` at a directory the script never created, and
+  `Open()` rejected the whole plugin for that reason alone.  It invalidated
+  several tests before it was noticed — and it is precisely that condition
+  which reproduces V8, so the missing `mkdir -p` is what found the defect.
+- **`stats` does not load the database.**  It answers from the cached
+  #DatabaseStats.  A burst of `stats` that was meant to force a cold load
+  measured nothing: the counters reported "0 reads" for a server that was
+  running quite happily.  `listall` walks the tree and does load, so a load
+  test has to state which command drives it.
+- **`foreground` is not a configuration parameter** — passing it makes mpd exit
+  on an unknown parameter, which a harness reads as "the server died".  And mpd
+  must be started with `--stderr`: without it there is no log file at all, so
+  every log-based counter in the harness silently reads zero.
+- **`wait` with no arguments waits for the server**, not for the clients it was
+  meant to join, so the liveness check ran before the burst and always passed.
+- **Nothing outside `nix develop` is on `PATH` here** — `python3`, `nm`, `cmake`
+  and `ctest` among them.  A failed `nm` prints one line ("command not found"),
+  which a following `grep -c` turns into a convincing `0 matches`.  `strings`
+  exists in neither this shell nor the dev shell; `nm -C` is the replacement.
+- **`pkill -x mpd-loadfail-bin` matched nothing, ever** — Linux `comm` truncates
+  to 15 characters, so the process is `mpd-loadfail-bi`.  Dead copies of the
+  binary piled up and answered the test's own port; `pkill -f "<full path>"` is
+  the form that works.
+- **An `ON` in `CMakeCache.txt` does not mean the code is in the binary.**
+  Several local caches have `ENABLE_SMBCLIENT=ON`, yet
+  `find build-asan -name '*Smbclient*'` yields no objects and `nm` over
+  `build-asan/src/mpd` contains no smbclient symbol at all — only
+  `local_storage_plugin` and `udisks_storage_plugin` are linked.  The `smb://`
+  URI strings come from the *input* and *neighbor* plugins
+  (`SmbclientInputPlugin.cxx:132`, `SmbclientNeighborPlugin.cxx:111,126`), not
+  from storage.  Likewise `build/build.ninja` mentions `asound` 21 times and all
+  21 are CMakeLists paths and install rules: that build never links ALSA.
+  Recorded rather than reasoned away, because the shape is exactly V5's.
 
 ---
 

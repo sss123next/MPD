@@ -117,9 +117,13 @@
 фантомом этого документа — файла не существовало никогда. Этап 6 закрыт: критическое (C1–C7), Priority 2 целиком разобрана (P1/P2/P8/P10/P11
 исправлены, P3/P4/P9 отклонены по мотивам из отчёта), Priority 3 — C8 в обеих
 половинах (энкодеры `a2b996c9d`, вывод `4a0fc25f3`), Q1, Q3, Q5, Q6, Q7 сделаны;
-открыты P5, P6, P12, Q10, Q11 (см. «Still open» в отчёте), плюс три гонки вокруг
-монтирования и таймера бездействия (записаны у V6, не исправлены) и отсутствие
-обнаружения у `ENABLE_VORBIS_DECODER`.
+открыты P5, P6, P12, Q10, Q11 (см. «Still open» в отчёте). Три гонки вокруг
+монтирования и таймера бездействия закрыты (`51e01e25d`, `8357e91b9`; третья при
+разборе гонкой не оказалась — см. V6 в отчёте), обнаружение у
+`ENABLE_VORBIS_DECODER` добавлено (`d8aa79853`).  Проверка этих правок вскрыла ещё
+два дефекта ленивой загрузки, оба исправлены и воспроизведены санитайзером:
+`cadde02bd` (висячий `root` в `Open()`) и `b0b502f61` (разбор дерева в
+`LoadIfNeeded()` во время обновления).
 Проект собирается cmake+ninja на Linux с поддержкой
 Windows (юникодный вывод, имена тредов, GitHub CI); юнит-тесты в сборку не
 включены и не выполняются, Linux-сборка в CI отсутствует (единственный
@@ -286,15 +290,16 @@ file-backed + 2.6 МиБ куча.
     OFF-сборка этого дефекта не показывает). Позитивная ветка не собираема:
     `nixpkgs#tremor` удалён («removed because it is unmaintained»), так что это
     доказательства уровня configure/линк-строки, а не собранный декодер
-- ⬜ **V5-остаток: у `ENABLE_VORBIS_DECODER` нет собственного обнаружения** — это
-    голый `option()` (`CMakeLists.txt:108`); libvorbis ищется как
-    `mpd_find_package(VORBIS vorbis)` (`:426`), а его
-    `add_compile_definitions(ENABLE_VORBIS_DECODER)` до `decoder/Features.h.cmake`
-    не дотягивается (`#cmakedefine` читает переменные CMake, а не командную строку
-    компилятора). Внутри flake пара держится (`flake.nix:198` включает опцию,
-    libvorbis в buildInputs), голое `-DENABLE_VORBIS_DECODER=ON` снаружи соберёт
-    декодер и слинкует его ни с чем. Отдельное изменение, к guard-макросам
-    отношения не имеет
+- ✅ ~~**V5-остаток: у `ENABLE_VORBIS_DECODER` нет собственного обнаружения**~~ —
+    исправлено в `d8aa79853`.  Libvorbis ищется под именем `ENABLE_VORBIS`, которое
+    ни один `option()` не объявляет и ни один исходник не читает (пользователи
+    библиотеки называются `ENABLE_VORBIS_DECODER` и `ENABLE_VORBISENC`), поэтому
+    теперь `if(ENABLE_VORBIS_DECODER OR ENABLE_VORBISENC) set(ENABLE_VORBIS ON)`, а
+    промах проба гасит оба запроса обратно (`SELF-DISABLE`).  Заодно из `flake.nix`
+    убран `-DENABLE_VORBIS=ON`, который эту пару держал на месте только внутри
+    flake.  Проверены три ветки: запрос + libvorbis (декодер в линк-строке),
+    запрос без libvorbis (_both_ опции гасятся, в `build.ninja` ни `vorbis`-, ни
+    `vorbisidec`-строк), отсутствие запроса (как раньше)
 - ✅ ~~**V6: `SimpleDatabase::Unload()` освобождал дерево без db_mutex**~~ —
     исправлено в `1da757d48`. Доказательство — топология тредов, а не тайминг:
     `updating` на экземпляр, а `db_mutex` один на все базы; `StartThread`
@@ -312,14 +317,28 @@ file-backed + 2.6 МиБ куча.
     зерне таймера ~1 с, `build/walktiming.sh`). После правки — регрессия: 24000
     треков, 8 итераций, 5 выгрузок прошли через `UnloadLocked()`, отчётов
     санитайзера нет, чистый `SIGTERM`
-- ⬜ **Три гонки рядом с V6, найдены и не исправлены** (за пределами того, о чём
-    просили): `Directory::~Directory()` (`Directory.cxx:42`) гасит
-    `mounted_database` вне db_mutex, хотя `db/update/Service.cxx:68,191` берут его
-    вокруг того же `LookupDirectory`; `LockUmountSteal()`
-    (`SimpleDatabasePlugin.cxx:595-607`) возвращает `DatabasePtr`, чей деструктор
-    дорабатывает уже после снятия `ScopeDatabaseLock`; `TouchAccess()` зовёт
-    `CoarseTimerEvent::Schedule()` из клиентского треда, что
-    `CoarseTimerEvent.hxx` запрещает прямым текстом
+- ✅ ~~**Три гонки рядом с V6, найдены и не исправлены**~~ — закрыты, причём
+    одна при разборе гонкой не оказалась.  `LockUmountSteal()` возвращала
+    `DatabasePtr`, чей деструктор дорабатывал уже после снятия `ScopeDatabaseLock`,
+    т.е. последний `delete` дерева происходил без замка; в `51e01e25d` смонтированная
+    база закрывается и уничтожается внутри `Unmount()` под `db_mutex`.
+    `TouchAccess()` звал `CoarseTimerEvent::Schedule()` из того клиентского треда,
+    где был последний доступ, что `CoarseTimerEvent.hxx` запрещает прямым текстом
+    («all methods must be called from the thread that runs the #EventLoop»);
+    в `8357e91b9` перепостановка таймера ушла в его собственный цикл через
+    `InjectEvent`.  А `Directory::~Directory()` (`Directory.cxx:42`), гасящий
+    `mounted_database` вне db_mutex, гонкой не является: к моменту деструктора
+    экземпляр никому не доступен (монтирующий `Directory` сам умирает, а `Close()`
+    утверждает `borrowed_song_count == 0`), и клиент, переходящий через точку
+    монтирования, стоит в смонтированном дереве под db_mutex — `Directory::Walk()`
+    отпускает замок ровно затем, чтобы `Visit()` на монтировании взял его снова, а
+    `WalkMount()` (`Mount.cxx:51-88`) не блокируется вовсе.  Остаток темы, который
+    действительно читает дерево вне замка: `db/update/Service.cxx:72,83` и `:195,199`
+    берут `LookupDirectory()` под `ScopeDatabaseLock` (`:68`, `:191`), а
+    `lr.directory` и `mounted_database` разыменовывают уже после блока; на практике
+    недосязаемо, потому что `CancelMount()` присоединяет тред обновления.  Это
+    ровно тот контракт, который записан в `db/DatabaseLock.hxx`: «Obtain the global
+    database lock.  This is needed before dereferencing a #song or #directory»
 - ✅ ~~**V2: `SimpleDatabase::LoadIfNeeded()`** — `assert(false)` на «не
     low_memory и загрузка в `Open()` не удалась»~~ — исправлено в `ea88125c7`:
     `loaded = true` в `catch` внутри `Open()` (дерево там и правда корректное
