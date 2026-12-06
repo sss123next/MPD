@@ -37,7 +37,7 @@ if(ENABLE_FLAC)
   )
 endif()
 
-if(ENABLE_VORBIS_DECODER)
+if(ENABLE_VORBIS_DECODER OR ENABLE_TREMOR)
   list(APPEND DECODER_PLUGIN_SOURCES
     VorbisDecoderPlugin.cxx
     VorbisDomain.cxx
@@ -164,7 +164,7 @@ endif()
 if(ENABLE_FLAC)
   target_link_libraries(decoder_plugins PUBLIC flac)
 endif()
-if(ENABLE_VORBIS_DECODER)
+if(ENABLE_VORBIS_DECODER OR ENABLE_TREMOR)
   target_link_libraries(decoder_plugins PUBLIC vorbis)
 endif()
 if(ENABLE_ADPLUG)

@@ -472,6 +472,22 @@ mpd_find_package(NLOHMANN_JSON nlohmann_json)
 mpd_find_package(ISO9660 libiso9660)
 mpd_find_package(LIBMPDCLIENT libmpdclient)
 
+# Tremor is the fixed-point Vorbis decoder, found through pkg-config as
+# `vorbisidec`.  It is not a separate plugin: VorbisDecoderPlugin.cxx switches
+# its API on HAVE_TREMOR, so linking it next to libvorbis would put two
+# definitions of the same decoder into one binary.
+if(ENABLE_TREMOR)
+  if(ENABLE_VORBIS_DECODER)
+    message(FATAL_ERROR
+      "Cannot build both, the Vorbis decoder AND the Tremor (Vorbis fixed-point) decoder")
+  endif()
+  pkg_check_modules(VORBISIDEC vorbisidec)
+  if(NOT VORBISIDEC_FOUND)
+    message(STATUS "vorbisidec not found — disabling ENABLE_TREMOR")
+    set(ENABLE_TREMOR OFF)
+  endif()
+endif()
+
 # ---- Find libraries without pkg-config files ----
 macro(mpd_find_library var libname desc)
   string(TOUPPER ${var} VAR_UPPER)

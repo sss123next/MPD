@@ -27,6 +27,16 @@ mpd_add_compile_flags(decoder_glue)
 if(ENABLE_MIKMOD)
   set(ENABLE_LIBMIKMOD 1)
 endif()
+if(ENABLE_TREMOR)
+  set(HAVE_TREMOR 1)
+  # Tremor registers this very same vorbis decoder: upstream derives
+  # ENABLE_VORBIS_DECODER from its internal `vorbis_dep`, which is found for
+  # libvorbisidec too.  Set below add_subdirectory(plugins) on purpose — there
+  # the sources and the `vorbis` link are keyed off an explicit
+  # `ENABLE_VORBIS_DECODER OR ENABLE_TREMOR`, because the option itself has to
+  # stay off so that no libvorbis is linked next to libvorbisidec.
+  set(ENABLE_VORBIS_DECODER 1)
+endif()
 configure_file(
   ${CMAKE_CURRENT_SOURCE_DIR}/Features.h.cmake
   ${CMAKE_CURRENT_BINARY_DIR}/Features.h
