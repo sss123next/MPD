@@ -668,6 +668,27 @@ if(ENABLE_QOBUZ AND NOT (CURL_FOUND AND NLOHMANN_JSON_FOUND AND HAVE_MD5))
   set(ENABLE_QOBUZ OFF)
 endif()
 
+# ---- OSS (meson: src/lib/oss/meson.build) ----
+# Макрос называется HAVE_OSS, а не ENABLE_OSS: его читает #cmakedefine в
+# config.h.cmake:36, а по нему же Registry.cxx:61 заводит строку таблицы
+# output-плагинов.  До этой правки макрос не задавался нигде в дереве:
+# src/lib/oss/CMakeLists.txt сначала писал set(ENABLE_OSS FALSE) и тут же
+# проверял ENABLE_OSS, а add_compile_definitions(HAVE_OSS=1) живёт в области
+# видимости своего каталога и до Registry.cxx дойти не мог.  Исходники
+# OssOutputPlugin.cxx/OssMixerPlugin.cxx при этом собирались (они смотрели на
+# ENABLE_OSS) — выход type "oss" компилировался и молча отсутствовал в
+# списке выходов.  Теперь обе половины смотрят на HAVE_OSS.
+# meson: auto выключал OSS при доступном ALSA и включал при наличии
+# sys/soundcard.h; явно запрошен и заголовка нет → ошибка.  У опции
+# переносимый default OFF, поэтому авто-ветка не нужна, а явный
+# -DENABLE_OSS=ON без заголовка ошибается так же, как meson.
+if(ENABLE_OSS)
+  check_include_file("sys/soundcard.h" HAVE_OSS)
+  if(NOT HAVE_OSS)
+    message(FATAL_ERROR "OSS requested but sys/soundcard.h not found")
+  endif()
+endif()
+
 # ---- Windows-specific ----
 if(IS_WINDOWS)
   # Generate Windows resource file

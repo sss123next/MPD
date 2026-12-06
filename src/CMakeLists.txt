@@ -107,7 +107,13 @@ if(WIN32)
   list(APPEND MPD_SOURCES win32/Win32Main.cxx)
 endif()
 
-if(NOT ANDROID)
+# IS_ANDROID, а не ANDROID: переменной ANDROID в CMake нет (CMake задаёт
+# WIN32, APPLE, UNIX, BSD), а в этом дереве ANDROID — только препроцессорное
+# определение из add_compile_definitions($<$<BOOL:${IS_ANDROID}>:ANDROID>) в
+# корне.  Meson спрашивал host_machine.system() == 'android'; порт подставил
+# имя макроса, поэтому условие не срабатывало никогда и android/*.cxx не
+# попадали в сборку ни при какой конфигурации.
+if(NOT IS_ANDROID)
   list(APPEND MPD_SOURCES
     CommandLine.cxx
     unix/SignalHandlers.cxx
@@ -195,7 +201,6 @@ add_subdirectory(lib/ffmpeg)
 add_subdirectory(lib/gcrypt)
 add_subdirectory(lib/nfs)
 add_subdirectory(lib/nlohmann_json)
-add_subdirectory(lib/oss)
 add_subdirectory(lib/pcre)
 add_subdirectory(lib/pipewire)
 add_subdirectory(lib/pulse)
@@ -263,7 +268,7 @@ mpd_add_compile_flags(log)
 
 # ---- The MPD executable ----
 # Determine target type
-if(ANDROID)
+if(IS_ANDROID)
   # Android builds as shared library
   add_library(mpd SHARED ${MPD_SOURCES})
 else()
@@ -359,7 +364,7 @@ endif()
 target_link_libraries(mpd PRIVATE Threads::Threads)
 
 # Android-specific
-if(ANDROID)
+if(IS_ANDROID)
   target_link_options(mpd PRIVATE
     -Wl,--no-undefined,-shared,-Bsymbolic
     -llog -lz
@@ -367,6 +372,6 @@ if(ANDROID)
 endif()
 
 # Install
-if(NOT ANDROID)
+if(NOT IS_ANDROID)
   install(TARGETS mpd RUNTIME DESTINATION bin)
 endif()

@@ -11,7 +11,7 @@ if(ENABLE_ALSA)
   )
 endif()
 
-if(ENABLE_OSS)
+if(HAVE_OSS)
   list(APPEND MIXER_PLUGIN_SOURCES OssMixerPlugin.cxx)
 endif()
 
@@ -42,7 +42,7 @@ if(IS_WINDOWS)
   )
 endif()
 
-if(ANDROID)
+if(IS_ANDROID)
   list(APPEND MIXER_PLUGIN_SOURCES AndroidMixerPlugin.cxx)
 endif()
 

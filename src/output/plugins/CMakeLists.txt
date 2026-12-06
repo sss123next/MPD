@@ -44,7 +44,7 @@ if(ENABLE_OPENAL)
   list(APPEND OUTPUT_PLUGIN_SOURCES OpenALOutputPlugin.cxx)
 endif()
 
-if(ENABLE_OSS)
+if(HAVE_OSS)
   list(APPEND OUTPUT_PLUGIN_SOURCES OssOutputPlugin.cxx)
 endif()
 
