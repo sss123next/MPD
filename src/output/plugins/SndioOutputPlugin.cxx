@@ -34,9 +34,9 @@ VolumeCallback(void *arg, unsigned int volume) {
 	((SndioOutput *)arg)->VolumeChanged(volume);
 }
 
-AudioOutput *
+std::unique_ptr<AudioOutput>
 SndioOutput::Create(EventLoop &, const ConfigBlock &block) {
-	return new SndioOutput(block);
+	return std::unique_ptr<AudioOutput>(new SndioOutput(block));
 }
 
 static bool

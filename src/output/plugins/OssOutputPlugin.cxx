@@ -85,8 +85,8 @@ public:
 	{
 	}
 
-	static AudioOutput *Create(EventLoop &event_loop,
-				   const ConfigBlock &block);
+	static std::unique_ptr<AudioOutput> Create(EventLoop &event_loop,
+						   const ConfigBlock &block);
 
 	// virtual methods from class AudioOutput
 	void Enable() override {
@@ -227,7 +227,7 @@ oss_open_default(
 	throw std::runtime_error("error trying to open default OSS device");
 }
 
-AudioOutput *
+std::unique_ptr<AudioOutput>
 OssOutput::Create(EventLoop &, const ConfigBlock &block)
 {
 #ifdef ENABLE_OSS_DSD
@@ -236,17 +236,17 @@ OssOutput::Create(EventLoop &, const ConfigBlock &block)
 
 	const char *device = block.GetBlockValue("device");
 	if (device != nullptr)
-		return new OssOutput(device
+		return std::unique_ptr<AudioOutput>(new OssOutput(device
 #ifdef ENABLE_OSS_DSD
-				     , dop
+								  , dop
 #endif
-				     );
+								  ));
 
-	return oss_open_default(
+	return std::unique_ptr<AudioOutput>(oss_open_default(
 #ifdef ENABLE_OSS_DSD
-				dop
+							     dop
 #endif
-				);
+							     ));
 }
 
 void

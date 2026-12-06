@@ -52,8 +52,9 @@ class SolarisOutput final : AudioOutput {
 		 device(block.GetBlockValue("device", "/dev/audio")) {}
 
 public:
-	static AudioOutput *Create(EventLoop &, const ConfigBlock &block) {
-		return new SolarisOutput(block);
+	static std::unique_ptr<AudioOutput> Create(EventLoop &,
+						   const ConfigBlock &block) {
+		return std::unique_ptr<AudioOutput>(new SolarisOutput(block));
 	}
 
 private:

@@ -91,9 +91,9 @@ public:
 
 	static bool TestDefaultDevice();
 
-	static AudioOutput *Create(EventLoop &,
-				   const ConfigBlock &block) {
-		return new PulseOutput(block);
+	static std::unique_ptr<AudioOutput> Create(EventLoop &,
+						   const ConfigBlock &block) {
+		return std::unique_ptr<AudioOutput>(new PulseOutput(block));
 	}
 
 	void Enable() override;

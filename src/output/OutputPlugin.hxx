@@ -4,8 +4,13 @@
 #ifndef MPD_OUTPUT_PLUGIN_HXX
 #define MPD_OUTPUT_PLUGIN_HXX
 
+/* the API returns std::unique_ptr<AudioOutput>, so its destructor (and
+   therefore the class definition) must be visible here */
+#include "Interface.hxx"
+
+#include <memory>
+
 struct ConfigBlock;
-class AudioOutput;
 struct MixerPlugin;
 class EventLoop;
 
@@ -33,7 +38,8 @@ struct AudioOutputPlugin {
 	 * @param param the configuration section, or nullptr if there is
 	 * no configuration
 	 */
-	AudioOutput *(*init)(EventLoop &event_loop, const ConfigBlock &block);
+	std::unique_ptr<AudioOutput> (*init)(EventLoop &event_loop,
+	                                     const ConfigBlock &block);
 
 	/**
 	 * The mixer plugin associated with this output plugin.  This
@@ -52,8 +58,7 @@ ao_plugin_test_default_device(const AudioOutputPlugin *plugin)
 		: false;
 }
 
-[[gnu::malloc]] [[gnu::returns_nonnull]]
-AudioOutput *
+std::unique_ptr<AudioOutput>
 ao_plugin_init(EventLoop &event_loop,
 	       const AudioOutputPlugin &plugin,
 	       const ConfigBlock &block);

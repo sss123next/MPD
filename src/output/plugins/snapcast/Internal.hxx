@@ -17,6 +17,7 @@
 #include "config.h" // for HAVE_ZEROCONF
 
 #include <memory>
+#include <optional>
 
 struct ConfigBlock;
 class SnapcastClient;
@@ -66,8 +67,11 @@ class SnapcastOutput final : AudioOutput, ServerSocket {
 	/**
 	 * A #Timer object to synchronize this output with the
 	 * wallclock.
+	 *
+	 * mutable because Delay() resets it (Delay() is const because
+	 * the #AudioOutput interface says so)
 	 */
-	Timer *timer;
+	mutable std::optional<Timer> timer;
 
 	/**
 	 * A linked list containing all clients which are currently
@@ -93,9 +97,10 @@ public:
 	SnapcastOutput(EventLoop &_loop, const ConfigBlock &block);
 	~SnapcastOutput() noexcept override;
 
-	static AudioOutput *Create(EventLoop &event_loop,
-				   const ConfigBlock &block) {
-		return new SnapcastOutput(event_loop, block);
+	static std::unique_ptr<AudioOutput> Create(EventLoop &event_loop,
+						   const ConfigBlock &block) {
+		return std::unique_ptr<AudioOutput>(
+			new SnapcastOutput(event_loop, block));
 	}
 
 	using ServerSocket::GetEventLoop;

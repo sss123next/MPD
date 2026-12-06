@@ -55,8 +55,9 @@ class RecorderOutput final : AudioOutput {
 	explicit RecorderOutput(const ConfigBlock &block);
 
 public:
-	static AudioOutput *Create(EventLoop &, const ConfigBlock &block) {
-		return new RecorderOutput(block);
+	static std::unique_ptr<AudioOutput> Create(EventLoop &,
+						   const ConfigBlock &block) {
+		return std::unique_ptr<AudioOutput>(new RecorderOutput(block));
 	}
 
 private:

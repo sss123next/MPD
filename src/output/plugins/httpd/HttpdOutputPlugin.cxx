@@ -225,7 +225,7 @@ HttpdOutput::Open(AudioFormat &audio_format)
 
 	/* initialize other attributes */
 
-	timer = new Timer(audio_format);
+	timer.emplace(audio_format);
 
 	open = true;
 	pause = false;
@@ -236,7 +236,7 @@ HttpdOutput::Close() noexcept
 {
 	assert(open);
 
-	delete timer;
+	timer.reset();
 
 	BlockingCall(GetEventLoop(), [this](){
 			defer_broadcast.Cancel();

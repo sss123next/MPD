@@ -21,6 +21,7 @@
 #include <queue>
 #include <deque>
 #include <memory>
+#include <optional>
 #include <span>
 
 struct ConfigBlock;
@@ -76,8 +77,11 @@ private:
 	/**
 	 * A #Timer object to synchronize this output with the
 	 * wallclock.
+	 *
+	 * mutable because Delay() resets it (Delay() is const because
+	 * the #AudioOutput interface says so)
 	 */
-	Timer *timer;
+	mutable std::optional<Timer> timer;
 
 	/**
 	 * The header page, which is sent to every client on connect.
@@ -132,9 +136,9 @@ private:
 public:
 	HttpdOutput(EventLoop &_loop, const ConfigBlock &block);
 
-	static AudioOutput *Create(EventLoop &event_loop,
-				   const ConfigBlock &block) {
-		return new HttpdOutput(event_loop, block);
+	static std::unique_ptr<AudioOutput> Create(EventLoop &event_loop,
+						   const ConfigBlock &block) {
+		return std::unique_ptr<AudioOutput>(new HttpdOutput(event_loop, block));
 	}
 
 	using ServerSocket::GetEventLoop;

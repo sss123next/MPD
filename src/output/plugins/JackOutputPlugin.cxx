@@ -446,7 +446,7 @@ JackOutput::Disable() noexcept
 	}
 }
 
-static AudioOutput *
+std::unique_ptr<AudioOutput>
 mpd_jack_init(EventLoop &, const ConfigBlock &block)
 {
 	jack_set_error_function(mpd_jack_error);
@@ -455,7 +455,7 @@ mpd_jack_init(EventLoop &, const ConfigBlock &block)
 	jack_set_info_function(mpd_jack_info);
 #endif
 
-	return new JackOutput(block);
+	return std::unique_ptr<AudioOutput>(new JackOutput(block));
 }
 
 /**

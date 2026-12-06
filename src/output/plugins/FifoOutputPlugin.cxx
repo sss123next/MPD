@@ -17,6 +17,7 @@
 #include "open.h"
 
 #include <cerrno>
+#include <optional>
 
 #include <sys/stat.h>
 #include <unistd.h>
@@ -27,7 +28,7 @@ class FifoOutput final : AudioOutput {
 	UniqueFileDescriptor input, output;
 
 	bool created = false;
-	Timer *timer;
+	std::optional<Timer> timer;
 
 public:
 	explicit FifoOutput(const ConfigBlock &block);
@@ -39,9 +40,9 @@ public:
 	FifoOutput(const FifoOutput &) = delete;
 	FifoOutput &operator=(const FifoOutput &) = delete;
 
-	static AudioOutput *Create(EventLoop &,
-				   const ConfigBlock &block) {
-		return new FifoOutput(block);
+	static std::unique_ptr<AudioOutput> Create(EventLoop &,
+						   const ConfigBlock &block) {
+		return std::unique_ptr<AudioOutput>(new FifoOutput(block));
 	}
 
 private:
@@ -140,13 +141,13 @@ try {
 void
 FifoOutput::Open(AudioFormat &audio_format)
 {
-	timer = new Timer(audio_format);
+	timer.emplace(audio_format);
 }
 
 void
 FifoOutput::Close() noexcept
 {
-	delete timer;
+	timer.reset();
 }
 
 void

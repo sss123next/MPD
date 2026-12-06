@@ -61,8 +61,8 @@ struct ShoutOutput final : AudioOutput {
 	ShoutOutput(const ShoutOutput &) = delete;
 	ShoutOutput &operator=(const ShoutOutput &) = delete;
 
-	static AudioOutput *Create(EventLoop &event_loop,
-				   const ConfigBlock &block);
+	static std::unique_ptr<AudioOutput> Create(EventLoop &event_loop,
+						   const ConfigBlock &block);
 
 	void Enable() override;
 	void Disable() noexcept override;
@@ -200,7 +200,7 @@ ShoutOutput::~ShoutOutput()
 		shout_shutdown();
 }
 
-AudioOutput *
+std::unique_ptr<AudioOutput>
 ShoutOutput::Create(EventLoop &, const ConfigBlock &block)
 {
 	if (shout_init_count == 0)
@@ -208,7 +208,7 @@ ShoutOutput::Create(EventLoop &, const ConfigBlock &block)
 
 	shout_init_count++;
 
-	return new ShoutOutput(block);
+	return std::unique_ptr<AudioOutput>(new ShoutOutput(block));
 }
 
 static void

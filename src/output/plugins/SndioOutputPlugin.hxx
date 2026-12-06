@@ -36,8 +36,8 @@ class SndioOutput final : AudioOutput {
 public:
 	SndioOutput(const ConfigBlock &block);
 
-	static AudioOutput *Create(EventLoop &,
-		const ConfigBlock &block);
+	static std::unique_ptr<AudioOutput> Create(EventLoop &,
+						   const ConfigBlock &block);
 
 	void SetVolume(unsigned int _volume);
 	unsigned int GetVolume();

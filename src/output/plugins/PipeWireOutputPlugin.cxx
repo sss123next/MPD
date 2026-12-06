@@ -180,11 +180,11 @@ class PipeWireOutput final : AudioOutput {
 	explicit PipeWireOutput(const ConfigBlock &block);
 
 public:
-	static AudioOutput *Create(EventLoop &,
-				   const ConfigBlock &block) {
+	static std::unique_ptr<AudioOutput> Create(EventLoop &,
+						   const ConfigBlock &block) {
 		pw_init(nullptr, nullptr);
 
-		return new PipeWireOutput(block);
+		return std::unique_ptr<AudioOutput>(new PipeWireOutput(block));
 	}
 
 	void SetVolume(float volume);

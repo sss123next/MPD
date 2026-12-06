@@ -17,9 +17,9 @@ class PipeOutput final : AudioOutput {
 	explicit PipeOutput(const ConfigBlock &block);
 
 public:
-	static AudioOutput *Create(EventLoop &,
-				   const ConfigBlock &block) {
-		return new PipeOutput(block);
+	static std::unique_ptr<AudioOutput> Create(EventLoop &,
+						   const ConfigBlock &block) {
+		return std::unique_ptr<AudioOutput>(new PipeOutput(block));
 	}
 
 private:

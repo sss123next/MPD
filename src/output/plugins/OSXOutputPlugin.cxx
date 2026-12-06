@@ -126,7 +126,7 @@ struct OSXOutput final : AudioOutput {
 
 	OSXOutput(const ConfigBlock &block);
 
-	static AudioOutput *Create(EventLoop &, const ConfigBlock &block);
+	static std::unique_ptr<AudioOutput> Create(EventLoop &, const ConfigBlock &block);
 	int GetVolume();
 	void SetVolume(unsigned new_volume);
 
@@ -231,10 +231,10 @@ GetDefaultOutputDevice(OSType component_subtype)
 							  aopa);
 }
 
-AudioOutput *
+std::unique_ptr<AudioOutput>
 OSXOutput::Create(EventLoop &, const ConfigBlock &block)
 {
-	OSXOutput *oo = new OSXOutput(block);
+	std::unique_ptr<OSXOutput> oo{new OSXOutput(block)};
 
 	try {
 		/* fallback to default device initially (can still be
@@ -244,7 +244,7 @@ OSXOutput::Create(EventLoop &, const ConfigBlock &block)
 		oo->dev_id = kAudioDeviceUnknown;
 	}
 
-	return oo;
+	return {std::move(oo)};
 }
 
 

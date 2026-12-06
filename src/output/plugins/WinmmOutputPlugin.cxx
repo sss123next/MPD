@@ -45,8 +45,9 @@ public:
 		return handle;
 	}
 
-	static AudioOutput *Create(EventLoop &, const ConfigBlock &block) {
-		return new WinmmOutput(block);
+	static std::unique_ptr<AudioOutput> Create(EventLoop &,
+						   const ConfigBlock &block) {
+		return std::unique_ptr<AudioOutput>(new WinmmOutput(block));
 	}
 
 private:

@@ -247,9 +247,9 @@ public:
 		return device.empty() ? default_device : device.c_str();
 	}
 
-	static AudioOutput *Create(EventLoop &event_loop,
-				   const ConfigBlock &block) {
-		return new AlsaOutput(event_loop, block);
+	static std::unique_ptr<AudioOutput> Create(EventLoop &event_loop,
+						   const ConfigBlock &block) {
+		return std::unique_ptr<AudioOutput>(new AlsaOutput(event_loop, block));
 	}
 
 private:

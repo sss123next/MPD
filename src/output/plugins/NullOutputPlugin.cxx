@@ -5,30 +5,32 @@
 #include "../OutputAPI.hxx"
 #include "../Timer.hxx"
 
+#include <optional>
+
 class NullOutput final  : AudioOutput {
 	const bool sync;
 
-	Timer *timer;
+	std::optional<Timer> timer;
 
 public:
 	explicit NullOutput(const ConfigBlock &block)
 		:AudioOutput(0),
 		 sync(block.GetBlockValue("sync", true)) {}
 
-	static AudioOutput *Create(EventLoop &,
-				   const ConfigBlock &block) {
-		return new NullOutput(block);
+	static std::unique_ptr<AudioOutput> Create(EventLoop &,
+						   const ConfigBlock &block) {
+		return std::unique_ptr<AudioOutput>(new NullOutput(block));
 	}
 
 private:
 	void Open(AudioFormat &audio_format) override {
 		if (sync)
-			timer = new Timer(audio_format);
+			timer.emplace(audio_format);
 	}
 
 	void Close() noexcept override {
 		if (sync)
-			delete timer;
+			timer.reset();
 	}
 
 	[[nodiscard]] std::chrono::steady_clock::duration Delay() const noexcept override {

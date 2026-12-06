@@ -92,8 +92,7 @@ LoadAudioOutput(const ConfigData &config, EventLoop &event_loop,
 		throw FmtRuntimeError("No such audio output plugin: {}",
 				      plugin_name);
 
-	return std::unique_ptr<AudioOutput>(ao_plugin_init(event_loop, *plugin,
-							   *block));
+	return ao_plugin_init(event_loop, *plugin, *block);
 }
 
 static void

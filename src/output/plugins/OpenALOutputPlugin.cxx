@@ -34,9 +34,9 @@ class OpenALOutput final : AudioOutput {
 	explicit OpenALOutput(const ConfigBlock &block);
 
 public:
-	static AudioOutput *Create(EventLoop &,
-				   const ConfigBlock &block) {
-		return new OpenALOutput(block);
+	static std::unique_ptr<AudioOutput> Create(EventLoop &,
+						   const ConfigBlock &block) {
+		return std::unique_ptr<AudioOutput>(new OpenALOutput(block));
 	}
 
 private:

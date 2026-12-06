@@ -95,8 +95,9 @@ class SlesOutput final : AudioOutput  {
 	{}
 
 public:
-	static AudioOutput *Create(EventLoop &, const ConfigBlock &block) {
-		return new SlesOutput(block);
+	static std::unique_ptr<AudioOutput> Create(EventLoop &,
+						   const ConfigBlock &block) {
+		return std::unique_ptr<AudioOutput>(new SlesOutput(block));
 	}
 
 private:

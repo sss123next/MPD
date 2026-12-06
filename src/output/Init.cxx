@@ -284,8 +284,7 @@ audio_output_new(EventLoop &normal_event_loop, EventLoop &rt_event_loop,
 		? rt_event_loop
 		: normal_event_loop;
 
-	std::unique_ptr<AudioOutput> ao(ao_plugin_init(event_loop, *plugin,
-						       block));
+	auto ao = ao_plugin_init(event_loop, *plugin, block);
 	assert(ao != nullptr);
 
 	auto f = std::make_unique<FilteredAudioOutput>(plugin->name,

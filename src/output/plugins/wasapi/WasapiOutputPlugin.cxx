@@ -442,7 +442,7 @@ class WasapiOutput final : public AudioOutput {
 	ComPtr<IMMNotificationClient> notification;
 
 public:
-	static AudioOutput *Create(EventLoop &, const ConfigBlock &block);
+	static std::unique_ptr<AudioOutput> Create(EventLoop &, const ConfigBlock &block);
 	WasapiOutput(const ConfigBlock &block);
 
 	auto GetComWorker() noexcept {
@@ -675,10 +675,10 @@ try {
 	InterruptWaiter();
 }
 
-AudioOutput *
+std::unique_ptr<AudioOutput>
 WasapiOutput::Create(EventLoop &, const ConfigBlock &block)
 {
-	return new WasapiOutput(block);
+	return std::unique_ptr<AudioOutput>(new WasapiOutput(block));
 }
 
 WasapiOutput::WasapiOutput(const ConfigBlock &block)

@@ -137,7 +137,7 @@ SnapcastOutput::Open(AudioFormat &audio_format)
 
 	/* initialize other attributes */
 
-	timer = new Timer(audio_format);
+	timer.emplace(audio_format);
 
 	open = true;
 	pause = false;
@@ -148,7 +148,7 @@ SnapcastOutput::Close() noexcept
 {
 	assert(open);
 
-	delete timer;
+	timer.reset();
 
 	BlockingCall(GetEventLoop(), [this](){
 		inject_event.Cancel();

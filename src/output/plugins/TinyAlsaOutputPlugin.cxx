@@ -108,8 +108,9 @@ class TinyAlsaOutput final : AudioOutput {
 public:
 	explicit TinyAlsaOutput(const ConfigBlock &block);
 
-	static AudioOutput *Create(EventLoop &, const ConfigBlock &block) {
-		return new TinyAlsaOutput(block);
+	static std::unique_ptr<AudioOutput> Create(EventLoop &,
+						   const ConfigBlock &block) {
+		return std::unique_ptr<AudioOutput>(new TinyAlsaOutput(block));
 	}
 
 private:

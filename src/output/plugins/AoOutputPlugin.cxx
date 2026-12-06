@@ -51,8 +51,9 @@ class AoOutput final : AudioOutput, SafeSingleton<AoInit> {
 	AoOutput &operator=(const AoOutput &) = delete;
 
 public:
-	static AudioOutput *Create(EventLoop &, const ConfigBlock &block) {
-		return new AoOutput(block);
+	static std::unique_ptr<AudioOutput> Create(EventLoop &,
+						   const ConfigBlock &block) {
+		return std::unique_ptr<AudioOutput>(new AoOutput(block));
 	}
 
 	void Open(AudioFormat &audio_format) override;

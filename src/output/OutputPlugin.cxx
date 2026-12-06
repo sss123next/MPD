@@ -5,7 +5,7 @@
 
 #include <cassert>
 
-AudioOutput *
+std::unique_ptr<AudioOutput>
 ao_plugin_init(EventLoop &event_loop,
 	       const AudioOutputPlugin &plugin,
 	       const ConfigBlock &block)
