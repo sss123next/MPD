@@ -311,6 +311,36 @@ target_link_libraries(test-pcm PRIVATE
 )
 add_test(NAME test-pcm COMMAND test-pcm)
 
+# ---- song: строковые фильтры и фильтры по тегам ----
+#
+# Мезон-эталон (test/meson.build до 174a842fc, запись TestSongFilter) собирал
+# TestSongFilter из TestStringFilter.cxx и TestTagSongFilter.cxx с
+# зависимостью song_dep; здесь та же пара файлов, переехавшая в test/song/,
+# на одном бинарнике области.  До этой пачки они не собирались (CMake их не
+# перечислял), поэтому первый прогон — проверка, что вызовы не разъехались.
+#
+# ParseSongFilter.cxx эталон строил отдельным executable() и НЕ регистрировал
+# его через test(): это консольная обёртка над SongFilter::Parse(), а не
+# сьют.  Пусть лежит рядом как инструмент, не будучи тестом.
+add_executable(test-song doctest_main.cxx
+  song/TestStringFilter.cxx
+  song/TestTagSongFilter.cxx
+)
+# MakeTag.hxx лежит в корне test/, потому что он нужен не только этой
+# области (его же зовёт playlist-сьют test_translate_song.cxx); путь выше
+# добавлен именно ради него — перетаскивать общий заголовок в чужую область
+# дороже, чем одна строка include_directories.
+target_include_directories(test-song PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+# icu сюда явно: song его не публично линкует (src/song/CMakeLists.txt — только
+# uri/fs_path/pcm_basic/pcre/fmt), а StringFilter.cxx зовёт IcuFoldCase/
+# IcuCompare; при HAVE_ICU=OFF эти вызовы выключены препроцессором, но архив
+# всё равно должен быть в линковке.  tag — ради MakeTag.hxx (TagBuilder).
+target_link_libraries(test-song PRIVATE
+  song tag icu
+  doctest::doctest trompeloeil::trompeloeil
+)
+add_test(NAME test-song COMMAND test-song)
+
 # ---- protocol: живой протокол ----
 #
 # Область новая: в meson-этлоне живых сьютов не было (он проверял только
@@ -322,9 +352,9 @@ add_test(NAME test-pcm COMMAND test-pcm)
 # add_test здесь условный, и это не случайность: без MPD_TEST_MPD сьют
 # пропускает каждый кейс, а ctest показал бы «Passed» на пустом прогоне.
 # Незарегистрированный тест так не соврёт.  Счётчик по этой мере честный:
-# grep -c '^[[:space:]]*add_test(NAME' даёт 12 — столько сьютов в наборе, а
-# зарегистрированных в конфигурации без MPD_TEST_MPD — 11 (мерялось:
-# «100% tests passed out of 11»).
+# grep -c '^[[:space:]]*add_test(NAME' даёт 13 — столько сьютов в наборе, а
+# зарегистрированных в конфигурации без MPD_TEST_MPD — 12 (мерялось:
+# «100% tests passed out of 12»).
 #
 # Значение окружения читается на этапе конфигурации, поэтому в ctest сьют
 # попадает только если MPD_TEST_MPD была задана ещё до cmake.  Запускать его
