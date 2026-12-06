@@ -257,13 +257,20 @@ if(WIN32)
   # Will be handled in win32/
 endif()
 
-# ---- Log library (standalone, no deps) ----
+# ---- Log library ----
 add_library(log STATIC
   Log.cxx
   LogBackend.cxx
 )
 target_include_directories(log PUBLIC ${INC_BASE} ${INC_BUILD})
-target_link_libraries(log PUBLIC fmt::fmt)
+# fmt_helpers — определения вневстраиваемых форматтеров fmt
+# (src/lib/fmt/ExceptionFormatter.cxx).  Log.cxx форматирует
+# std::exception_ptr, объявление которого в fmt/std.h не определяет format();
+# в либу fmt этот символ не попадает (мерялось: в libfmt.so 12.2.0 нет ни
+# одного символа formatter).  Раньше его добавлял только финальный mpd, где
+# fmt_helpers стоит в линковке перед liblog.a, поэтому любой другой
+# потребитель log падал на undefined reference — как уже было с config.
+target_link_libraries(log PUBLIC fmt::fmt fmt_helpers)
 mpd_add_compile_flags(log)
 
 # ---- The MPD executable ----
