@@ -1,39 +1,39 @@
 /*
- * Unit tests for src/util/
+ * Unit tests for src/util/StringStrip.hxx
  */
 
 #include "util/StringStrip.hxx"
 
-#include <gtest/gtest.h>
+#include <doctest/doctest.h>
 
 using std::string_view_literals::operator""sv;
 
-TEST(StringStrip, StripLeft)
+TEST_CASE("StringStrip: StripLeft")
 {
-	EXPECT_EQ(StripLeft(""sv), ""sv);
-	EXPECT_EQ(StripLeft(" "sv), ""sv);
-	EXPECT_EQ(StripLeft("\t"sv), ""sv);
-	EXPECT_EQ(StripLeft("\0"sv), ""sv);
-	EXPECT_EQ(StripLeft(" a "sv), "a "sv);
-	EXPECT_EQ(StripLeft("\0a\0"sv), "a\0"sv);
+	CHECK(StripLeft(""sv) == ""sv);
+	CHECK(StripLeft(" "sv) == ""sv);
+	CHECK(StripLeft("\t"sv) == ""sv);
+	CHECK(StripLeft("\0"sv) == ""sv);
+	CHECK(StripLeft(" a "sv) == "a "sv);
+	CHECK(StripLeft("\0a\0"sv) == "a\0"sv);
 }
 
-TEST(StringStrip, StripRight)
+TEST_CASE("StringStrip: StripRight")
 {
-	EXPECT_EQ(StripRight(""sv), ""sv);
-	EXPECT_EQ(StripRight(" "sv), ""sv);
-	EXPECT_EQ(StripRight("\t"sv), ""sv);
-	EXPECT_EQ(StripRight("\0"sv), ""sv);
-	EXPECT_EQ(StripRight(" a "sv), " a"sv);
-	EXPECT_EQ(StripRight("\0a\0"sv), "\0a"sv);
+	CHECK(StripRight(""sv) == ""sv);
+	CHECK(StripRight(" "sv) == ""sv);
+	CHECK(StripRight("\t"sv) == ""sv);
+	CHECK(StripRight("\0"sv) == ""sv);
+	CHECK(StripRight(" a "sv) == " a"sv);
+	CHECK(StripRight("\0a\0"sv) == "\0a"sv);
 }
 
-TEST(StringStrip, Strip)
+TEST_CASE("StringStrip: Strip")
 {
-	EXPECT_EQ(Strip(""sv), ""sv);
-	EXPECT_EQ(Strip(" "sv), ""sv);
-	EXPECT_EQ(Strip("\t"sv), ""sv);
-	EXPECT_EQ(Strip("\0"sv), ""sv);
-	EXPECT_EQ(Strip(" a "sv), "a"sv);
-	EXPECT_EQ(Strip("\0a\0"sv), "a"sv);
+	CHECK(Strip(""sv) == ""sv);
+	CHECK(Strip(" "sv) == ""sv);
+	CHECK(Strip("\t"sv) == ""sv);
+	CHECK(Strip("\0"sv) == ""sv);
+	CHECK(Strip(" a "sv) == "a"sv);
+	CHECK(Strip("\0a\0"sv) == "a"sv);
 }

@@ -3,36 +3,36 @@
 
 #include "util/MimeType.hxx"
 
-#include <gtest/gtest.h>
+#include <doctest/doctest.h>
 
-TEST(MimeType, Base)
+TEST_CASE("MimeType: base")
 {
-	EXPECT_EQ("", GetMimeTypeBase(""));
-	EXPECT_EQ("", GetMimeTypeBase(";"));
-	EXPECT_EQ("foo", GetMimeTypeBase("foo"));
-	EXPECT_EQ("foo/bar", GetMimeTypeBase("foo/bar"));
-	EXPECT_EQ("foo/bar", GetMimeTypeBase("foo/bar;"));
-	EXPECT_EQ("foo/bar", GetMimeTypeBase("foo/bar; x=y"));
-	EXPECT_EQ("foo/bar", GetMimeTypeBase("foo/bar;x=y"));
+	CHECK(GetMimeTypeBase("") == "");
+	CHECK(GetMimeTypeBase(";") == "");
+	CHECK(GetMimeTypeBase("foo") == "foo");
+	CHECK(GetMimeTypeBase("foo/bar") == "foo/bar");
+	CHECK(GetMimeTypeBase("foo/bar;") == "foo/bar");
+	CHECK(GetMimeTypeBase("foo/bar; x=y") == "foo/bar");
+	CHECK(GetMimeTypeBase("foo/bar;x=y") == "foo/bar");
 }
 
-TEST(MimeType, Parameters)
+TEST_CASE("MimeType: parameters")
 {
-	EXPECT_TRUE(ParseMimeTypeParameters("").empty());
-	EXPECT_TRUE(ParseMimeTypeParameters("foo/bar").empty());
-	EXPECT_TRUE(ParseMimeTypeParameters("foo/bar;").empty());
-	EXPECT_TRUE(ParseMimeTypeParameters("foo/bar;garbage").empty());
-	EXPECT_TRUE(ParseMimeTypeParameters("foo/bar; garbage").empty());
+	CHECK(ParseMimeTypeParameters("").empty());
+	CHECK(ParseMimeTypeParameters("foo/bar").empty());
+	CHECK(ParseMimeTypeParameters("foo/bar;").empty());
+	CHECK(ParseMimeTypeParameters("foo/bar;garbage").empty());
+	CHECK(ParseMimeTypeParameters("foo/bar; garbage").empty());
 
 	auto p = ParseMimeTypeParameters("foo/bar;a=b");
-	EXPECT_FALSE(p.empty());
-	EXPECT_EQ(p["a"], "b");
-	EXPECT_EQ(p.size(), 1u);
+	CHECK_FALSE(p.empty());
+	CHECK(p["a"] == "b");
+	CHECK(p.size() == 1u);
 
 	p = ParseMimeTypeParameters("foo/bar; a=b;c;d=e ; f=g ");
-	EXPECT_FALSE(p.empty());
-	EXPECT_EQ(p["a"], "b");
-	EXPECT_EQ(p["d"], "e");
-	EXPECT_EQ(p["f"], "g");
-	EXPECT_EQ(p.size(), 3u);
+	CHECK_FALSE(p.empty());
+	CHECK(p["a"] == "b");
+	CHECK(p["d"] == "e");
+	CHECK(p["f"] == "g");
+	CHECK(p.size() == 3u);
 }

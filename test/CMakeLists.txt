@@ -11,9 +11,11 @@
 # результат:
 #   * общий main — один TU на бинарник (doctest_main.cxx), он компилируется
 #     в каждый таргет отдельно; doctest::doctest в nixpkgs — INTERFACE-цель;
-#   * число сьютов считаем по add_test (grep -c add_test
+#   * число сьютов считаем по add_test (grep -c 'add_test(NAME'
 #     test/CMakeLists.txt), а не по числу файлов: часть исходников в
-#     конкретной конфигурации не участвует и не должна числиться покрытой;
+#     конкретной конфигурации не участвует и не должна числиться покрытой.
+#     Без «(NAME» в шаблоне счётчик завышает себя на единицу — за счёт этой
+#     же строки комментария;
 #   * ctest запускаем только после успешной сборки: cmake продолжает
 #     собирать остальные цели после упавшей, а ctest затем показывает
 #     «100% tests passed» на устаревших бинарниках.
@@ -86,3 +88,31 @@ target_link_libraries(test-uri PRIVATE
   doctest::doctest trompeloeil::trompeloeil
 )
 add_test(NAME test-uri COMMAND test-uri)
+
+# ---- util ----
+#
+# Мезон-эталон (test/util/meson.build до 174a842f^): один TestUtil из
+# шестнадцати файлов, зависимости — util и gtest. Гейтов нет.
+add_executable(test-util doctest_main.cxx
+  util/test_byte_reverse.cxx
+  util/TestCircularBuffer.cxx
+  util/TestException.cxx
+  util/TestIntOverflow.cxx
+  util/TestIntrusiveForwardList.cxx
+  util/TestIntrusiveHashSet.cxx
+  util/TestIntrusiveList.cxx
+  util/TestIntrusiveTreeSet.cxx
+  util/TestMimeType.cxx
+  util/TestRingBuffer.cxx
+  util/TestSplitString.cxx
+  util/TestStaticVector.cxx
+  util/TestStringStrip.cxx
+  util/TestTemplateString.cxx
+  util/TestTerminatedArray.cxx
+  util/TestUTF8.cxx
+)
+target_link_libraries(test-util PRIVATE
+  util
+  doctest::doctest trompeloeil::trompeloeil
+)
+add_test(NAME test-util COMMAND test-util)

@@ -4,12 +4,17 @@
 
 #include "util/IntrusiveTreeSet.hxx"
 
-#include <gtest/gtest.h>
+#include <doctest/doctest.h>
 
+#include <algorithm>
+#include <array>
 #include <cstdlib> // for std::rand()
 #include <deque>
+#include <iterator>
+#include <memory>
 #include <set>
 #include <string>
+#include <utility>
 
 namespace {
 
@@ -27,6 +32,9 @@ struct IntItem final : IntrusiveTreeSetHook<IntrusiveHookMode::TRACK> {
 
 } // anonymous namespace
 
+/* The helper is called from inside a test case, which is what makes the
+   assertions in it legal: doctest refuses an assertion while no test case
+   is running. */
 template<bool constant_time_size>
 static void
 TestBasic()
@@ -38,94 +46,94 @@ TestBasic()
 		IntrusiveTreeSetBaseHookTraits<IntItem>,
 		IntrusiveTreeSetOptions{.constant_time_size=constant_time_size}> set;
 
-	EXPECT_EQ(set.size(), 0U);
-	EXPECT_TRUE(set.empty());
+	CHECK(set.size() == 0U);
+	CHECK(set.empty());
 
-	EXPECT_FALSE(a.is_linked());
-	EXPECT_FALSE(b.is_linked());
+	CHECK_FALSE(a.is_linked());
+	CHECK_FALSE(b.is_linked());
 
 	set.insert(b);
 
-	EXPECT_FALSE(a.is_linked());
-	EXPECT_TRUE(b.is_linked());
+	CHECK_FALSE(a.is_linked());
+	CHECK(b.is_linked());
 
-	EXPECT_EQ(set.size(), 1U);
-	EXPECT_EQ(set.find(2), set.iterator_to(b));
-	EXPECT_EQ(&set.front(), &b);
+	CHECK(set.size() == 1U);
+	CHECK(set.find(2) == set.iterator_to(b));
+	CHECK(&set.front() == &b);
 
 	set.insert(a);
-	EXPECT_EQ(&set.front(), &a);
+	CHECK(&set.front() == &a);
 
-	EXPECT_TRUE(a.is_linked());
-	EXPECT_TRUE(b.is_linked());
+	CHECK(a.is_linked());
+	CHECK(b.is_linked());
 
 	set.insert(c);
-	EXPECT_EQ(&set.front(), &a);
+	CHECK(&set.front() == &a);
 
-	EXPECT_EQ(set.size(), 3U);
+	CHECK(set.size() == 3U);
 
-	EXPECT_NE(set.find(3), set.end());
-	EXPECT_EQ(set.find(3), set.iterator_to(c));
+	CHECK(set.find(3) != set.end());
+	CHECK(set.find(3) == set.iterator_to(c));
 
-	EXPECT_EQ(set.find(4), set.end());
+	CHECK(set.find(4) == set.end());
 
-	EXPECT_TRUE(c.is_linked());
+	CHECK(c.is_linked());
 
 	set.erase(set.iterator_to(c));
 
-	EXPECT_FALSE(c.is_linked());
+	CHECK_FALSE(c.is_linked());
 
-	EXPECT_EQ(set.size(), 2U);
-	EXPECT_EQ(set.find(3), set.end());
-	EXPECT_EQ(&set.front(), &a);
+	CHECK(set.size() == 2U);
+	CHECK(set.find(3) == set.end());
+	CHECK(&set.front() == &a);
 
 	set.insert(c);
 	set.insert(d);
 	set.insert(e);
 
-	EXPECT_EQ(set.size(), 5U);
-	EXPECT_EQ(&set.front(), &a);
+	CHECK(set.size() == 5U);
+	CHECK(&set.front() == &a);
 
-	EXPECT_EQ(set.find(1), set.iterator_to(a));
-	EXPECT_EQ(set.find(2), set.iterator_to(b));
-	EXPECT_EQ(set.find(3), set.iterator_to(c));
-	EXPECT_EQ(set.find(4), set.iterator_to(d));
-	EXPECT_EQ(set.find(5), set.iterator_to(e));
+	CHECK(set.find(1) == set.iterator_to(a));
+	CHECK(set.find(2) == set.iterator_to(b));
+	CHECK(set.find(3) == set.iterator_to(c));
+	CHECK(set.find(4) == set.iterator_to(d));
+	CHECK(set.find(5) == set.iterator_to(e));
 
-	EXPECT_TRUE(a.is_linked());
-	EXPECT_FALSE(f.is_linked());
+	CHECK(a.is_linked());
+	CHECK_FALSE(f.is_linked());
 
 	set.erase(set.iterator_to(a));
-	EXPECT_FALSE(a.is_linked());
-	EXPECT_FALSE(f.is_linked());
-	EXPECT_EQ(set.find(1), set.end());
-	EXPECT_EQ(set.size(), 4U);
-	EXPECT_EQ(&set.front(), &b);
+	CHECK_FALSE(a.is_linked());
+	CHECK_FALSE(f.is_linked());
+	CHECK(set.find(1) == set.end());
+	CHECK(set.size() == 4U);
+	CHECK(&set.front() == &b);
 
 	set.insert(f);
-	EXPECT_FALSE(a.is_linked());
-	EXPECT_TRUE(f.is_linked());
-	EXPECT_EQ(set.find(1), set.iterator_to(f));
-	EXPECT_EQ(set.size(), 5U);
-	EXPECT_EQ(&set.front(), &f);
+	CHECK_FALSE(a.is_linked());
+	CHECK(f.is_linked());
+	CHECK(set.find(1) == set.iterator_to(f));
+	CHECK(set.size() == 5U);
+	CHECK(&set.front() == &f);
 
 	set.pop_front();
-	EXPECT_FALSE(f.is_linked());
+	CHECK_FALSE(f.is_linked());
 
 	set.clear_and_dispose([](auto *i){ i->value = -1; });
 
-	EXPECT_EQ(set.size(), 0U);
-	EXPECT_TRUE(set.empty());
+	CHECK(set.size() == 0U);
+	CHECK(set.empty());
 
-	EXPECT_EQ(a.value, 1);
-	EXPECT_EQ(b.value, -1);
-	EXPECT_EQ(c.value, -1);
-	EXPECT_EQ(d.value, -1);
-	EXPECT_EQ(e.value, -1);
-	EXPECT_EQ(f.value, 1);
+	CHECK(a.value == 1);
+	CHECK(b.value == -1);
+	CHECK(c.value == -1);
+	CHECK(d.value == -1);
+	CHECK(e.value == -1);
+	CHECK(f.value == 1);
 }
 
-TEST(IntrusiveTreeSet, Basic)
+TEST_CASE("IntrusiveTreeSet: basic insert, erase and dispose")
 {
 	TestBasic<false>();
 	TestBasic<true>();
@@ -139,7 +147,7 @@ MakeIntItems(std::integer_sequence<int, values...>) noexcept
 	return {values...};
 }
 
-TEST(IntrusiveTreeSet, RandomOrder)
+TEST_CASE("IntrusiveTreeSet: unbalanced insertion order")
 {
 	auto items = MakeIntItems(std::make_integer_sequence<int, 32>());
 
@@ -179,21 +187,25 @@ TEST(IntrusiveTreeSet, RandomOrder)
 	set.insert(items[18]);
 	set.insert(items[19]);
 
-	EXPECT_EQ(set.size(), items.size());
+	CHECK(set.size() == items.size());
 
 	for (const auto &i : items) {
-		EXPECT_TRUE(i.is_linked());
+		CHECK(i.is_linked());
 	}
 
+	/* The original incremented the counter inside the assertion
+	   (expected++); doctest decomposes the expression into its two
+	   operands, so the increment is spelled out instead. */
 	int expected = 0;
 	for (const auto &i : set) {
-		EXPECT_EQ(i.value, expected++);
+		CHECK(i.value == expected);
+		++expected;
 	}
 
 	for (std::size_t remove = 0; remove < items.size(); ++remove) {
-		EXPECT_TRUE(items[remove].is_linked());
+		CHECK(items[remove].is_linked());
 		set.pop_front();
-		EXPECT_FALSE(items[remove].is_linked());
+		CHECK_FALSE(items[remove].is_linked());
 
 #ifndef NDEBUG
 		set.Check();
@@ -201,12 +213,13 @@ TEST(IntrusiveTreeSet, RandomOrder)
 
 		expected = remove + 1;
 		for (const auto &i : set) {
-			EXPECT_EQ(i.value, expected++);
+			CHECK(i.value == expected);
+			++expected;
 		}
 	}
 }
 
-TEST(IntrusiveTreeSet, LargeRandom)
+TEST_CASE("IntrusiveTreeSet: 1024 random values")
 {
 	std::set<int> dedup;
 	std::deque<std::unique_ptr<IntItem>> items;
@@ -240,17 +253,18 @@ TEST(IntrusiveTreeSet, LargeRandom)
 	std::size_t idx = 0;
 
 	for (const auto &i : set) {
-		EXPECT_EQ(i.value, items[idx++]->value);
+		CHECK(i.value == items[idx]->value);
+		++idx;
 	}
 
 	while (!set.empty()) {
-		EXPECT_FALSE(items.empty());
-		EXPECT_TRUE(items.front()->is_linked());
-		EXPECT_EQ(items.front()->value, set.front().value);
+		CHECK_FALSE(items.empty());
+		CHECK(items.front()->is_linked());
+		CHECK(items.front()->value == set.front().value);
 
 		// erase the front element
 		set.pop_front();
-		EXPECT_FALSE(items.front()->is_linked());
+		CHECK_FALSE(items.front()->is_linked());
 		items.pop_front();
 
 #ifndef NDEBUG
@@ -259,9 +273,9 @@ TEST(IntrusiveTreeSet, LargeRandom)
 
 		// erase a random element
 		const auto r = std::next(items.begin(), std::rand() % items.size());
-		EXPECT_TRUE((*r)->is_linked());
+		CHECK((*r)->is_linked());
 		set.erase(set.iterator_to(**r));
-		EXPECT_FALSE((*r)->is_linked());
+		CHECK_FALSE((*r)->is_linked());
 		items.erase(r);
 
 #ifndef NDEBUG
@@ -270,17 +284,18 @@ TEST(IntrusiveTreeSet, LargeRandom)
 
 		idx = 0;
 		for (const auto &i : set) {
-			EXPECT_EQ(i.value, items[idx++]->value);
+			CHECK(i.value == items[idx]->value);
+			++idx;
 		}
 	}
 
-	EXPECT_TRUE(items.empty());
+	CHECK(items.empty());
 }
 
 /**
  * Verify that is_linked() returns false for all items after clear().
  */
-TEST(IntrusiveTreeSet, ClearIsLinked)
+TEST_CASE("IntrusiveTreeSet: clear unlinks every item")
 {
 	IntItem a{1}, b{2}, c{3}, d{4}, e{5};
 
@@ -293,33 +308,33 @@ TEST(IntrusiveTreeSet, ClearIsLinked)
 	set.insert(d);
 	set.insert(e);
 
-	EXPECT_TRUE(a.is_linked());
-	EXPECT_TRUE(b.is_linked());
-	EXPECT_TRUE(c.is_linked());
-	EXPECT_TRUE(d.is_linked());
-	EXPECT_TRUE(e.is_linked());
-	EXPECT_EQ(set.size(), 5U);
+	CHECK(a.is_linked());
+	CHECK(b.is_linked());
+	CHECK(c.is_linked());
+	CHECK(d.is_linked());
+	CHECK(e.is_linked());
+	CHECK(set.size() == 5U);
 
 	set.clear();
 
-	EXPECT_TRUE(set.empty());
-	EXPECT_FALSE(a.is_linked());
-	EXPECT_FALSE(b.is_linked());
-	EXPECT_FALSE(c.is_linked());
-	EXPECT_FALSE(d.is_linked());
-	EXPECT_FALSE(e.is_linked());
+	CHECK(set.empty());
+	CHECK_FALSE(a.is_linked());
+	CHECK_FALSE(b.is_linked());
+	CHECK_FALSE(c.is_linked());
+	CHECK_FALSE(d.is_linked());
+	CHECK_FALSE(e.is_linked());
 
 	/* verify items can be re-inserted after clear() */
 	set.insert(c);
 	set.insert(a);
 
-	EXPECT_EQ(set.size(), 2U);
-	EXPECT_TRUE(a.is_linked());
-	EXPECT_FALSE(b.is_linked());
-	EXPECT_TRUE(c.is_linked());
-	EXPECT_EQ(&set.front(), &a);
-	EXPECT_EQ(set.find(1), set.iterator_to(a));
-	EXPECT_EQ(set.find(3), set.iterator_to(c));
+	CHECK(set.size() == 2U);
+	CHECK(a.is_linked());
+	CHECK_FALSE(b.is_linked());
+	CHECK(c.is_linked());
+	CHECK(&set.front() == &a);
+	CHECK(set.find(1) == set.iterator_to(a));
+	CHECK(set.find(3) == set.iterator_to(c));
 
 #ifndef NDEBUG
 	set.Check();
@@ -330,7 +345,7 @@ TEST(IntrusiveTreeSet, ClearIsLinked)
  * Verify that is_linked() returns false for all items after
  * clear_and_dispose().
  */
-TEST(IntrusiveTreeSet, ClearAndDisposeIsLinked)
+TEST_CASE("IntrusiveTreeSet: clear_and_dispose unlinks every item")
 {
 	IntItem a{1}, b{2}, c{3};
 
@@ -344,18 +359,18 @@ TEST(IntrusiveTreeSet, ClearAndDisposeIsLinked)
 	unsigned dispose_count = 0;
 	set.clear_and_dispose([&dispose_count](auto *) { ++dispose_count; });
 
-	EXPECT_EQ(dispose_count, 3U);
-	EXPECT_TRUE(set.empty());
-	EXPECT_FALSE(a.is_linked());
-	EXPECT_FALSE(b.is_linked());
-	EXPECT_FALSE(c.is_linked());
+	CHECK(dispose_count == 3U);
+	CHECK(set.empty());
+	CHECK_FALSE(a.is_linked());
+	CHECK_FALSE(b.is_linked());
+	CHECK_FALSE(c.is_linked());
 
 	/* verify items can be re-inserted after clear_and_dispose() */
 	set.insert(b);
 
-	EXPECT_EQ(set.size(), 1U);
-	EXPECT_TRUE(b.is_linked());
-	EXPECT_EQ(&set.front(), &b);
+	CHECK(set.size() == 1U);
+	CHECK(b.is_linked());
+	CHECK(&set.front() == &b);
 
 #ifndef NDEBUG
 	set.Check();
@@ -376,7 +391,7 @@ struct ZeroIntItem final : IntrusiveTreeSetHook<IntrusiveHookMode::TRACK> {
  * Fill a tree with many all-zero values.  This verifies the
  * robustness of the RedBlackTree implementation for this corner case.
  */
-TEST(IntrusiveTreeSet, Zero)
+TEST_CASE("IntrusiveTreeSet: 1024 identical values")
 {
 	std::array<ZeroIntItem, 1024> items;
 
@@ -419,25 +434,25 @@ TEST(IntrusiveTreeSet, Zero)
 	for (std::size_t i = 32; i < items.size(); ++i)
 		set.insert(items[i]);
 
-	EXPECT_EQ(set.size(), items.size());
+	CHECK(set.size() == items.size());
 
 	for (const auto &i : items) {
-		EXPECT_TRUE(i.is_linked());
+		CHECK(i.is_linked());
 	}
 
 	for (const auto &i : set) {
-		EXPECT_EQ(i.value, 0);
+		CHECK(i.value == 0);
 	}
 
 	for (auto &i : items) {
-		EXPECT_TRUE(i.is_linked());
+		CHECK(i.is_linked());
 		set.erase(set.iterator_to(i));
-		EXPECT_FALSE(i.is_linked());
+		CHECK_FALSE(i.is_linked());
 
 #ifndef NDEBUG
 		set.Check();
 #endif
 	}
 
-	EXPECT_TRUE(set.empty());
+	CHECK(set.empty());
 }

@@ -3,8 +3,10 @@
 
 #include "util/IntrusiveHashSet.hxx"
 
-#include <gtest/gtest.h>
+#include <doctest/doctest.h>
 
+#include <cstddef>
+#include <functional>
 #include <string>
 
 namespace {
@@ -34,7 +36,7 @@ struct IntItem final : IntrusiveHashSetHook<IntrusiveHookMode::TRACK> {
 
 } // anonymous namespace
 
-TEST(IntrusiveHashSet, Basic)
+TEST_CASE("IntrusiveHashSet: basic")
 {
 	IntItem a{1}, b{2}, c{3}, d{4}, e{5}, f{1};
 
@@ -45,82 +47,82 @@ TEST(IntrusiveHashSet, Basic)
 
 	{
 		auto [position, inserted] = set.insert_check(2);
-		ASSERT_TRUE(inserted);
+		REQUIRE(inserted);
 		set.insert_commit(position, b);
 	}
 
-	ASSERT_FALSE(set.insert_check(2).second);
-	ASSERT_FALSE(set.insert_check(b).second);
+	CHECK_FALSE(set.insert_check(2).second);
+	CHECK_FALSE(set.insert_check(b).second);
 
 	{
 		auto [position, inserted] = set.insert_check(a);
-		ASSERT_TRUE(inserted);
+		REQUIRE(inserted);
 		set.insert_commit(position, a);
 	}
 
 	set.insert(c);
 
-	ASSERT_EQ(set.size(), 3U);
+	CHECK(set.size() == 3U);
 
-	ASSERT_NE(set.find(c), set.end());
-	ASSERT_EQ(set.find(c), set.iterator_to(c));
-	ASSERT_NE(set.find(3), set.end());
-	ASSERT_EQ(set.find(3), set.iterator_to(c));
+	CHECK(set.find(c) != set.end());
+	CHECK(set.find(c) == set.iterator_to(c));
+	CHECK(set.find(3) != set.end());
+	CHECK(set.find(3) == set.iterator_to(c));
 
-	ASSERT_EQ(set.find(4), set.end());
-	ASSERT_EQ(set.find(d), set.end());
+	CHECK(set.find(4) == set.end());
+	CHECK(set.find(d) == set.end());
 
 	set.erase(set.iterator_to(c));
 
-	ASSERT_EQ(set.size(), 2U);
-	ASSERT_EQ(set.find(3), set.end());
-	ASSERT_EQ(set.find(c), set.end());
+	CHECK(set.size() == 2U);
+	CHECK(set.find(3) == set.end());
+	CHECK(set.find(c) == set.end());
 
 	set.insert(c);
 	set.insert(d);
 	set.insert(e);
 
-	ASSERT_EQ(set.size(), 5U);
-	ASSERT_FALSE(set.insert_check(1).second);
-	ASSERT_EQ(set.insert_check(1).first, set.iterator_to(a));
-	ASSERT_FALSE(set.insert_check(f).second);
-	ASSERT_EQ(set.insert_check(f).first, set.iterator_to(a));
+	CHECK(set.size() == 5U);
+	CHECK_FALSE(set.insert_check(1).second);
+	CHECK(set.insert_check(1).first == set.iterator_to(a));
+	CHECK_FALSE(set.insert_check(f).second);
+	CHECK(set.insert_check(f).first == set.iterator_to(a));
 
-	ASSERT_EQ(set.find(1), set.iterator_to(a));
-	ASSERT_EQ(set.find(2), set.iterator_to(b));
-	ASSERT_EQ(set.find(3), set.iterator_to(c));
-	ASSERT_EQ(set.find(4), set.iterator_to(d));
-	ASSERT_EQ(set.find(5), set.iterator_to(e));
+	CHECK(set.find(1) == set.iterator_to(a));
+	CHECK(set.find(2) == set.iterator_to(b));
+	CHECK(set.find(3) == set.iterator_to(c));
+	CHECK(set.find(4) == set.iterator_to(d));
+	CHECK(set.find(5) == set.iterator_to(e));
 
-	ASSERT_EQ(set.find(a), set.iterator_to(a));
-	ASSERT_EQ(set.find(b), set.iterator_to(b));
-	ASSERT_EQ(set.find(c), set.iterator_to(c));
-	ASSERT_EQ(set.find(d), set.iterator_to(d));
-	ASSERT_EQ(set.find(e), set.iterator_to(e));
+	CHECK(set.find(a) == set.iterator_to(a));
+	CHECK(set.find(b) == set.iterator_to(b));
+	CHECK(set.find(c) == set.iterator_to(c));
+	CHECK(set.find(d) == set.iterator_to(d));
+	CHECK(set.find(e) == set.iterator_to(e));
 
 	set.erase(set.find(1));
 
 	{
 		auto [position, inserted] = set.insert_check(f);
-		ASSERT_TRUE(inserted);
+		REQUIRE(inserted);
 		set.insert_commit(position, f);
 	}
 
-	ASSERT_EQ(set.find(a), set.iterator_to(f));
-	ASSERT_EQ(set.find(f), set.iterator_to(f));
-	ASSERT_EQ(set.find(1), set.iterator_to(f));
+	CHECK(set.find(a) == set.iterator_to(f));
+	CHECK(set.find(f) == set.iterator_to(f));
+	CHECK(set.find(1) == set.iterator_to(f));
 
 	set.clear_and_dispose([](auto *i){ i->value = -1; });
 
-	ASSERT_EQ(a.value, 1);
-	ASSERT_EQ(b.value, -1);
-	ASSERT_EQ(c.value, -1);
-	ASSERT_EQ(d.value, -1);
-	ASSERT_EQ(e.value, -1);
-	ASSERT_EQ(f.value, -1);
+	CHECK(a.value == 1);
+	CHECK(b.value == -1);
+	CHECK(c.value == -1);
+	CHECK(d.value == -1);
+	CHECK(e.value == -1);
+	CHECK(f.value == -1);
 }
 
-TEST(IntrusiveHashSet, Multi)
+TEST_CASE("IntrusiveHashSet: duplicate keys")
 {
 	IntItem a{1}, b{2}, c{3}, d{4}, e{5}, f{1};
 
@@ -136,23 +138,34 @@ TEST(IntrusiveHashSet, Multi)
 	set.insert(e);
 	set.insert(f);
 
-	ASSERT_NE(set.find(f), set.end());
-	ASSERT_TRUE(&*set.find(a) == &a || &*set.find(a) == &f);
-	ASSERT_TRUE(&*set.find(f) == &a || &*set.find(f) == &f);
+	CHECK(set.find(f) != set.end());
 
-	ASSERT_EQ(set.remove_and_dispose_key(a, [](auto*){}), 2U);
-	ASSERT_EQ(set.find(a), set.end());
-	ASSERT_EQ(set.find(f), set.end());
+	/* a and f carry the same key, so the lookup may resolve to either
+	   of them.  doctest refuses || inside an assertion, hence the
+	   disjunctions are computed into named values first; the end()
+	   check moved inside them because they dereference the iterator */
+	const auto it_a = set.find(a);
+	const auto it_f = set.find(f);
+	const bool a_is_one_of_the_pair =
+		it_a != set.end() && (&*it_a == &a || &*it_a == &f);
+	const bool f_is_one_of_the_pair =
+		it_f != set.end() && (&*it_f == &a || &*it_f == &f);
+	CHECK(a_is_one_of_the_pair);
+	CHECK(f_is_one_of_the_pair);
 
-	ASSERT_NE(set.find(b), set.end());
-	ASSERT_EQ(&*set.find(b), &b);
-	ASSERT_EQ(set.remove_and_dispose_key(b, [](auto*){}), 1U);
-	ASSERT_EQ(set.find(b), set.end());
-	ASSERT_EQ(set.remove_and_dispose_key(b, [](auto*){}), 0U);
-	ASSERT_EQ(set.find(b), set.end());
+	CHECK(set.remove_and_dispose_key(a, [](auto*){}) == 2U);
+	CHECK(set.find(a) == set.end());
+	CHECK(set.find(f) == set.end());
+
+	CHECK(set.find(b) != set.end());
+	CHECK(&*set.find(b) == &b);
+	CHECK(set.remove_and_dispose_key(b, [](auto*){}) == 1U);
+	CHECK(set.find(b) == set.end());
+	CHECK(set.remove_and_dispose_key(b, [](auto*){}) == 0U);
+	CHECK(set.find(b) == set.end());
 }
 
-TEST(IntrusiveHashSet, ForEachKey)
+TEST_CASE("IntrusiveHashSet: for_each_key")
 {
 	IntItem a{1}, b{2}, c{3}, d{1}, e{1};
 
@@ -167,24 +180,28 @@ TEST(IntrusiveHashSet, ForEachKey)
 	set.insert(d);
 	set.insert(e);
 
+	/* The assertions inside the callback are CHECK rather than the
+	   original ASSERT: REQUIRE would unwind out of the container's own
+	   iteration, and the count below already decides the case. */
+
 	/* key with multiple matches */
 	{
 		std::size_t count = 0;
 		set.for_each_key(1, [&count](const IntItem &item) {
-			ASSERT_EQ(item.value, 1);
+			CHECK(item.value == 1);
 			++count;
 		});
-		ASSERT_EQ(count, 3U);
+		CHECK(count == 3U);
 	}
 
 	/* key with single match */
 	{
 		std::size_t count = 0;
 		set.for_each_key(2, [&count](const IntItem &item) {
-			ASSERT_EQ(item.value, 2);
+			CHECK(item.value == 2);
 			++count;
 		});
-		ASSERT_EQ(count, 1U);
+		CHECK(count == 1U);
 	}
 
 	/* key with no matches */
@@ -193,7 +210,7 @@ TEST(IntrusiveHashSet, ForEachKey)
 		set.for_each_key(42, [&count]([[maybe_unused]] const IntItem &item) {
 			++count;
 		});
-		ASSERT_EQ(count, 0U);
+		CHECK(count == 0U);
 	}
 
 	/* const overload */
@@ -201,14 +218,14 @@ TEST(IntrusiveHashSet, ForEachKey)
 		const auto &cset = set;
 		std::size_t count = 0;
 		cset.for_each_key(1, [&count](const IntItem &item) {
-			ASSERT_EQ(item.value, 1);
+			CHECK(item.value == 1);
 			++count;
 		});
-		ASSERT_EQ(count, 3U);
+		CHECK(count == 3U);
 	}
 }
 
-TEST(IntrusiveHashSet, Tag)
+TEST_CASE("IntrusiveHashSet: two tags on one item")
 {
 	struct A {};
 	struct B {};
@@ -248,35 +265,35 @@ TEST(IntrusiveHashSet, Tag)
 						   std::equal_to<int>>,
 			 IntrusiveHashSetBaseHookTraits<TaggedItem, B>> b;
 
-	EXPECT_TRUE(a.empty());
-	EXPECT_TRUE(b.empty());
+	CHECK(a.empty());
+	CHECK(b.empty());
 
 	a.insert(one);
 	a.insert(two);
 
-	EXPECT_FALSE(a.empty());
-	EXPECT_TRUE(b.empty());
+	CHECK_FALSE(a.empty());
+	CHECK(b.empty());
 
 	b.insert(one);
 
-	EXPECT_FALSE(a.empty());
-	EXPECT_FALSE(b.empty());
+	CHECK_FALSE(a.empty());
+	CHECK_FALSE(b.empty());
 
 	a.clear();
 
-	EXPECT_TRUE(a.empty());
-	EXPECT_FALSE(b.empty());
+	CHECK(a.empty());
+	CHECK_FALSE(b.empty());
 
 	a.insert(two);
 	a.insert(one);
 
-	EXPECT_FALSE(a.empty());
-	EXPECT_FALSE(b.empty());
+	CHECK_FALSE(a.empty());
+	CHECK_FALSE(b.empty());
 
 	b.erase(b.iterator_to(one));
 
-	EXPECT_FALSE(a.empty());
-	EXPECT_TRUE(b.empty());
+	CHECK_FALSE(a.empty());
+	CHECK(b.empty());
 }
 
 /**
@@ -285,7 +302,7 @@ TEST(IntrusiveHashSet, Tag)
  * the container - something remove_and_dispose_key_if() (disposing while
  * iterating the live bucket) does not allow.
  */
-TEST(IntrusiveHashSet, SafeRemoveAndDisposeKeyIf)
+TEST_CASE("IntrusiveHashSet: safe_remove_and_dispose_key_if")
 {
 	IntItem a{1}, b{1}, c{1}, d{2};
 
@@ -313,16 +330,16 @@ TEST(IntrusiveHashSet, SafeRemoveAndDisposeKeyIf)
 				set.erase(set.iterator_to(b));
 		});
 
-	EXPECT_EQ(n, std::size_t(2));
-	EXPECT_EQ(disposed, std::size_t(2));
+	CHECK(n == std::size_t(2));
+	CHECK(disposed == std::size_t(2));
 
 	/* a and c were disposed, b was erased by the disposer */
-	EXPECT_FALSE(a.is_linked());
-	EXPECT_FALSE(b.is_linked());
-	EXPECT_FALSE(c.is_linked());
-	EXPECT_EQ(set.find(a), set.end());
+	CHECK_FALSE(a.is_linked());
+	CHECK_FALSE(b.is_linked());
+	CHECK_FALSE(c.is_linked());
+	CHECK(set.find(a) == set.end());
 
 	/* the item in the other bucket is untouched */
-	EXPECT_TRUE(d.is_linked());
-	EXPECT_NE(set.find(d), set.end());
+	CHECK(d.is_linked());
+	CHECK(set.find(d) != set.end());
 }

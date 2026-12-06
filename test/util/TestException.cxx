@@ -4,16 +4,22 @@
 
 #include "util/Exception.hxx"
 
-#include <gtest/gtest.h>
+#include <doctest/doctest.h>
+
+#include <exception>
+#include <stdexcept>
+#include <string>
+#include <string_view>
 
 using std::string_view_literals::operator""sv;
 
-TEST(ExceptionTest, RuntimeError)
+TEST_CASE("Exception: full message of a runtime_error")
 {
-	ASSERT_EQ(GetFullMessage(std::make_exception_ptr(std::runtime_error("Foo"))), "Foo");
+	CHECK(GetFullMessage(std::make_exception_ptr(std::runtime_error("Foo")))
+	      == "Foo");
 }
 
-TEST(ExceptionTest, DerivedError)
+TEST_CASE("Exception: full message of a derived error")
 {
 	class DerivedError : public std::runtime_error {
 	public:
@@ -21,10 +27,11 @@ TEST(ExceptionTest, DerivedError)
 			:std::runtime_error(_msg) {}
 	};
 
-	ASSERT_EQ(GetFullMessage(std::make_exception_ptr(DerivedError("Foo"))), "Foo");
+	CHECK(GetFullMessage(std::make_exception_ptr(DerivedError("Foo")))
+	      == "Foo");
 }
 
-TEST(ExceptionTest, GetFullMessageSanitize)
+TEST_CASE("Exception: full message is sanitized and nested")
 {
 	try {
 		try {
@@ -33,33 +40,52 @@ TEST(ExceptionTest, GetFullMessageSanitize)
 			std::throw_with_nested(std::runtime_error{"foo\r\n\tbar"});
 		}
 
-		FAIL();
+		FAIL("the nested exception was not thrown out of the block");
 	} catch (...) {
-		ASSERT_EQ(GetFullMessage(std::current_exception()),
-			  "foo bar; ABC DEF"sv);
+		CHECK(GetFullMessage(std::current_exception())
+		      == "foo bar; ABC DEF"sv);
 	}
 }
 
-TEST(ExceptionTest, GetInnerMessage)
+TEST_CASE("Exception: inner message")
 {
-	ASSERT_STREQ(GetInnerMessage(std::make_exception_ptr(std::runtime_error{"Foo"})), "Foo");
+	/* GetInnerMessage() returns const char *, and doctest compares two
+	   const char * by address unless
+	   DOCTEST_CONFIG_TREAT_CHAR_STAR_AS_STRING is defined, so both
+	   sides are spelled as string views. */
+	CHECK(std::string_view{
+		      GetInnerMessage(std::make_exception_ptr(std::runtime_error{"Foo"}))}
+	      == "Foo");
 
 	try {
 		throw std::runtime_error{"inner"};
 	} catch (const std::exception &e1) {
-		ASSERT_STREQ(e1.what(), "inner");
-		ASSERT_STREQ(GetInnerMessage(std::current_exception()), "inner");
+		CHECK(std::string_view{e1.what()} == "inner");
+		CHECK(std::string_view{GetInnerMessage(std::current_exception())}
+		      == "inner");
 
 		try {
 			std::throw_with_nested(std::runtime_error{"outer"});
 		} catch (const std::exception &e2) {
-			ASSERT_STREQ(e2.what(), "outer");
-			ASSERT_STREQ(GetInnerMessage(std::current_exception()), "inner");
+			CHECK(std::string_view{e2.what()} == "outer");
+			CHECK(std::string_view{GetInnerMessage(std::current_exception())}
+			      == "inner");
 		}
 	}
 }
 
-TEST(ExceptionTest, FindNestedDirect)
+TEST_CASE("Exception: message of an exception without a message")
+{
+	/* An int carries no what(), so both accessors fall back to their
+	   fallback argument. */
+	const auto ep = std::make_exception_ptr(42);
+	CHECK(std::string_view{GetInnerMessage(ep)} == "Unknown exception");
+	CHECK(std::string_view{GetInnerMessage(ep, "none")} == "none");
+	CHECK(GetFullMessage(ep) == "Unknown exception");
+	CHECK(GetFullMessage(ep, "none") == "none");
+}
+
+TEST_CASE("Exception: FindNested finds a directly thrown type")
 {
 	struct Foo {};
 	struct Bar {};
@@ -68,26 +94,23 @@ TEST(ExceptionTest, FindNestedDirect)
 	try {
 		throw Foo{};
 	} catch (...) {
-		EXPECT_NE(FindNested<Foo>(std::current_exception()),
-			  nullptr);
+		CHECK(FindNested<Foo>(std::current_exception()) != nullptr);
 	}
 
 	try {
 		throw Bar{};
 	} catch (...) {
-		EXPECT_EQ(FindNested<Foo>(std::current_exception()),
-			  nullptr);
+		CHECK(FindNested<Foo>(std::current_exception()) == nullptr);
 	}
 
 	try {
 		throw Derived{};
 	} catch (...) {
-		EXPECT_NE(FindNested<Foo>(std::current_exception()),
-			  nullptr);
+		CHECK(FindNested<Foo>(std::current_exception()) != nullptr);
 	}
 }
 
-TEST(ExceptionTest, FindNestedIndirect)
+TEST_CASE("Exception: FindNested finds a type below the outermost one")
 {
 	struct Foo {};
 	struct Bar {};
@@ -100,8 +123,7 @@ TEST(ExceptionTest, FindNestedIndirect)
 		try {
 			std::throw_with_nested(Outer{});
 		} catch (...) {
-			EXPECT_NE(FindNested<Foo>(std::current_exception()),
-				  nullptr);
+			CHECK(FindNested<Foo>(std::current_exception()) != nullptr);
 		}
 	}
 
@@ -111,8 +133,7 @@ TEST(ExceptionTest, FindNestedIndirect)
 		try {
 			std::throw_with_nested(Outer{});
 		} catch (...) {
-			EXPECT_EQ(FindNested<Foo>(std::current_exception()),
-				  nullptr);
+			CHECK(FindNested<Foo>(std::current_exception()) == nullptr);
 		}
 	}
 
@@ -122,8 +143,7 @@ TEST(ExceptionTest, FindNestedIndirect)
 		try {
 			std::throw_with_nested(Outer{});
 		} catch (...) {
-			EXPECT_NE(FindNested<Foo>(std::current_exception()),
-				  nullptr);
+			CHECK(FindNested<Foo>(std::current_exception()) != nullptr);
 		}
 	}
 }
@@ -141,7 +161,7 @@ CheckFindRetrowNested(std::exception_ptr e) noexcept
 	return false;
 }
 
-TEST(ExceptionTest, FindRetrowNestedDirect)
+TEST_CASE("Exception: FindRetrowNested with a directly thrown type")
 {
 	struct Foo {};
 	struct Bar {};
@@ -150,23 +170,23 @@ TEST(ExceptionTest, FindRetrowNestedDirect)
 	try {
 		throw Foo{};
 	} catch (...) {
-		EXPECT_TRUE(CheckFindRetrowNested<Foo>(std::current_exception()));
+		CHECK(CheckFindRetrowNested<Foo>(std::current_exception()));
 	}
 
 	try {
 		throw Bar{};
 	} catch (...) {
-		EXPECT_FALSE(CheckFindRetrowNested<Foo>(std::current_exception()));
+		CHECK_FALSE(CheckFindRetrowNested<Foo>(std::current_exception()));
 	}
 
 	try {
 		throw Derived{};
 	} catch (...) {
-		EXPECT_TRUE(CheckFindRetrowNested<Foo>(std::current_exception()));
+		CHECK(CheckFindRetrowNested<Foo>(std::current_exception()));
 	}
 }
 
-TEST(ExceptionTest, FindRetrowNestedIndirect)
+TEST_CASE("Exception: FindRetrowNested below the outermost type")
 {
 	struct Foo {};
 	struct Bar {};
@@ -179,7 +199,7 @@ TEST(ExceptionTest, FindRetrowNestedIndirect)
 		try {
 			std::throw_with_nested(Outer{});
 		} catch (...) {
-			EXPECT_TRUE(CheckFindRetrowNested<Foo>(std::current_exception()));
+			CHECK(CheckFindRetrowNested<Foo>(std::current_exception()));
 		}
 	}
 
@@ -189,7 +209,7 @@ TEST(ExceptionTest, FindRetrowNestedIndirect)
 		try {
 			std::throw_with_nested(Outer{});
 		} catch (...) {
-			EXPECT_FALSE(CheckFindRetrowNested<Foo>(std::current_exception()));
+			CHECK_FALSE(CheckFindRetrowNested<Foo>(std::current_exception()));
 		}
 	}
 
@@ -199,12 +219,12 @@ TEST(ExceptionTest, FindRetrowNestedIndirect)
 		try {
 			std::throw_with_nested(Outer{});
 		} catch (...) {
-			EXPECT_TRUE(CheckFindRetrowNested<Foo>(std::current_exception()));
+			CHECK(CheckFindRetrowNested<Foo>(std::current_exception()));
 		}
 	}
 }
 
-TEST(ExceptionTest, FindRetrowNestedIndirectRuntimeError)
+TEST_CASE("Exception: FindRetrowNested below a runtime_error")
 {
 	struct Foo {};
 	struct Bar {};
@@ -216,7 +236,7 @@ TEST(ExceptionTest, FindRetrowNestedIndirectRuntimeError)
 		try {
 			std::throw_with_nested(std::runtime_error("X"));
 		} catch (...) {
-			EXPECT_TRUE(CheckFindRetrowNested<Foo>(std::current_exception()));
+			CHECK(CheckFindRetrowNested<Foo>(std::current_exception()));
 		}
 	}
 
@@ -226,7 +246,7 @@ TEST(ExceptionTest, FindRetrowNestedIndirectRuntimeError)
 		try {
 			std::throw_with_nested(std::runtime_error("X"));
 		} catch (...) {
-			EXPECT_FALSE(CheckFindRetrowNested<Foo>(std::current_exception()));
+			CHECK_FALSE(CheckFindRetrowNested<Foo>(std::current_exception()));
 		}
 	}
 
@@ -236,7 +256,7 @@ TEST(ExceptionTest, FindRetrowNestedIndirectRuntimeError)
 		try {
 			std::throw_with_nested(std::runtime_error("X"));
 		} catch (...) {
-			EXPECT_TRUE(CheckFindRetrowNested<Foo>(std::current_exception()));
+			CHECK(CheckFindRetrowNested<Foo>(std::current_exception()));
 		}
 	}
 }

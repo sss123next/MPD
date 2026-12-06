@@ -3,32 +3,45 @@
 
 #include "util/TerminatedArray.hxx"
 
-#include <gtest/gtest.h>
+#include <doctest/doctest.h>
 
-TEST(TerminatedArray, PointerArray)
+#include <iterator>
+#include <string_view>
+
+TEST_CASE("TerminatedArray: pointer array")
 {
 	const char *const raw_array[] = {"foo", "bar", nullptr};
 
 	TerminatedArray<const char *const, nullptr> array{raw_array};
-	EXPECT_STREQ(*array.begin(), "foo");
-	EXPECT_STREQ(*std::next(array.begin()), "bar");
-	EXPECT_EQ(std::prev(std::next(array.begin())), array.begin());
-	EXPECT_NE(array.begin(), array.end());
-	EXPECT_NE(std::next(array.begin()), array.end());
-	EXPECT_EQ(std::next(array.begin(), 2), array.end());
+
+	/* The elements happen to be strings, so the comparison has to be
+	   spelled out as strings: doctest compares two const char * by
+	   address unless DOCTEST_CONFIG_TREAT_CHAR_STAR_AS_STRING is set.
+	   The iterator comparisons below are pointer comparisons on
+	   purpose -- they assert iterator identity. */
+	CHECK(std::string_view{*array.begin()} == "foo");
+	CHECK(std::string_view{*std::next(array.begin())} == "bar");
+	CHECK(std::prev(std::next(array.begin())) == array.begin());
+	CHECK(array.begin() != array.end());
+	CHECK(std::next(array.begin()) != array.end());
+	CHECK(std::next(array.begin(), 2) == array.end());
 }
 
-TEST(TerminatedArray, CSTring)
+TEST_CASE("TerminatedArray: C string")
 {
 	const char raw_array[] = "abc";
 
 	TerminatedArray<const char, '\0'> array{raw_array};
-	EXPECT_EQ(*array.begin(), 'a');
-	EXPECT_EQ(*std::next(array.begin()), 'b');
-	EXPECT_EQ(*std::next(array.begin(), 2), 'c');
-	EXPECT_EQ(std::prev(std::next(array.begin())), array.begin());
-	EXPECT_NE(array.begin(), array.end());
-	EXPECT_NE(std::next(array.begin()), array.end());
-	EXPECT_NE(std::next(array.begin(), 2), array.end());
-	EXPECT_EQ(std::next(array.begin(), 3), array.end());
+	CHECK(*array.begin() == 'a');
+	CHECK(*std::next(array.begin()) == 'b');
+	CHECK(*std::next(array.begin(), 2) == 'c');
+
+	/* the iterators are const char *, and here the assertion is about
+	   the position, not the character behind it -- so the address
+	   comparison which doctest performs by default is the wanted one */
+	CHECK(std::prev(std::next(array.begin())) == array.begin());
+	CHECK(array.begin() != array.end());
+	CHECK(std::next(array.begin()) != array.end());
+	CHECK(std::next(array.begin(), 2) != array.end());
+	CHECK(std::next(array.begin(), 3) == array.end());
 }

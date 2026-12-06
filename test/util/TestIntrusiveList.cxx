@@ -4,8 +4,10 @@
 #include "util/IntrusiveList.hxx"
 #include "util/SortList.hxx"
 
-#include <gtest/gtest.h>
+#include <doctest/doctest.h>
 
+#include <cstddef>
+#include <iterator>
 #include <string>
 
 namespace {
@@ -43,7 +45,7 @@ ToStringReverse(const IntrusiveList<CharItem<mode>> &list,
 
 } // anonymous namespace
 
-TEST(IntrusiveList, Basic)
+TEST_CASE("IntrusiveList: splice a range from another list")
 {
 	using Item = CharItem<IntrusiveHookMode::NORMAL>;
 
@@ -53,13 +55,13 @@ TEST(IntrusiveList, Basic)
 	for (auto &i : items)
 		list.push_back(i);
 
-	ASSERT_EQ(ToString(list, list.begin(), 5), "abc_a");
-	ASSERT_EQ(ToStringReverse(list, list.begin(), 5), "a_cba");
+	CHECK(ToString(list, list.begin(), 5) == "abc_a");
+	CHECK(ToStringReverse(list, list.begin(), 5) == "a_cba");
 
 	items[1].unlink();
 
-	ASSERT_EQ(ToString(list, list.begin(), 4), "ac_a");
-	ASSERT_EQ(ToStringReverse(list, list.begin(), 4), "a_ca");
+	CHECK(ToString(list, list.begin(), 4) == "ac_a");
+	CHECK(ToStringReverse(list, list.begin(), 4) == "a_ca");
 
 	IntrusiveList<Item> other_list;
 	Item other_items[]{'d', 'e', 'f', 'g'};
@@ -70,21 +72,21 @@ TEST(IntrusiveList, Basic)
 		    other_list.iterator_to(other_items[1]),
 		    other_list.iterator_to(other_items[3]), 2);
 
-	ASSERT_EQ(ToString(other_list, other_list.begin(), 4), "dg_d");
-	ASSERT_EQ(ToStringReverse(other_list, other_list.begin(), 4), "d_gd");
+	CHECK(ToString(other_list, other_list.begin(), 4) == "dg_d");
+	CHECK(ToStringReverse(other_list, other_list.begin(), 4) == "d_gd");
 
-	ASSERT_EQ(ToString(list, list.begin(), 6), "aefc_a");
-	ASSERT_EQ(ToStringReverse(list, list.begin(), 6), "a_cfea");
+	CHECK(ToString(list, list.begin(), 6) == "aefc_a");
+	CHECK(ToStringReverse(list, list.begin(), 6) == "a_cfea");
 }
 
-TEST(IntrusiveList, Track)
+TEST_CASE("IntrusiveList: track hook mode reports linkage")
 {
 	using Item = CharItem<IntrusiveHookMode::TRACK>;
 
 	Item items[]{'a', 'b', 'c'};
 
 	for (const auto &i : items)
-		ASSERT_FALSE(i.is_linked());
+		CHECK_FALSE(i.is_linked());
 
 	IntrusiveList<Item> list;
 
@@ -93,58 +95,58 @@ TEST(IntrusiveList, Track)
 	list.push_front(items[0]);
 
 	for (const auto &i : items)
-		ASSERT_TRUE(i.is_linked());
+		CHECK(i.is_linked());
 
-	ASSERT_EQ(ToString(list, list.begin(), 5), "abc_a");
-	ASSERT_EQ(ToStringReverse(list, list.begin(), 5), "a_cba");
+	CHECK(ToString(list, list.begin(), 5) == "abc_a");
+	CHECK(ToStringReverse(list, list.begin(), 5) == "a_cba");
 
 	items[1].unlink();
 
-	ASSERT_TRUE(items[0].is_linked());
-	ASSERT_FALSE(items[1].is_linked());
-	ASSERT_TRUE(items[2].is_linked());
+	CHECK(items[0].is_linked());
+	CHECK_FALSE(items[1].is_linked());
+	CHECK(items[2].is_linked());
 
-	ASSERT_EQ(ToString(list, list.begin(), 4), "ac_a");
-	ASSERT_EQ(ToStringReverse(list, list.begin(), 4), "a_ca");
+	CHECK(ToString(list, list.begin(), 4) == "ac_a");
+	CHECK(ToStringReverse(list, list.begin(), 4) == "a_ca");
 
 	list.erase(list.iterator_to(items[0]));
 
-	ASSERT_FALSE(items[0].is_linked());
-	ASSERT_FALSE(items[1].is_linked());
-	ASSERT_TRUE(items[2].is_linked());
+	CHECK_FALSE(items[0].is_linked());
+	CHECK_FALSE(items[1].is_linked());
+	CHECK(items[2].is_linked());
 
-	ASSERT_EQ(ToString(list, list.begin(), 3), "c_c");
-	ASSERT_EQ(ToStringReverse(list, list.begin(), 3), "c_c");
+	CHECK(ToString(list, list.begin(), 3) == "c_c");
+	CHECK(ToStringReverse(list, list.begin(), 3) == "c_c");
 
 	list.clear();
 
-	ASSERT_FALSE(items[0].is_linked());
-	ASSERT_FALSE(items[1].is_linked());
-	ASSERT_FALSE(items[2].is_linked());
+	CHECK_FALSE(items[0].is_linked());
+	CHECK_FALSE(items[1].is_linked());
+	CHECK_FALSE(items[2].is_linked());
 
-	ASSERT_EQ(ToString(list, list.begin(), 2), "__");
-	ASSERT_EQ(ToStringReverse(list, list.begin(), 2), "__");
+	CHECK(ToString(list, list.begin(), 2) == "__");
+	CHECK(ToStringReverse(list, list.begin(), 2) == "__");
 
 	{
 		IntrusiveList<Item> list2;
 		list2.push_back(items[0]);
-		ASSERT_TRUE(items[0].is_linked());
+		CHECK(items[0].is_linked());
 	}
 
-	ASSERT_FALSE(items[0].is_linked());
+	CHECK_FALSE(items[0].is_linked());
 }
 
-TEST(IntrusiveList, AutoUnlink)
+TEST_CASE("IntrusiveList: auto_unlink hook drops a destroyed item")
 {
 	using Item = CharItem<IntrusiveHookMode::AUTO_UNLINK>;
 
 	Item a{'a'};
-	ASSERT_FALSE(a.is_linked());
+	CHECK_FALSE(a.is_linked());
 
 	IntrusiveList<Item> list;
 
 	Item b{'b'};
-	ASSERT_FALSE(b.is_linked());
+	CHECK_FALSE(b.is_linked());
 
 	{
 		Item c{'c'};
@@ -153,20 +155,20 @@ TEST(IntrusiveList, AutoUnlink)
 		list.push_back(b);
 		list.push_back(c);
 
-		ASSERT_TRUE(a.is_linked());
-		ASSERT_TRUE(b.is_linked());
-		ASSERT_TRUE(c.is_linked());
+		CHECK(a.is_linked());
+		CHECK(b.is_linked());
+		CHECK(c.is_linked());
 
-		ASSERT_EQ(ToString(list, list.begin(), 5), "abc_a");
+		CHECK(ToString(list, list.begin(), 5) == "abc_a");
 	}
 
-	ASSERT_EQ(ToString(list, list.begin(), 5), "ab_ab");
+	CHECK(ToString(list, list.begin(), 5) == "ab_ab");
 
-	ASSERT_TRUE(a.is_linked());
-	ASSERT_TRUE(b.is_linked());
+	CHECK(a.is_linked());
+	CHECK(b.is_linked());
 }
 
-TEST(IntrusiveList, Tag)
+TEST_CASE("IntrusiveList: two tags on one item")
 {
 	struct A {};
 	struct B {};
@@ -180,38 +182,38 @@ TEST(IntrusiveList, Tag)
 	IntrusiveList<TaggedItem, IntrusiveListBaseHookTraits<TaggedItem, A>> a;
 	IntrusiveList<TaggedItem, IntrusiveListBaseHookTraits<TaggedItem, B>> b;
 
-	EXPECT_TRUE(a.empty());
-	EXPECT_TRUE(b.empty());
+	CHECK(a.empty());
+	CHECK(b.empty());
 
 	a.push_back(one);
 	a.push_back(two);
 
-	EXPECT_FALSE(a.empty());
-	EXPECT_TRUE(b.empty());
+	CHECK_FALSE(a.empty());
+	CHECK(b.empty());
 
 	b.push_back(one);
 
-	EXPECT_FALSE(a.empty());
-	EXPECT_FALSE(b.empty());
+	CHECK_FALSE(a.empty());
+	CHECK_FALSE(b.empty());
 
 	a.clear();
 
-	EXPECT_TRUE(a.empty());
-	EXPECT_FALSE(b.empty());
+	CHECK(a.empty());
+	CHECK_FALSE(b.empty());
 
 	a.push_back(two);
 	a.push_back(one);
 
-	EXPECT_FALSE(a.empty());
-	EXPECT_FALSE(b.empty());
+	CHECK_FALSE(a.empty());
+	CHECK_FALSE(b.empty());
 
 	b.erase(b.iterator_to(one));
 
-	EXPECT_FALSE(a.empty());
-	EXPECT_TRUE(b.empty());
+	CHECK_FALSE(a.empty());
+	CHECK(b.empty());
 }
 
-TEST(IntrusiveList, Merge)
+TEST_CASE("IntrusiveList: MergeList")
 {
 	using Item = CharItem<IntrusiveHookMode::NORMAL>;
 
@@ -232,8 +234,8 @@ TEST(IntrusiveList, Merge)
 
 	MergeList(list, other_list, predicate);
 
-	ASSERT_EQ(ToString(list, list.begin(), 13), "abcgkmnuxyz_a");
-	ASSERT_TRUE(other_list.empty());
+	CHECK(ToString(list, list.begin(), 13) == "abcgkmnuxyz_a");
+	CHECK(other_list.empty());
 
 	Item more_items[]{'a', 'o', 'p', 'q'};
 	for (auto &i : more_items)
@@ -241,12 +243,12 @@ TEST(IntrusiveList, Merge)
 
 	MergeList(list, other_list, predicate);
 
-	ASSERT_EQ(ToString(list, list.begin(), 17), "aabcgkmnopquxyz_a");
-	ASSERT_EQ(&*list.begin(), &other_items[0]);
-	ASSERT_EQ(&*std::next(list.begin()), &more_items[0]);
+	CHECK(ToString(list, list.begin(), 17) == "aabcgkmnopquxyz_a");
+	CHECK(&*list.begin() == &other_items[0]);
+	CHECK(&*std::next(list.begin()) == &more_items[0]);
 }
 
-TEST(IntrusiveList, Sort)
+TEST_CASE("IntrusiveList: SortList")
 {
 	using Item = CharItem<IntrusiveHookMode::NORMAL>;
 
@@ -258,29 +260,29 @@ TEST(IntrusiveList, Sort)
 
 	IntrusiveList<Item> list;
 	SortList(list, predicate);
-	ASSERT_EQ(ToString(list, list.begin(), 2), "__");
+	CHECK(ToString(list, list.begin(), 2) == "__");
 
 	list.push_back(items[0]);
 	SortList(list, predicate);
-	ASSERT_EQ(ToString(list, list.begin(), 3), "z_z");
+	CHECK(ToString(list, list.begin(), 3) == "z_z");
 
 	list.push_back(items[1]);
 	SortList(list, predicate);
-	ASSERT_EQ(ToString(list, list.begin(), 4), "az_a");
+	CHECK(ToString(list, list.begin(), 4) == "az_a");
 	SortList(list, predicate);
-	ASSERT_EQ(ToString(list, list.begin(), 4), "az_a");
+	CHECK(ToString(list, list.begin(), 4) == "az_a");
 
 	list.clear();
 	for (auto &i : items)
 		list.push_back(i);
 
 	SortList(list, predicate);
-	ASSERT_EQ(ToString(list, list.begin(), 11), "abbcmqtyz_a");
-	ASSERT_EQ(&*std::next(list.begin(), 1), &items[2]);
-	ASSERT_EQ(&*std::next(list.begin(), 2), &items[4]);
+	CHECK(ToString(list, list.begin(), 11) == "abbcmqtyz_a");
+	CHECK(&*std::next(list.begin(), 1) == &items[2]);
+	CHECK(&*std::next(list.begin(), 2) == &items[4]);
 }
 
-TEST(IntrusiveList, SpliceIf)
+TEST_CASE("IntrusiveList: splice_if")
 {
 	using Item = CharItem<IntrusiveHookMode::NORMAL>;
 
@@ -301,33 +303,33 @@ TEST(IntrusiveList, SpliceIf)
 	/* move the matching items to the end of dst */
 	const std::size_t n = dst.splice_if(src, is_bd);
 
-	EXPECT_EQ(n, std::size_t(2));
+	CHECK(n == std::size_t(2));
 
 	/* the non-matching items remain in src, in order */
-	EXPECT_EQ(ToString(src, src.begin(), 4), "ace_");
+	CHECK(ToString(src, src.begin(), 4) == "ace_");
 
 	/* the matching items were appended to dst, keeping their
 	   relative order (b before d) */
-	EXPECT_EQ(ToString(dst, dst.begin(), 5), "12bd_");
+	CHECK(ToString(dst, dst.begin(), 5) == "12bd_");
 
 	/* a predicate that matches nothing moves nothing */
-	EXPECT_EQ(dst.splice_if(src, [](const Item &){ return false; }),
-		  std::size_t(0));
-	EXPECT_EQ(ToString(src, src.begin(), 4), "ace_");
+	CHECK(dst.splice_if(src, [](const Item &){ return false; })
+	      == std::size_t(0));
+	CHECK(ToString(src, src.begin(), 4) == "ace_");
 
 	/* splice before a given position, not just at the end */
-	EXPECT_EQ(dst.splice_if(std::next(dst.begin()), src,
-				[](const Item &i){ return i.ch == 'a'; }),
-		  std::size_t(1));
-	EXPECT_EQ(ToString(src, src.begin(), 3), "ce_");
-	EXPECT_EQ(ToString(dst, dst.begin(), 6), "1a2bd_");
+	CHECK(dst.splice_if(std::next(dst.begin()), src,
+			    [](const Item &i){ return i.ch == 'a'; })
+	      == std::size_t(1));
+	CHECK(ToString(src, src.begin(), 3) == "ce_");
+	CHECK(ToString(dst, dst.begin(), 6) == "1a2bd_");
 }
 
 /**
  * Call clear_and_dispose(), and let the disposer unlink the last
  * item.
  */
-TEST(IntrusiveList, ClearDisposeUnlink)
+TEST_CASE("IntrusiveList: disposer may unlink during clear_and_dispose")
 {
 	using Item = CharItem<IntrusiveHookMode::TRACK>;
 
@@ -335,35 +337,35 @@ TEST(IntrusiveList, ClearDisposeUnlink)
 
 	bool a_disposed = false;
 
-	EXPECT_FALSE(a.is_linked());
-	EXPECT_FALSE(b.is_linked());
+	CHECK_FALSE(a.is_linked());
+	CHECK_FALSE(b.is_linked());
 
 	IntrusiveList<Item> list;
 	list.push_back(a);
 	list.push_back(b);
 
-	EXPECT_TRUE(a.is_linked());
-	EXPECT_TRUE(b.is_linked());
+	CHECK(a.is_linked());
+	CHECK(b.is_linked());
 
 	list.clear_and_dispose([&](Item *item){
-		EXPECT_FALSE(a.is_linked());
-		EXPECT_TRUE(b.is_linked());
-		EXPECT_EQ(item, &a);
-		EXPECT_FALSE(a_disposed);
+		CHECK_FALSE(a.is_linked());
+		CHECK(b.is_linked());
+		CHECK(item == &a);
+		CHECK_FALSE(a_disposed);
 
 		a_disposed = true;
 
 		b.unlink();
 	});
 
-	EXPECT_TRUE(a_disposed);
-	EXPECT_TRUE(list.empty());
+	CHECK(a_disposed);
+	CHECK(list.empty());
 }
 
 /**
  * Call clear_and_dispose(), and let the disposer push a new item.
  */
-TEST(IntrusiveList, ClearDisposePush)
+TEST_CASE("IntrusiveList: disposer may push during clear_and_dispose")
 {
 	using Item = CharItem<IntrusiveHookMode::TRACK>;
 
@@ -371,49 +373,52 @@ TEST(IntrusiveList, ClearDisposePush)
 
 	bool a_disposed = false, b_added = false, b_disposed = false;
 
-	EXPECT_FALSE(a.is_linked());
-	EXPECT_FALSE(b.is_linked());
+	CHECK_FALSE(a.is_linked());
+	CHECK_FALSE(b.is_linked());
 
 	IntrusiveList<Item> list;
 	list.push_back(a);
 
-	EXPECT_TRUE(a.is_linked());
-	EXPECT_FALSE(b.is_linked());
+	CHECK(a.is_linked());
+	CHECK_FALSE(b.is_linked());
 
+	/* FAIL_CHECK rather than FAIL: the disposer runs inside the
+	   container's own loop, and a require-failure would throw out of
+	   it instead of recording the failure */
 	list.clear_and_dispose([&](Item *item){
 		if (!a_disposed) {
-			EXPECT_EQ(item, &a);
-			EXPECT_FALSE(a.is_linked());
-			EXPECT_FALSE(b.is_linked());
-			EXPECT_FALSE(a_disposed);
-			EXPECT_FALSE(b_disposed);
-			EXPECT_FALSE(b_added);
+			CHECK(item == &a);
+			CHECK_FALSE(a.is_linked());
+			CHECK_FALSE(b.is_linked());
+			CHECK_FALSE(a_disposed);
+			CHECK_FALSE(b_disposed);
+			CHECK_FALSE(b_added);
 
 			a_disposed = true;
 
 			list.push_back(b);
-			EXPECT_FALSE(a.is_linked());
-			EXPECT_TRUE(b.is_linked());
+			CHECK_FALSE(a.is_linked());
+			CHECK(b.is_linked());
 
 			b_added = true;
 		} else if (!b_disposed) {
-			EXPECT_TRUE(b_added);
-			EXPECT_EQ(item, &b);
-			EXPECT_FALSE(a.is_linked());
-			EXPECT_FALSE(b.is_linked());
-			EXPECT_TRUE(a_disposed);
-			EXPECT_FALSE(b_disposed);
+			CHECK(b_added);
+			CHECK(item == &b);
+			CHECK_FALSE(a.is_linked());
+			CHECK_FALSE(b.is_linked());
+			CHECK(a_disposed);
+			CHECK_FALSE(b_disposed);
 
 			b_disposed = true;
 		} else {
-			FAIL();
+			FAIL_CHECK("more items disposed than were ever added");
 		}
 	});
 
-	EXPECT_TRUE(a_disposed);
-	EXPECT_TRUE(b_added);
-	EXPECT_TRUE(b_disposed);
-	EXPECT_TRUE(list.empty());
+	CHECK(a_disposed);
+	CHECK(b_added);
+	CHECK(b_disposed);
+	CHECK(list.empty());
 }
 
 /**
@@ -422,7 +427,7 @@ TEST(IntrusiveList, ClearDisposePush)
  * original list - something remove_and_dispose_if(), which disposes
  * while iterating the live list, does not allow.
  */
-TEST(IntrusiveList, SafeRemoveAndDisposeIf)
+TEST_CASE("IntrusiveList: safe_remove_and_dispose_if")
 {
 	using Item = CharItem<IntrusiveHookMode::TRACK>;
 
@@ -447,16 +452,16 @@ TEST(IntrusiveList, SafeRemoveAndDisposeIf)
 				items[0].unlink();
 		});
 
-	EXPECT_EQ(n, std::size_t(2));
+	CHECK(n == std::size_t(2));
 
 	/* both matching items were disposed, in list order */
-	EXPECT_EQ(disposed, "bd");
+	CHECK(disposed == "bd");
 
 	/* 'a' was unlinked by the disposer and 'b'+'d' were removed, so
 	   only 'c' remains */
-	EXPECT_FALSE(items[0].is_linked());
-	EXPECT_FALSE(items[1].is_linked());
-	EXPECT_TRUE(items[2].is_linked());
-	EXPECT_FALSE(items[3].is_linked());
-	EXPECT_EQ(ToString(list, list.begin(), 2), "c_");
+	CHECK_FALSE(items[0].is_linked());
+	CHECK_FALSE(items[1].is_linked());
+	CHECK(items[2].is_linked());
+	CHECK_FALSE(items[3].is_linked());
+	CHECK(ToString(list, list.begin(), 2) == "c_");
 }

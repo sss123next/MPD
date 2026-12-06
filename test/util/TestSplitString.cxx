@@ -1,56 +1,65 @@
 /*
- * Unit tests for src/util/
+ * Unit tests for src/util/SplitString.hxx
  */
 
 #include "util/SplitString.hxx"
 
-#include <gtest/gtest.h>
+#include <doctest/doctest.h>
 
+#include <cstddef>
 #include <iterator>
 
-TEST(SplitString, Basic)
+/* The bound check is a REQUIRE rather than the original EXPECT_LT: the
+   assertion is followed by output[i], and letting the loop run past the
+   end of the table after a failure would be undefined behaviour instead
+   of a failed test. */
+
+TEST_CASE("SplitString: basic")
 {
 	constexpr char input[] = "foo.bar";
 	const char *const output[] = { "foo", "bar" };
 	size_t i = 0;
 	for (auto p : SplitString(input, '.')) {
-		EXPECT_LT(i, std::size(output));
-		EXPECT_EQ(p, output[i]);
+		INFO("index " << i << " part " << p);
+		REQUIRE(i < std::size(output));
+		CHECK(p == output[i]);
 		++i;
 	}
 
-	EXPECT_EQ(std::size(output), i);
+	CHECK(std::size(output) == i);
 }
 
-TEST(SplitString, Strip)
+TEST_CASE("SplitString: strips surrounding whitespace")
 {
 	constexpr char input[] = " foo\t.\r\nbar\r\n2";
 	const char *const output[] = { "foo", "bar\r\n2" };
 	size_t i = 0;
 	for (auto p : SplitString(input, '.')) {
-		EXPECT_LT(i, std::size(output));
-		EXPECT_EQ(p, output[i]);
+		INFO("index " << i << " part " << p);
+		REQUIRE(i < std::size(output));
+		CHECK(p == output[i]);
 		++i;
 	}
 
-	EXPECT_EQ(std::size(output), i);
+	CHECK(std::size(output) == i);
 }
 
-TEST(SplitString, NoStrip)
+TEST_CASE("SplitString: strip disabled")
 {
 	constexpr char input[] = " foo\t.\r\nbar\r\n2";
 	const char *const output[] = { " foo\t", "\r\nbar\r\n2" };
 	size_t i = 0;
 	for (auto p : SplitString(input, '.', false)) {
-		EXPECT_LT(i, std::size(output));
-		EXPECT_EQ(p, output[i]);
+		INFO("index " << i << " part " << p);
+		REQUIRE(i < std::size(output));
+		CHECK(p == output[i]);
 		++i;
 	}
 
-	EXPECT_EQ(std::size(output), i);
+	CHECK(std::size(output) == i);
 }
 
-TEST(SplitString, Empty)
+TEST_CASE("SplitString: empty input")
 {
-	EXPECT_TRUE(SplitString("", '.').empty());
+	CHECK(SplitString("", '.').empty());
 }

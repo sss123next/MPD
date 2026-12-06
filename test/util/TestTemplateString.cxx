@@ -3,33 +3,37 @@
 
 #include "util/TemplateString.hxx"
 
-#include <gtest/gtest.h>
+#include <doctest/doctest.h>
 
-TEST(TemplateString, FromChar)
+#include <string_view>
+
+TEST_CASE("TemplateString: from char")
 {
 	using namespace TemplateString;
 	static constexpr auto result = FromChar('?');
 	static_assert(result.size == 1);
-	ASSERT_STREQ(result, "?");
+	/* the buffer converts to const char *, which doctest would compare
+	   by address; ask for a view explicitly to compare the text */
+	CHECK(std::string_view{result} == "?");
 }
 
-TEST(TemplateString, FromLiteral)
+TEST_CASE("TemplateString: from literal")
 {
 	using namespace TemplateString;
 	static constexpr auto result = FromLiteral("foobar");
 	static_assert(result.size == 6);
-	ASSERT_STREQ(result, "foobar");
+	CHECK(std::string_view{result} == "foobar");
 }
 
-TEST(TemplateString, Concat)
+TEST_CASE("TemplateString: concat")
 {
 	using namespace TemplateString;
 	static constexpr auto foo = Concat('f', 'o', 'o');
 	static_assert(foo.size == 3);
-	ASSERT_STREQ(foo, "foo");
+	CHECK(std::string_view{foo} == "foo");
 
 	static constexpr auto bar = Concat('b', 'a', 'r');
 	static constexpr auto foobar = Concat(foo, bar);
 	static_assert(foobar.size == 6);
-	ASSERT_STREQ(foobar, "foobar");
+	CHECK(std::string_view{foobar} == "foobar");
 }

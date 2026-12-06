@@ -3,23 +3,31 @@
 
 #include "util/ByteReverse.hxx"
 
-#include <gtest/gtest.h>
+#include <doctest/doctest.h>
 
-#include <string.h>
-#include <stdlib.h>
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+#include <string_view>
 
-TEST(ByteReverse, A)
+/* All four cases compare text, so both operands are turned into views:
+   doctest compares two const char * by address, which would make these
+   assertions vacuous.  The destination arrays are static, hence the byte
+   past the last reversed group is zero and the strlen-based view ends
+   where the caller's string does. */
+
+TEST_CASE("ByteReverse: group of two")
 {
 	alignas(uint16_t) static const char src[] = "123456";
 	static const char result[] = "214365";
-	alignas(uint16_t)static uint8_t dest[std::size(src)];
+	alignas(uint16_t) static uint8_t dest[std::size(src)];
 
 	reverse_bytes(dest, (const uint8_t *)src,
 		      (const uint8_t *)(src + std::size(src) - 1), 2);
-	EXPECT_STREQ(result, (const char *)dest);
+	CHECK(std::string_view{result} == std::string_view{(const char *)dest});
 }
 
-TEST(ByteReverse, B)
+TEST_CASE("ByteReverse: group of three")
 {
 	static const char src[] = "123456";
 	static const char result[] = "321654";
@@ -27,10 +35,10 @@ TEST(ByteReverse, B)
 
 	reverse_bytes(dest, (const uint8_t *)src,
 		      (const uint8_t *)(src + std::size(src) - 1), 3);
-	EXPECT_STREQ(result, (const char *)dest);
+	CHECK(std::string_view{result} == std::string_view{(const char *)dest});
 }
 
-TEST(ByteReverse, C)
+TEST_CASE("ByteReverse: group of four")
 {
 	alignas(uint32_t) static const char src[] = "12345678";
 	static const char result[] = "43218765";
@@ -38,10 +46,10 @@ TEST(ByteReverse, C)
 
 	reverse_bytes(dest, (const uint8_t *)src,
 		      (const uint8_t *)(src + std::size(src) - 1), 4);
-	EXPECT_STREQ(result, (const char *)dest);
+	CHECK(std::string_view{result} == std::string_view{(const char *)dest});
 }
 
-TEST(ByteReverse, D)
+TEST_CASE("ByteReverse: group of five")
 {
 	static const char src[] = "1234567890";
 	static const char result[] = "5432109876";
@@ -49,5 +57,5 @@ TEST(ByteReverse, D)
 
 	reverse_bytes(dest, (const uint8_t *)src,
 		      (const uint8_t *)(src + std::size(src) - 1), 5);
-	EXPECT_STREQ(result, (const char *)dest);
+	CHECK(std::string_view{result} == std::string_view{(const char *)dest});
 }

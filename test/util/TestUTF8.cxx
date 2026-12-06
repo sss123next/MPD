@@ -3,49 +3,53 @@
 
 #include "util/UTF8.hxx"
 
-#include <gtest/gtest.h>
+#include <doctest/doctest.h>
+
+#include <cstddef>
+#include <string>
+#include <string_view>
 
 using std::string_view_literals::operator""sv;
 
-TEST(UTF8, StripIncompleteComplete)
+TEST_CASE("UTF8: StripIncomplete keeps complete text")
 {
-	EXPECT_EQ(StripIncompleteUTF8(""sv), ""sv);
-	EXPECT_EQ(StripIncompleteUTF8("abc"sv), "abc"sv);
+	CHECK(StripIncompleteUTF8(""sv) == ""sv);
+	CHECK(StripIncompleteUTF8("abc"sv) == "abc"sv);
 
 	/* complete 2, 3 and 4 byte sequences */
-	EXPECT_EQ(StripIncompleteUTF8("a\xc3\xa4"sv), "a\xc3\xa4"sv);
-	EXPECT_EQ(StripIncompleteUTF8("a\xe2\x82\xac"sv), "a\xe2\x82\xac"sv);
-	EXPECT_EQ(StripIncompleteUTF8("a\xf0\x9f\x8e\xb5"sv),
-		  "a\xf0\x9f\x8e\xb5"sv);
+	CHECK(StripIncompleteUTF8("a\xc3\xa4"sv) == "a\xc3\xa4"sv);
+	CHECK(StripIncompleteUTF8("a\xe2\x82\xac"sv) == "a\xe2\x82\xac"sv);
+	CHECK(StripIncompleteUTF8("a\xf0\x9f\x8e\xb5"sv)
+	      == "a\xf0\x9f\x8e\xb5"sv);
 
 	/* only a complete sequence */
-	EXPECT_EQ(StripIncompleteUTF8("\xc3\xa4"sv), "\xc3\xa4"sv);
+	CHECK(StripIncompleteUTF8("\xc3\xa4"sv) == "\xc3\xa4"sv);
 }
 
-TEST(UTF8, StripIncompleteLeading)
+TEST_CASE("UTF8: StripIncomplete drops a leading byte")
 {
 	/* only the leading byte of a sequence */
-	EXPECT_EQ(StripIncompleteUTF8("a\xc3"sv), "a"sv);
-	EXPECT_EQ(StripIncompleteUTF8("a\xe2"sv), "a"sv);
-	EXPECT_EQ(StripIncompleteUTF8("a\xf0"sv), "a"sv);
-	EXPECT_EQ(StripIncompleteUTF8("\xc3"sv), ""sv);
+	CHECK(StripIncompleteUTF8("a\xc3"sv) == "a"sv);
+	CHECK(StripIncompleteUTF8("a\xe2"sv) == "a"sv);
+	CHECK(StripIncompleteUTF8("a\xf0"sv) == "a"sv);
+	CHECK(StripIncompleteUTF8("\xc3"sv) == ""sv);
 }
 
-TEST(UTF8, StripIncompleteContinuation)
+TEST_CASE("UTF8: StripIncomplete drops trailing continuations")
 {
 	/* leading byte with some, but not all continuations */
-	EXPECT_EQ(StripIncompleteUTF8("a\xe2\x82"sv), "a"sv);
-	EXPECT_EQ(StripIncompleteUTF8("a\xf0\x9f"sv), "a"sv);
-	EXPECT_EQ(StripIncompleteUTF8("a\xf0\x9f\x8e"sv), "a"sv);
-	EXPECT_EQ(StripIncompleteUTF8("\xe2\x82"sv), ""sv);
+	CHECK(StripIncompleteUTF8("a\xe2\x82"sv) == "a"sv);
+	CHECK(StripIncompleteUTF8("a\xf0\x9f"sv) == "a"sv);
+	CHECK(StripIncompleteUTF8("a\xf0\x9f\x8e"sv) == "a"sv);
+	CHECK(StripIncompleteUTF8("\xe2\x82"sv) == ""sv);
 
 	/* preceded by a complete multi-byte sequence */
-	EXPECT_EQ(StripIncompleteUTF8("\xc3\xa4\xe2\x82"sv), "\xc3\xa4"sv);
-	EXPECT_EQ(StripIncompleteUTF8("\xf0\x9f\x8e\xb5\xf0\x9f\x8e"sv),
-		  "\xf0\x9f\x8e\xb5"sv);
+	CHECK(StripIncompleteUTF8("\xc3\xa4\xe2\x82"sv) == "\xc3\xa4"sv);
+	CHECK(StripIncompleteUTF8("\xf0\x9f\x8e\xb5\xf0\x9f\x8e"sv)
+	      == "\xf0\x9f\x8e\xb5"sv);
 }
 
-TEST(UTF8, StripIncompleteAllPrefixes)
+TEST_CASE("UTF8: StripIncomplete over every prefix length")
 {
 	/* "a", "ä", "€", "🎵", "b" */
 	constexpr std::string_view s = "a\xc3\xa4\xe2\x82\xac\xf0\x9f\x8e\xb5" "b"sv;
@@ -61,37 +65,41 @@ TEST(UTF8, StripIncompleteAllPrefixes)
 
 		const auto prefix = s.substr(0, length);
 		const auto result = StripIncompleteUTF8(prefix);
-		EXPECT_EQ(result.data(), prefix.data());
-		EXPECT_EQ(result.size(), expected) << "length=" << length;
+		INFO("prefix length=" << length << " expected=" << expected);
+
+		/* the result must point into the input, not a copy -- an
+		   address comparison on purpose, and doctest compares two
+		   const char * by address anyway */
+		CHECK(result.data() == prefix.data());
+		CHECK(result.size() == expected);
 	}
 }
 
-TEST(UTF8, StripIncompleteIllegal)
+TEST_CASE("UTF8: StripIncomplete with illegal bytes")
 {
 	/* continuations without a leading byte */
-	EXPECT_EQ(StripIncompleteUTF8("\x80"sv), ""sv);
-	EXPECT_EQ(StripIncompleteUTF8("\x80\x80\x80"sv), ""sv);
-	EXPECT_EQ(StripIncompleteUTF8("a\x80"sv), "a"sv);
-	EXPECT_EQ(StripIncompleteUTF8("a\x80\x80"sv), "a"sv);
-	EXPECT_EQ(StripIncompleteUTF8("\xc3\xa4" "a\x80"sv), "\xc3\xa4" "a"sv);
+	CHECK(StripIncompleteUTF8("\x80"sv) == ""sv);
+	CHECK(StripIncompleteUTF8("\x80\x80\x80"sv) == ""sv);
+	CHECK(StripIncompleteUTF8("a\x80"sv) == "a"sv);
+	CHECK(StripIncompleteUTF8("a\x80\x80"sv) == "a"sv);
+	CHECK(StripIncompleteUTF8("\xc3\xa4" "a\x80"sv) == "\xc3\xa4" "a"sv);
 
 	/* more continuations than any sequence can have */
-	EXPECT_EQ(StripIncompleteUTF8("a\xe2\x80\x80\x80\x80\x80\x80"sv),
-		  "a"sv);
+	CHECK(StripIncompleteUTF8("a\xe2\x80\x80\x80\x80\x80\x80"sv) == "a"sv);
 
 	/* too many continuations */
-	EXPECT_EQ(StripIncompleteUTF8("a\xc3\xa4\x80"sv), "a"sv);
-	EXPECT_EQ(StripIncompleteUTF8("a\xe2\x82\xac\x80"sv), "a"sv);
+	CHECK(StripIncompleteUTF8("a\xc3\xa4\x80"sv) == "a"sv);
+	CHECK(StripIncompleteUTF8("a\xe2\x82\xac\x80"sv) == "a"sv);
 
 	/* illegal leading bytes */
-	EXPECT_EQ(StripIncompleteUTF8("\xff"sv), ""sv);
-	EXPECT_EQ(StripIncompleteUTF8("a\xff"sv), "a"sv);
-	EXPECT_EQ(StripIncompleteUTF8("a\xfe\x80"sv), "a"sv);
+	CHECK(StripIncompleteUTF8("\xff"sv) == ""sv);
+	CHECK(StripIncompleteUTF8("a\xff"sv) == "a"sv);
+	CHECK(StripIncompleteUTF8("a\xfe\x80"sv) == "a"sv);
 
 	/* illegal sequences before the end are left as they are */
-	EXPECT_EQ(StripIncompleteUTF8("\x80\xc3"sv), "\x80"sv);
-	EXPECT_EQ(StripIncompleteUTF8("\xff\xe2\x82"sv), "\xff"sv);
-	EXPECT_EQ(StripIncompleteUTF8("\xff\xc3\xa4"sv), "\xff\xc3\xa4"sv);
+	CHECK(StripIncompleteUTF8("\x80\xc3"sv) == "\x80"sv);
+	CHECK(StripIncompleteUTF8("\xff\xe2\x82"sv) == "\xff"sv);
+	CHECK(StripIncompleteUTF8("\xff\xc3\xa4"sv) == "\xff\xc3\xa4"sv);
 }
 
 /* valid sequences, including the boundaries of each length and of
@@ -146,44 +154,46 @@ static constexpr std::string_view invalid_utf8[] = {
 	"\xf0\x9f\x8e"sv,
 };
 
-TEST(UTF8, ValidateValid)
+TEST_CASE("UTF8: validate valid sequences")
 {
 	for (const auto s : valid_utf8) {
 		const std::string z{s};
-		EXPECT_TRUE(ValidateUTF8(s)) << z;
-		EXPECT_TRUE(ValidateUTF8(z.c_str())) << z;
-		EXPECT_EQ(SequenceLengthUTF8(s.front()), s.size()) << z;
-		EXPECT_EQ(SequenceLengthUTF8(z.c_str()), s.size()) << z;
+		INFO("sequence \"" << z << "\"");
+		CHECK(ValidateUTF8(s));
+		CHECK(ValidateUTF8(z.c_str()));
+		CHECK(SequenceLengthUTF8(s.front()) == s.size());
+		CHECK(SequenceLengthUTF8(z.c_str()) == s.size());
 
 		/* embedded in other characters */
 		const std::string e = "a" + z + "b";
-		EXPECT_TRUE(ValidateUTF8(std::string_view{e}));
-		EXPECT_TRUE(ValidateUTF8(e.c_str()));
+		CHECK(ValidateUTF8(std::string_view{e}));
+		CHECK(ValidateUTF8(e.c_str()));
 	}
 }
 
-TEST(UTF8, ValidateInvalid)
+TEST_CASE("UTF8: validate invalid sequences")
 {
 	for (const auto s : invalid_utf8) {
 		const std::string z{s};
-		EXPECT_FALSE(ValidateUTF8(s)) << z;
-		EXPECT_FALSE(ValidateUTF8(z.c_str())) << z;
-		EXPECT_EQ(SequenceLengthUTF8(z.c_str()), 0U) << z;
+		INFO("sequence \"" << z << "\"");
+		CHECK_FALSE(ValidateUTF8(s));
+		CHECK_FALSE(ValidateUTF8(z.c_str()));
+		CHECK(SequenceLengthUTF8(z.c_str()) == 0U);
 
 		/* embedded in other characters */
 		const std::string e = "a" + z + "b";
-		EXPECT_FALSE(ValidateUTF8(std::string_view{e}));
-		EXPECT_FALSE(ValidateUTF8(e.c_str()));
+		CHECK_FALSE(ValidateUTF8(std::string_view{e}));
+		CHECK_FALSE(ValidateUTF8(e.c_str()));
 	}
 }
 
-TEST(UTF8, SequenceLengthIllegalLeading)
+TEST_CASE("UTF8: sequence length of illegal leading bytes")
 {
-	EXPECT_EQ(SequenceLengthUTF8('\x80'), 0U);
-	EXPECT_EQ(SequenceLengthUTF8('\xc0'), 0U);
-	EXPECT_EQ(SequenceLengthUTF8('\xc1'), 0U);
-	EXPECT_EQ(SequenceLengthUTF8('\xf5'), 0U);
-	EXPECT_EQ(SequenceLengthUTF8('\xf8'), 0U);
-	EXPECT_EQ(SequenceLengthUTF8('\xfc'), 0U);
-	EXPECT_EQ(SequenceLengthUTF8('\xff'), 0U);
+	CHECK(SequenceLengthUTF8('\x80') == 0U);
+	CHECK(SequenceLengthUTF8('\xc0') == 0U);
+	CHECK(SequenceLengthUTF8('\xc1') == 0U);
+	CHECK(SequenceLengthUTF8('\xf5') == 0U);
+	CHECK(SequenceLengthUTF8('\xf8') == 0U);
+	CHECK(SequenceLengthUTF8('\xfc') == 0U);
+	CHECK(SequenceLengthUTF8('\xff') == 0U);
 }
