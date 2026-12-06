@@ -470,6 +470,10 @@ if(ENABLE_FFMPEG)
   pkg_check_modules(FFMPEG libavformat libavcodec libavutil)
   if(FFMPEG_FOUND)
     add_compile_definitions(ENABLE_FFMPEG=1 HAVE_LIBAVUTIL=1)
+    # libavutil даёт и Base64, и MD5 (src/lib/crypto/CMakeLists.txt собирает
+    # эти единицы по тем же переменным, а config.h передаёт их коду).
+    set(HAVE_BASE64 1)
+    set(HAVE_MD5 1)
   endif()
 endif()
 mpd_find_package(AVAHI avahi-client)
@@ -630,19 +634,38 @@ endif()
 mpd_find_package(ID3TAG id3tag)
 
 # ---- libgcrypt (for Qobuz) ----
-if(ENABLE_QOBUZ)
-  find_package(LibGcrypt QUIET)
+# Как в meson-первоисточнике: есть ffmpeg — MD5 берётся из libavutil и
+# libgcrypt не нужен вовсе.  Иначе ищем его через pkg-config: потребитель
+# (src/lib/gcrypt/CMakeLists.txt) читает LIBGCRYPT_LIBRARIES и
+# LIBGCRYPT_INCLUDE_DIRS, которые find_package(LibGcrypt) не заполнял никогда
+# — своего Find-модуля у нас нет, а CMAKE_MODULE_PATH не задаётся.
+if(ENABLE_QOBUZ AND NOT FFMPEG_FOUND)
+  # IMPORTED_TARGET обязателен: pkg-config отдаёт голое имя «gcrypt», а цель с
+  # таким именем уже существует — target_link_libraries прочитал бы её как
+  # self-link («Target "gcrypt" links to itself»).
+  pkg_check_modules(LIBGCRYPT IMPORTED_TARGET libgcrypt)
   if(LIBGCRYPT_FOUND)
     add_compile_definitions(ENABLE_GCRYPT=1)
-  elseif(NOT LIBGCRYPT_FOUND)
-    # Try manual detection
-    mpd_find_library(GCRYPT gcrypt "libgcrypt")
+    set(HAVE_MD5 1)
+  else()
+    message(STATUS "libgcrypt not found — disabling ENABLE_QOBUZ")
+    set(ENABLE_QOBUZ OFF)
   endif()
 endif()
 
 # ---- nlohmann_json ----
 if(NLOHMANN_JSON_FOUND)
   add_compile_definitions(HAVE_NLOHMANN_JSON=1)
+endif()
+
+# ---- Qobuz: curl + nlohmann_json + MD5 (meson: enable_qobuz =
+# curl_dep.found() and nlohmann_json_dep.found() and crypto_md5_dep.found()) ----
+# Без этой проверки плагин добавлялся в сборку при любом ENABLE_QOBUZ и
+# валялся на линковке: CurlInit, Curl::AsyncRequest и Gcrypt::MD5 ни с чем не
+# связывались, когда curl/json не просили явно.
+if(ENABLE_QOBUZ AND NOT (CURL_FOUND AND NLOHMANN_JSON_FOUND AND HAVE_MD5))
+  message(STATUS "Qobuz requires CURL, nlohmann_json and MD5 — disabling ENABLE_QOBUZ")
+  set(ENABLE_QOBUZ OFF)
 endif()
 
 # ---- Windows-specific ----
