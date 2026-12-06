@@ -410,6 +410,13 @@ Queue::Clear() noexcept
 	length = 0;
 	last_loaded_playlist.clear();
 
+	/* No item refers to a pooled URI any more, so the pool can be
+	   released as a whole.  (URIs are never released one at a time:
+	   the pool has no way to reuse the slot of an item which was
+	   merely deleted from the middle of the queue.) */
+	if (uri_pool != nullptr)
+		uri_pool->Clear();
+
 	/* Release vector capacity so the backing buffers
 	   are freed.  Without this, the items vector
 	   retains capacity for max_length entries (e.g.,
