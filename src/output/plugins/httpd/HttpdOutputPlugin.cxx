@@ -248,7 +248,7 @@ HttpdOutput::Close() noexcept
 
 	header.reset();
 
-	delete encoder;
+	encoder.reset();
 }
 
 void

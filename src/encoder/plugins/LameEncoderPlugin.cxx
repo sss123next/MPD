@@ -15,6 +15,8 @@
 #include <cassert>
 #include <stdexcept>
 
+#include <memory>
+
 class LameEncoder final : public Encoder {
 	lame_global_flags *const gfp;
 
@@ -46,7 +48,7 @@ public:
 	explicit PreparedLameEncoder(const ConfigBlock &block);
 
 	/* virtual methods from class PreparedEncoder */
-	Encoder *Open(AudioFormat &audio_format) override;
+	std::unique_ptr<Encoder> Open(AudioFormat &audio_format) override;
 
 	[[nodiscard]] const char *GetMimeType() const noexcept override {
 		return "audio/mpeg";
@@ -86,10 +88,10 @@ PreparedLameEncoder::PreparedLameEncoder(const ConfigBlock &block)
 	}
 }
 
-static PreparedEncoder *
+static std::unique_ptr<PreparedEncoder>
 lame_encoder_init(const ConfigBlock &block)
 {
-	return new PreparedLameEncoder(block);
+	return std::make_unique<PreparedLameEncoder>(block);
 }
 
 static void
@@ -124,7 +126,7 @@ lame_encoder_setup(lame_global_flags *gfp, float quality, int bitrate,
 		throw std::runtime_error("error initializing lame params");
 }
 
-Encoder *
+std::unique_ptr<Encoder>
 PreparedLameEncoder::Open(AudioFormat &audio_format)
 {
 	audio_format.format = SampleFormat::S16;
@@ -141,7 +143,7 @@ PreparedLameEncoder::Open(AudioFormat &audio_format)
 		throw;
 	}
 
-	return new LameEncoder(gfp);
+	return std::make_unique<LameEncoder>(gfp);
 }
 
 LameEncoder::~LameEncoder() noexcept

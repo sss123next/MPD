@@ -4,6 +4,8 @@
 #ifndef MPD_ENCODER_CONFIGURED_HXX
 #define MPD_ENCODER_CONFIGURED_HXX
 
+#include <memory>
+
 struct ConfigBlock;
 class PreparedEncoder;
 
@@ -17,7 +19,7 @@ class PreparedEncoder;
  * @param shout_legacy enable the "shout" plugin legacy configuration?
  * i.e. fall back to setting "encoding" instead of "encoder"
  */
-PreparedEncoder *
+std::unique_ptr<PreparedEncoder>
 CreateConfiguredEncoder(const ConfigBlock &block, bool shout_legacy=false);
 
 #endif

@@ -19,6 +19,8 @@
 
 #include <stdlib.h>
 
+#include <memory>
+
 namespace {
 
 class OpusEncoder final : public OggEncoder {
@@ -76,7 +78,7 @@ public:
 	explicit PreparedOpusEncoder(const ConfigBlock &block);
 
 	/* virtual methods from class PreparedEncoder */
-	Encoder *Open(AudioFormat &audio_format) override;
+	std::unique_ptr<Encoder> Open(AudioFormat &audio_format) override;
 
 	[[nodiscard]] const char *GetMimeType() const noexcept override {
 		return "audio/ogg";
@@ -131,10 +133,10 @@ PreparedOpusEncoder::PreparedOpusEncoder(const ConfigBlock &block)
 		throw std::runtime_error("Invalid packet loss");
 }
 
-PreparedEncoder *
+std::unique_ptr<PreparedEncoder>
 opus_encoder_init(const ConfigBlock &block)
 {
-	return new PreparedOpusEncoder(block);
+	return std::make_unique<PreparedOpusEncoder>(block);
 }
 
 OpusEncoder::OpusEncoder(AudioFormat &_audio_format, ::OpusEncoder *_enc, bool _chaining)
@@ -150,7 +152,7 @@ OpusEncoder::OpusEncoder(AudioFormat &_audio_format, ::OpusEncoder *_enc, bool _
 	GenerateHeaders(nullptr);
 }
 
-Encoder *
+std::unique_ptr<Encoder>
 PreparedOpusEncoder::Open(AudioFormat &audio_format)
 {
 	/* libopus supports only 48 kHz */
@@ -188,7 +190,7 @@ PreparedOpusEncoder::Open(AudioFormat &audio_format)
 	opus_encoder_ctl(enc, OPUS_SET_VBR_CONSTRAINT(vbr_constraint));
 	opus_encoder_ctl(enc, OPUS_SET_PACKET_LOSS_PERC(packet_loss));
 
-	return new OpusEncoder(audio_format, enc, chaining);
+	return std::make_unique<OpusEncoder>(audio_format, enc, chaining);
 }
 
 OpusEncoder::~OpusEncoder() noexcept

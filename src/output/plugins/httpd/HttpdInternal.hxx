@@ -44,7 +44,7 @@ class HttpdOutput final : AudioOutput, ServerSocket {
 	 * The configured encoder plugin.
 	 */
 	std::unique_ptr<PreparedEncoder> prepared_encoder;
-	Encoder *encoder = nullptr;
+	std::unique_ptr<Encoder> encoder;
 
 	/**
 	 * Number of bytes which were fed into the encoder, without

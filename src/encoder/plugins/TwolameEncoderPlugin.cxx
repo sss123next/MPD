@@ -17,6 +17,8 @@
 #include <cassert>
 #include <stdexcept>
 
+#include <memory>
+
 class TwolameEncoder final : public Encoder {
 	/**
 	 * The number of samples (per channel) in one MPEG audio layer
@@ -73,7 +75,7 @@ public:
 	explicit PreparedTwolameEncoder(const ConfigBlock &block);
 
 	/* virtual methods from class PreparedEncoder */
-	Encoder *Open(AudioFormat &audio_format) override;
+	std::unique_ptr<Encoder> Open(AudioFormat &audio_format) override;
 
 	[[nodiscard]] const char *GetMimeType() const noexcept override {
 		return  "audio/mpeg";
@@ -115,13 +117,13 @@ PreparedTwolameEncoder::PreparedTwolameEncoder(const ConfigBlock &block)
 	}
 }
 
-static PreparedEncoder *
+static std::unique_ptr<PreparedEncoder>
 twolame_encoder_init(const ConfigBlock &block)
 {
 	FmtDebug(twolame_encoder_domain,
 		 "libtwolame version {}", get_twolame_version());
 
-	return new PreparedTwolameEncoder(block);
+	return std::make_unique<PreparedTwolameEncoder>(block);
 }
 
 static void
@@ -154,7 +156,7 @@ twolame_encoder_setup(twolame_options *options, float quality, int bitrate,
 		throw std::runtime_error("error initializing twolame params");
 }
 
-Encoder *
+std::unique_ptr<Encoder>
 PreparedTwolameEncoder::Open(AudioFormat &audio_format)
 {
 	audio_format.format = SampleFormat::S16;
@@ -172,7 +174,7 @@ PreparedTwolameEncoder::Open(AudioFormat &audio_format)
 		throw;
 	}
 
-	return new TwolameEncoder(options);
+	return std::make_unique<TwolameEncoder>(options);
 }
 
 TwolameEncoder::~TwolameEncoder() noexcept

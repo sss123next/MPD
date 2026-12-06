@@ -14,6 +14,8 @@
 
 #include <vorbis/vorbisenc.h>
 
+#include <memory>
+
 class VorbisEncoder final : public OggEncoder {
 	AudioFormat audio_format;
 
@@ -57,7 +59,7 @@ public:
 	explicit PreparedVorbisEncoder(const ConfigBlock &block);
 
 	/* virtual methods from class PreparedEncoder */
-	Encoder *Open(AudioFormat &audio_format) override;
+	std::unique_ptr<Encoder> Open(AudioFormat &audio_format) override;
 
 	[[nodiscard]] const char *GetMimeType() const noexcept override {
 		return "audio/ogg";
@@ -96,10 +98,10 @@ PreparedVorbisEncoder::PreparedVorbisEncoder(const ConfigBlock &block)
 	}
 }
 
-static PreparedEncoder *
+static std::unique_ptr<PreparedEncoder>
 vorbis_encoder_init(const ConfigBlock &block)
 {
-	return new PreparedVorbisEncoder(block);
+	return std::make_unique<PreparedVorbisEncoder>(block);
 }
 
 VorbisEncoder::VorbisEncoder(float quality, int bitrate,
@@ -159,10 +161,10 @@ VorbisEncoder::SendHeader()
 	HeaderOut(vc);
 }
 
-Encoder *
+std::unique_ptr<Encoder>
 PreparedVorbisEncoder::Open(AudioFormat &audio_format)
 {
-	return new VorbisEncoder(quality, bitrate, audio_format);
+	return std::make_unique<VorbisEncoder>(quality, bitrate, audio_format);
 }
 
 void

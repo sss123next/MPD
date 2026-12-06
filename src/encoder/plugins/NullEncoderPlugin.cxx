@@ -6,6 +6,8 @@
 #include "util/ByteSizes.hxx"
 #include "util/DynamicFifoBuffer.hxx"
 
+#include <memory>
+
 class NullEncoder final : public Encoder {
 	DynamicFifoBuffer<std::byte> buffer{8_KiB};
 
@@ -26,15 +28,15 @@ public:
 class PreparedNullEncoder final : public PreparedEncoder {
 public:
 	/* virtual methods from class PreparedEncoder */
-	Encoder *Open(AudioFormat &) override {
-		return new NullEncoder();
+	std::unique_ptr<Encoder> Open(AudioFormat &) override {
+		return std::make_unique<NullEncoder>();
 	}
 };
 
-static PreparedEncoder *
+static std::unique_ptr<PreparedEncoder>
 null_encoder_init([[maybe_unused]] const ConfigBlock &block)
 {
-	return new PreparedNullEncoder();
+	return std::make_unique<PreparedNullEncoder>();
 }
 
 const EncoderPlugin null_encoder_plugin = {

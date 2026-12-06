@@ -5,6 +5,7 @@
 #define MPD_ENCODER_INTERFACE_HXX
 
 #include <cstddef>
+#include <memory>
 #include <span>
 
 struct AudioFormat;
@@ -107,7 +108,7 @@ public:
 	 * @param audio_format the encoder's input audio format; the plugin
 	 * may modify the struct to adapt it to its abilities
 	 */
-	virtual Encoder *Open(AudioFormat &audio_format) = 0;
+	virtual std::unique_ptr<Encoder> Open(AudioFormat &audio_format) = 0;
 
 	/**
 	 * Get mime type of encoded content.

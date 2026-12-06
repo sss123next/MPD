@@ -13,6 +13,8 @@
 extern "C"
 {
 #include <shine/layer3.h>
+
+#include <memory>
 }
 
 static constexpr std::size_t BUFFER_INIT_SIZE = 8_KiB;
@@ -74,7 +76,7 @@ public:
 	explicit PreparedShineEncoder(const ConfigBlock &block);
 
 	/* virtual methods from class PreparedEncoder */
-	Encoder *Open(AudioFormat &audio_format) override;
+	std::unique_ptr<Encoder> Open(AudioFormat &audio_format) override;
 
 	[[nodiscard]] const char *GetMimeType() const noexcept override {
 		return  "audio/mpeg";
@@ -87,10 +89,10 @@ PreparedShineEncoder::PreparedShineEncoder(const ConfigBlock &block)
 	config.mpeg.bitr = block.GetBlockValue("bitrate", 128);
 }
 
-static PreparedEncoder *
+static std::unique_ptr<PreparedEncoder>
 shine_encoder_init(const ConfigBlock &block)
 {
-	return new PreparedShineEncoder(block);
+	return std::make_unique<PreparedShineEncoder>(block);
 }
 
 static shine_t
@@ -118,11 +120,11 @@ SetupShine(shine_config_t config, AudioFormat &audio_format)
 	return shine;
 }
 
-Encoder *
+std::unique_ptr<Encoder>
 PreparedShineEncoder::Open(AudioFormat &audio_format)
 {
 	auto shine = SetupShine(config, audio_format);
-	return new ShineEncoder(audio_format, shine);
+	return std::make_unique<ShineEncoder>(audio_format, shine);
 }
 
 bool

@@ -28,7 +28,7 @@ class RecorderOutput final : AudioOutput {
 	 * The configured encoder plugin.
 	 */
 	std::unique_ptr<PreparedEncoder> prepared_encoder;
-	Encoder *encoder;
+	std::unique_ptr<Encoder> encoder;
 
 	/**
 	 * The destination file name.
@@ -50,7 +50,7 @@ class RecorderOutput final : AudioOutput {
 	/**
 	 * The destination file.
 	 */
-	FileOutputStream *file;
+	std::unique_ptr<FileOutputStream> file;
 
 	explicit RecorderOutput(const ConfigBlock &block);
 
@@ -123,13 +123,13 @@ RecorderOutput::Open(AudioFormat &audio_format)
 	if (!HasDynamicPath()) {
 		assert(!path.IsNull());
 
-		file = new FileOutputStream(path);
+		file = std::make_unique<FileOutputStream>(path);
 	} else {
 		/* don't open the file just yet; wait until we have
 		   a tag that we can use to build the path */
 		assert(path.IsNull());
 
-		file = nullptr;
+		file.reset();
 	}
 
 	/* open the encoder */
@@ -137,7 +137,7 @@ RecorderOutput::Open(AudioFormat &audio_format)
 	try {
 		encoder = prepared_encoder->Open(audio_format);
 	} catch (...) {
-		delete file;
+		file.reset();
 		throw;
 	}
 
@@ -145,7 +145,7 @@ RecorderOutput::Open(AudioFormat &audio_format)
 		try {
 			EncoderToFile();
 		} catch (...) {
-			delete encoder;
+			encoder.reset();
 			throw;
 		}
 	} else {
@@ -154,7 +154,7 @@ RecorderOutput::Open(AudioFormat &audio_format)
 
 		/* close the encoder for now; it will be opened as
 		   soon as we have received a tag */
-		delete encoder;
+		encoder.reset();
 	}
 }
 
@@ -169,22 +169,22 @@ RecorderOutput::Commit()
 		encoder->End();
 		EncoderToFile();
 	} catch (...) {
-		delete encoder;
+		encoder.reset();
 		throw;
 	}
 
 	/* now really close everything */
 
-	delete encoder;
+	encoder.reset();
 
 	try {
 		file->Commit();
 	} catch (...) {
-		delete file;
+		file.reset();
 		throw;
 	}
 
-	delete file;
+	file.reset();
 }
 
 void
@@ -224,7 +224,7 @@ RecorderOutput::FinishFormat()
 		LogError(std::current_exception());
 	}
 
-	file = nullptr;
+	file.reset();
 	path.SetNull();
 }
 
@@ -235,16 +235,13 @@ RecorderOutput::ReopenFormat(AllocatedPath &&new_path)
 	assert(path.IsNull());
 	assert(file == nullptr);
 
-	auto *new_file = new FileOutputStream(new_path);
+	auto new_file = std::make_unique<FileOutputStream>(new_path);
 
 	AudioFormat new_audio_format = effective_audio_format;
 
-	try {
-		encoder = prepared_encoder->Open(new_audio_format);
-	} catch (...) {
-		delete new_file;
-		throw;
-	}
+	/* #new_file is released automatically when this function
+	   throws below */
+	encoder = prepared_encoder->Open(new_audio_format);
 
 	/* reopening the encoder must always result in the same
 	   AudioFormat as before */
@@ -253,13 +250,12 @@ RecorderOutput::ReopenFormat(AllocatedPath &&new_path)
 	try {
 		EncoderToOutputStream(*new_file, *encoder);
 	} catch (...) {
-		delete encoder;
-		delete new_file;
+		encoder.reset();
 		throw;
 	}
 
 	path = std::move(new_path);
-	file = new_file;
+	file = std::move(new_file);
 
 	FmtDebug(recorder_domain, "Recording to {:?}", path);
 }

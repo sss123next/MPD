@@ -19,6 +19,8 @@
 #include <algorithm>
 #include <utility> // for std::unreachable()
 
+#include <memory>
+
 class FlacEncoder final : public Encoder {
 	const AudioFormat audio_format;
 
@@ -88,7 +90,7 @@ public:
 	explicit PreparedFlacEncoder(const ConfigBlock &block);
 
 	/* virtual methods from class PreparedEncoder */
-	Encoder *Open(AudioFormat &audio_format) override;
+	std::unique_ptr<Encoder> Open(AudioFormat &audio_format) override;
 
 	[[nodiscard]] const char *GetMimeType() const noexcept override {
 		if(oggflac)
@@ -104,10 +106,10 @@ PreparedFlacEncoder::PreparedFlacEncoder(const ConfigBlock &block)
 {
 }
 
-static PreparedEncoder *
+static std::unique_ptr<PreparedEncoder>
 flac_encoder_init(const ConfigBlock &block)
 {
-	return new PreparedFlacEncoder(block);
+	return std::make_unique<PreparedFlacEncoder>(block);
 }
 
 static void
@@ -175,7 +177,7 @@ FlacEncoder::FlacEncoder(AudioFormat _audio_format, FLAC__StreamEncoder *_fse, u
 				      FLAC__StreamEncoderInitStatusString[init_status]);
 }
 
-Encoder *
+std::unique_ptr<Encoder>
 PreparedFlacEncoder::Open(AudioFormat &audio_format)
 {
 	switch (audio_format.format) {
@@ -204,7 +206,7 @@ PreparedFlacEncoder::Open(AudioFormat &audio_format)
 		throw;
 	}
 
-	return new FlacEncoder(audio_format, fse, compression, oggflac, oggchaining);
+	return std::make_unique<FlacEncoder>(audio_format, fse, compression, oggflac, oggchaining);
 }
 
 void

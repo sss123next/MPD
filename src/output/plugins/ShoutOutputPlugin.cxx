@@ -53,7 +53,7 @@ struct ShoutOutput final : AudioOutput {
 
 	const ShoutConfig config;
 
-	Encoder *encoder;
+	std::unique_ptr<Encoder> encoder;
 
 	explicit ShoutOutput(const ConfigBlock &block);
 	~ShoutOutput() override;
@@ -340,7 +340,7 @@ ShoutOutput::Close() noexcept
 		/* ignore */
 	}
 
-	delete encoder;
+	encoder.reset();
 
 	if (shout_get_connected(shout_conn) != SHOUTERR_UNCONNECTED &&
 	    shout_close(shout_conn) != SHOUTERR_SUCCESS) {
@@ -382,7 +382,7 @@ ShoutOutput::Open(AudioFormat &audio_format)
 		ShoutOpen(shout_conn);
 		WritePage();
 	} catch (...) {
-		delete encoder;
+		encoder.reset();
 		throw;
 	}
 }

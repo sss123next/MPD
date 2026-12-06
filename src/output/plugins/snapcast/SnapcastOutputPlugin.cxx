@@ -161,7 +161,7 @@ SnapcastOutput::Close() noexcept
 	ClearQueue(chunks);
 
 	codec_header = std::span<const std::byte>{};
-	delete encoder;
+	encoder.reset();
 }
 
 void

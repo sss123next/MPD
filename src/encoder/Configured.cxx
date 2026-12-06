@@ -32,7 +32,7 @@ GetConfiguredEncoderPlugin(const ConfigBlock &block, bool shout_legacy)
 	return *plugin;
 }
 
-PreparedEncoder *
+std::unique_ptr<PreparedEncoder>
 CreateConfiguredEncoder(const ConfigBlock &block, bool shout_legacy)
 {
 	return encoder_init(GetConfiguredEncoderPlugin(block, shout_legacy),

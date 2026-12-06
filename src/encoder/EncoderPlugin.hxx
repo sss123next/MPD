@@ -4,7 +4,12 @@
 #ifndef MPD_ENCODER_PLUGIN_HXX
 #define MPD_ENCODER_PLUGIN_HXX
 
-class PreparedEncoder;
+/* the API returns std::unique_ptr<PreparedEncoder>, so its destructor
+   (and therefore the class definition) must be visible here */
+#include "EncoderInterface.hxx"
+
+#include <memory>
+
 struct ConfigBlock;
 
 struct EncoderPlugin {
@@ -13,7 +18,7 @@ struct EncoderPlugin {
 	/**
 	 * Throws #std::runtime_error on error.
 	 */
-	PreparedEncoder *(*init)(const ConfigBlock &block);
+	std::unique_ptr<PreparedEncoder> (*init)(const ConfigBlock &block);
 };
 
 /**
@@ -23,7 +28,7 @@ struct EncoderPlugin {
  *
  * @param plugin the encoder plugin
  */
-static inline PreparedEncoder *
+static inline std::unique_ptr<PreparedEncoder>
 encoder_init(const EncoderPlugin &plugin, const ConfigBlock &block)
 {
 	return plugin.init(block);

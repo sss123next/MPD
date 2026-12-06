@@ -12,6 +12,8 @@
 
 #include <cstring>
 
+#include <memory>
+
 class WaveEncoder final : public Encoder {
 	unsigned bits;
 
@@ -30,8 +32,8 @@ public:
 
 class PreparedWaveEncoder final : public PreparedEncoder {
 	/* virtual methods from class PreparedEncoder */
-	Encoder *Open(AudioFormat &audio_format) override {
-		return new WaveEncoder(audio_format);
+	std::unique_ptr<Encoder> Open(AudioFormat &audio_format) override {
+		return std::make_unique<WaveEncoder>(audio_format);
 	}
 
 	[[nodiscard]] const char *GetMimeType() const noexcept override {
@@ -80,10 +82,10 @@ MakeWaveHeader(int channels, int bits,
 	return header;
 }
 
-static PreparedEncoder *
+static std::unique_ptr<PreparedEncoder>
 wave_encoder_init([[maybe_unused]] const ConfigBlock &block)
 {
-	return new PreparedWaveEncoder();
+	return std::make_unique<PreparedWaveEncoder>();
 }
 
 WaveEncoder::WaveEncoder(AudioFormat &audio_format) noexcept
