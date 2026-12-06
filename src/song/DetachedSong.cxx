@@ -3,8 +3,25 @@
 
 #include "song/DetachedSong.hxx"
 #include "song/LightSong.hxx"
+#include "song/SongArena.hxx"
 #include "uri/Extract.hxx"
 #include "fs/Traits.hxx"
+
+void
+DetachedSong::Destroy(DetachedSong *song) noexcept
+{
+	if (song == nullptr)
+		return;
+
+	if (song->arena != nullptr) {
+		/* the destructor releases the heap allocations the Tag
+		   may hold, so it has to run before the slot is
+		   recycled */
+		song->~DetachedSong();
+		song->arena->Free(song);
+	} else
+		delete song;
+}
 
 DetachedSong::DetachedSong(const LightSong &other) noexcept
 	:uri(StrDup(other.GetURI())),

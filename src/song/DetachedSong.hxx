@@ -17,6 +17,7 @@
 
 struct LightSong;
 class Path;
+class SongArena;
 
 /**
  * A stand-alone description of a song, that is, it manages all
@@ -26,10 +27,11 @@ class Path;
  *
  * URI strings are stored as \c const\ char* and may be either
  * heap-owned (duplicated via \c strdup) or owned by a \c SongArena.
- * The \c owns_uri flag tracks ownership so that the destructor
- * frees only heap-owned strings.  This design allows placement-new
- * into contiguous mmap'd blocks for bulk operations without
- * per-song heap fragmentation.
+ * The #arena member says which one it is, so that the destructor
+ * frees only heap-owned strings and #Destroy() returns arena objects
+ * to their arena.  This design allows placement-new into contiguous
+ * mmap'd blocks for bulk operations without per-song heap
+ * fragmentation.
  */
 class DetachedSong {
 	/**
@@ -62,9 +64,17 @@ class DetachedSong {
 	const char *real_uri;
 
 	/**
+	 * The #SongArena whose memory this object occupies, or null if
+	 * it was allocated by \c new.  #Destroy() returns the object to
+	 * whoever gave it to us, which spares its owner the guesswork
+	 * about where it came from.
+	 */
+	SongArena *arena = nullptr;
+
+	/**
 	 * If true, the destructor frees #uri and #real_uri via
-	 * \c std::free.  When false, the strings are owned by an
-	 * external \c SongArena and must not be freed.
+	 * \c std::free.  When false, the strings are owned by a
+	 * #SongArena and must not be freed.
 	 */
 	bool owns_uri;
 
@@ -190,6 +200,14 @@ public:
 		}
 	}
 
+	/**
+	 * Release a song which was created by \c new or by
+	 * #SongArena::Construct(), running its destructor and returning
+	 * its memory to whoever provided it.  Does nothing if \a song is
+	 * null.
+	 */
+	static void Destroy(DetachedSong *song) noexcept;
+
 	// ---- copy and move ----
 
 	/**
@@ -213,6 +231,7 @@ public:
 	DetachedSong(DetachedSong &&other) noexcept
 		:uri(std::exchange(other.uri, nullptr)),
 		 real_uri(std::exchange(other.real_uri, nullptr)),
+		 arena(std::exchange(other.arena, nullptr)),
 		 owns_uri(std::exchange(other.owns_uri, false)),
 		 tag(std::move(other.tag)),
 		 mtime(other.mtime),
@@ -237,6 +256,7 @@ public:
 		}
 		uri = std::exchange(other.uri, nullptr);
 		real_uri = std::exchange(other.real_uri, nullptr);
+		arena = std::exchange(other.arena, nullptr);
 		owns_uri = std::exchange(other.owns_uri, false);
 		tag = std::move(other.tag);
 		mtime = other.mtime;
@@ -261,8 +281,16 @@ public:
 
 	template<typename T>
 	void SetURI(T &&_uri) noexcept {
-		if (owns_uri)
+		if (arena != nullptr) [[unlikely]] {
+			/* #real_uri points into arena memory which the
+			   destructor must not free, so duplicate it now
+			   that this object claims its strings */
+			real_uri = StrDup(HasRealURI()
+					  ? std::string_view(real_uri)
+					  : std::string_view());
+		} else if (owns_uri)
 			std::free(const_cast<char *>(uri));
+
 		uri = StrDup(std::string_view(std::forward<T>(_uri)));
 		owns_uri = true;
 	}
@@ -289,8 +317,13 @@ public:
 
 	template<typename T>
 	void SetRealURI(T &&_uri) noexcept {
-		if (owns_uri)
+		if (arena != nullptr) [[unlikely]] {
+			/* as in SetURI(): #uri is arena memory and has
+			   to become a heap copy before we own it */
+			uri = StrDup(GetURI());
+		} else if (owns_uri)
 			std::free(const_cast<char *>(real_uri));
+
 		real_uri = StrDup(std::string_view(std::forward<T>(_uri)));
 		owns_uri = true;
 	}
@@ -422,18 +455,20 @@ public:
 	// ---- friendship for arena integration ----
 
 	/**
-	 * Set URI and real_URI without copying — used by SongArena
-	 * which owns the strings in its own mmap'd blocks.
-	 * The caller must ensure the pointed-to memory outlives
-	 * this DetachedSong.
+	 * Make @a arena_ the owner of this object and of #uri and
+	 * #real_uri, which the caller has already written into its
+	 * memory.  Used by #SongArena::Construct().  The arena keeps
+	 * them alive until #Destroy() is called.
 	 */
-	void SetUriFromArena(const char *_uri, const char *_real_uri) noexcept {
+	void SetUriFromArena(SongArena &arena_,
+			     const char *_uri, const char *_real_uri) noexcept {
 		if (owns_uri) {
 			std::free(const_cast<char *>(uri));
 			std::free(const_cast<char *>(real_uri));
 		}
 		uri = _uri;
 		real_uri = _real_uri;
+		arena = &arena_;
 		owns_uri = false;
 	}
 };

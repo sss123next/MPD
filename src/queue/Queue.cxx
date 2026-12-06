@@ -14,21 +14,14 @@ static constexpr Domain queue_domain("queue");
 
 Queue::Item::~Item() noexcept
 {
-	if (arena_ptr) [[unlikely]]
-		arena_ptr->Destroy(song);
-	else
-		delete song;
+	DetachedSong::Destroy(song);
 }
 
 Queue::Item &
 Queue::Item::operator=(Item &&other) noexcept
 {
-	if (arena_ptr) [[unlikely]]
-		arena_ptr->Destroy(song);
-	else
-		delete song;
+	DetachedSong::Destroy(song);
 	song = std::exchange(other.song, nullptr);
-	arena_ptr = std::exchange(other.arena_ptr, nullptr);
 	uri = other.uri;
 	id = other.id;
 	version = other.version;
@@ -67,8 +60,6 @@ Queue::LoadLazy(unsigned position) const noexcept
 			*lazy_db, lazy_storage,
 			items[position].uri);
 		item.song = arena.Construct(temp);
-		if (item.song) [[likely]]
-			item.arena_ptr = &arena;
 	} catch (...) {
 		FmtWarning(queue_domain,
 			   "Failed to lazy-load {:?}",
@@ -118,12 +109,8 @@ Queue::EvictExcess(std::span<const unsigned> protect) noexcept
 		if (is_protected)
 			continue;
 
-		if (items[i].arena_ptr) [[unlikely]]
-			items[i].arena_ptr->Destroy(items[i].song);
-		else
-			delete items[i].song;
+		DetachedSong::Destroy(items[i].song);
 		items[i].song = nullptr;
-		items[i].arena_ptr = nullptr;
 		--count;
 	}
 }
@@ -198,9 +185,7 @@ Queue::Append(DetachedSong &&song, uint8_t priority) noexcept
 		   URIs and absolute paths because they can't be
 		   re-loaded from database. */
 		item.song = arena.Construct(song);
-		if (item.song) [[likely]]
-			item.arena_ptr = &arena;
-		else
+		if (item.song == nullptr) [[unlikely]]
 			/* fallback if arena allocation fails */
 			item.song = new DetachedSong(std::move(song));
 	} else {
@@ -364,10 +349,7 @@ Queue::DeletePosition(unsigned position) noexcept
 {
 	assert(position < length);
 
-	if (items[position].arena_ptr) [[unlikely]]
-		items[position].arena_ptr->Destroy(items[position].song);
-	else
-		delete items[position].song;
+	DetachedSong::Destroy(items[position].song);
 	items[position].song = nullptr;
 
 	const unsigned id = PositionToId(position);
@@ -394,13 +376,8 @@ void
 Queue::Clear() noexcept
 {
 	for (auto &item : items) {
-		if (item.song != nullptr) {
-			if (item.arena_ptr) [[unlikely]]
-				item.arena_ptr->Destroy(item.song);
-			else
-				delete item.song;
-			item.song = nullptr;
-		}
+		DetachedSong::Destroy(item.song);
+		item.song = nullptr;
 
 		id_table.Erase(item.id);
 	}

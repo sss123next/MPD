@@ -94,18 +94,12 @@ public:
 	 * copying metadata from \a source.  URI/real_URI strings
 	 * are stored inline in the allocated memory.
 	 *
-	 * The returned DetachedSong has owns_uri=false; it must
-	 * be freed via Destroy(), not via the regular delete
-	 * operator.
+	 * The returned DetachedSong remembers this arena, so it is
+	 * released by DetachedSong::Destroy(), not by the regular
+	 * delete operator.
 	 */
 	[[nodiscard]]
 	DetachedSong *Construct(const DetachedSong &source) noexcept;
-
-	/**
-	 * Destroy a DetachedSong previously returned by Construct()
-	 * and release its arena slot.
-	 */
-	void Destroy(DetachedSong *song) noexcept;
 
 private:
 	[[nodiscard]]

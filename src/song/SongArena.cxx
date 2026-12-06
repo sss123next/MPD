@@ -142,7 +142,7 @@ SongArena::Construct(const DetachedSong &source) noexcept
 	}
 
 	/* tell DetachedSong to use the arena memory */
-	song->SetUriFromArena(uri_buf, real_buf);
+	song->SetUriFromArena(*this, uri_buf, real_buf);
 
 	/* copy other metadata */
 	song->SetTag(source.GetTag());
@@ -153,22 +153,6 @@ SongArena::Construct(const DetachedSong &source) noexcept
 	song->SetAudioFormat(source.GetAudioFormat());
 
 	return song;
-}
-
-void
-SongArena::Destroy(DetachedSong *song) noexcept
-{
-	if (song == nullptr)
-		return;
-
-	/* call the destructor.  Since owns_uri is false for arena
-	   songs, the strings are not freed here — they live in the
-	   arena slot.  The Tag destructor decrements its refcount
-	   and may free TagItems on the heap. */
-	song->~DetachedSong();
-
-	/* release the slot back to the arena */
-	Free(static_cast<void *>(song));
 }
 
 SongArena::Block *
