@@ -2,7 +2,6 @@
 // Copyright The Music Player Daemon Project
 
 #include "Pool.hxx"
-#include "Arena.hxx"
 #include "Item.hxx"
 #include "util/Cast.hxx"
 #include "util/djb_hash.hxx"
@@ -16,14 +15,6 @@
 #include <limits>
 
 Mutex tag_pool_lock;
-
-/**
- * Global arena for #TagPoolItem allocations.  This eliminates the
- * per-allocation overhead and fragmentation of individual malloc()
- * calls, which is significant for libraries with tens of thousands of
- * unique tag strings.
- */
-static TagPoolArena tag_arena;
 
 struct TagPoolKey {
 	std::string_view value;
