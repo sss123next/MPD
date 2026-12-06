@@ -414,6 +414,42 @@ target_link_libraries(test-playlist PRIVATE
 )
 add_test(NAME test-playlist COMMAND test-playlist)
 
+# ---- playlist: плагины плейлистов ----
+#
+# Мезон-эталон (test/playlist/meson.build до 174a842fc) собирал
+# TestPlaylistPlugins из PlaylistUtil.cxx + TestPlsPlaylistPlugin.cxx (+
+# TestXspfPlaylistPlugin.cxx только if expat_dep.found()) плюс SongSave.cxx,
+# TagSave.cxx, TagFile.cxx; зависимости — playlist_glue, archive_glue,
+# input_glue, decoder_glue.  Те же три исходника компилируются в тест и
+# здесь: все три в списке исходников mpd (src/CMakeLists.txt:90/95/96),
+# библиотеки им не владеет.
+#
+# Гейт XSPF повторяет эталон дословно (ENABLE_EXPAT включает и сам плагин —
+# src/playlist/plugins/CMakeLists.txt), поэтому в конфигурации без expat
+# здесь ровно один кейс, и это не пустой сьют: PLS-плагин собран всегда.
+set(MPD_TEST_PLAYLIST_PLUGIN_SOURCES
+  playlist/PlaylistUtil.cxx
+  playlist/TestPlsPlaylistPlugin.cxx
+)
+
+if(ENABLE_EXPAT)
+  list(APPEND MPD_TEST_PLAYLIST_PLUGIN_SOURCES
+    playlist/TestXspfPlaylistPlugin.cxx
+  )
+endif()
+
+add_executable(test-playlist-plugins doctest_main.cxx
+  ${MPD_TEST_PLAYLIST_PLUGIN_SOURCES}
+  ${CMAKE_SOURCE_DIR}/src/SongSave.cxx
+  ${CMAKE_SOURCE_DIR}/src/TagSave.cxx
+  ${CMAKE_SOURCE_DIR}/src/TagFile.cxx
+)
+target_link_libraries(test-playlist-plugins PRIVATE
+  playlist_glue archive_glue input_glue decoder_glue
+  doctest::doctest trompeloeil::trompeloeil
+)
+add_test(NAME test-playlist-plugins COMMAND test-playlist-plugins)
+
 # ---- protocol: живой протокол ----
 #
 # Область новая: в meson-этлоне живых сьютов не было (он проверял только
@@ -425,9 +461,9 @@ add_test(NAME test-playlist COMMAND test-playlist)
 # add_test здесь условный, и это не случайность: без MPD_TEST_MPD сьют
 # пропускает каждый кейс, а ctest показал бы «Passed» на пустом прогоне.
 # Незарегистрированный тест так не соврёт.  Счётчик по этой мере честный:
-# grep -c '^[[:space:]]*add_test(NAME' даёт 15 — столько сьютов в наборе, а
-# зарегистрированных в конфигурации без MPD_TEST_MPD — 14 (мерялось:
-# «100% tests passed out of 14»).
+# grep -c '^[[:space:]]*add_test(NAME' даёт 16 — столько сьютов в наборе, а
+# зарегистрированных в конфигурации без MPD_TEST_MPD — 15 (мерялось:
+# «100% tests passed out of 15»).
 #
 # Значение окружения читается на этапе конфигурации, поэтому в ctest сьют
 # попадает только если MPD_TEST_MPD была задана ещё до cmake.  Запускать его

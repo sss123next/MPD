@@ -6,7 +6,10 @@
 #include "playlist/SongEnumerator.hxx"
 #include "config/Data.hxx"
 
-#include <gtest/gtest.h>
+#include <doctest/doctest.h>
+
+#include <string>
+#include <string_view>
 
 using std::string_view_literals::operator""sv;
 
@@ -44,12 +47,13 @@ song_end
 
 )"sv;
 
-TEST(PlaylistPlugins, Xspf)
+TEST_CASE("[playlist] PlaylistPlugins: Xspf")
 {
 	const ConfigData config;
 	ScopePlaylistPluginsInit playlist_plugins_init{config};
 
 	const auto p = ParsePlaylist("dummy.xspf", xspf1);
-	ASSERT_TRUE(p);
-	EXPECT_EQ(ToString(*p), expect1);
+	REQUIRE(p != nullptr);
+	const std::string actual = ToString(*p);
+	CHECK_EQ(actual, expect1);
 }
