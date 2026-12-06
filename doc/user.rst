@@ -980,6 +980,38 @@ These settings are various limitations to prevent :program:`MPD` from using too 
    * - **max_output_buffer_size KBYTES**
      - The maximum size of the output buffer to a client (maximum response size). Default is 8192 (8 MiB).
 
+Lazy Queue Loading
+^^^^^^^^^^^^^^^^^^
+
+By default, each song in the queue holds its full metadata in memory
+until it is removed.  These settings let :program:`MPD` keep only the
+song URI in the queue and read the metadata from the database on
+demand instead, which matters for long queues on large databases.
+
+.. list-table::
+   :widths: 20 80
+   :header-rows: 1
+
+   * - Setting
+     - Description
+   * - **lazy_queue yes|no**
+     - Enable lazy queue loading: a queue position stores only its
+       URI, and its tags are fetched from the database when a client
+       asks for them.  Disabled by default.  Eviction needs a
+       database which can answer single-URI lookups cheaply; this
+       pairs well with the ``simple`` plugin's ``low_memory``
+       setting.
+   * - **max_loaded_songs NUMBER**
+     - A soft limit on how many queue positions may hold their
+       metadata at the same time.  It is checked after a client
+       command has finished (so that bulk playlist queries are not
+       slowed down by per-item eviction), and songs in excess of it
+       are released again, starting from the end of the queue and
+       skipping the currently playing and queued songs.  Only used
+       when ``lazy_queue`` is enabled.  Default is
+       :samp:`max(1024, max_playlist_length / 16)`; note that
+       :samp:`0` selects this default rather than "unlimited".
+
 Buffer Settings
 ^^^^^^^^^^^^^^^
 

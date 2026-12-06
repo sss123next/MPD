@@ -30,6 +30,20 @@ The default plugin. Stores a copy of the database in memory. A file is used for 
        option is enabled by default and avoids duplicate songs; one
        copy for the original file, and another copy in the virtual
        directory of a CUE file referring to it.
+   * - **low_memory yes|no**
+     - Read the database file on first access instead of at startup,
+       and allow it to be unloaded from memory again while
+       :program:`MPD` is idle (see ``idle_unload_timeout``).  Disabled
+       by default.  This keeps only what is currently needed in RAM
+       and is worth enabling for very large databases; the price is
+       that the first command which touches the database (and the
+       first one after each unload) reads the whole file, which takes
+       a few seconds for tens of thousands of songs.
+   * - **idle_unload_timeout NUMBER**
+     - With ``low_memory`` enabled, drop the in-memory database after
+       this many seconds without a request which needed it; ``0`` (the
+       default) means "never unload".  Has no effect unless
+       ``low_memory`` is enabled.
 
 proxy
 -----
