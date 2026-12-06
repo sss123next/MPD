@@ -4,17 +4,50 @@
 #include "SongArena.hxx"
 #include "DetachedSong.hxx"
 
+#ifdef _WIN32
+#include <windows.h>
+#else
 #include <sys/mman.h>
+#endif
 
 #include <cassert>
 #include <cstring>
 #include <utility>
 
+/* One block is one anonymous read/write mapping, released in one go when
+   its last song goes away; #UnmapBlock() ignores @a size on Windows
+   because MEM_RELEASE returns the whole mapping. */
+#ifdef _WIN32
+static void *
+MapBlock(size_t size) noexcept {
+	return ::VirtualAlloc(nullptr, size, MEM_COMMIT|MEM_RESERVE,
+			      PAGE_READWRITE);
+}
+
+static void
+UnmapBlock(void *address, size_t size) noexcept {
+	(void)size;
+	::VirtualFree(address, 0, MEM_RELEASE);
+}
+#else
+static void *
+MapBlock(size_t size) noexcept {
+	void *mem = ::mmap(nullptr, size, PROT_READ | PROT_WRITE,
+			   MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+	return mem == MAP_FAILED ? nullptr : mem;
+}
+
+static void
+UnmapBlock(void *address, size_t size) noexcept {
+	::munmap(address, size);
+}
+#endif
+
 SongArena::~SongArena() noexcept
 {
 	for (auto &block : blocks_) {
 		if (block.header != nullptr)
-			::munmap(block.header, block.map_size);
+			UnmapBlock(block.header, block.map_size);
 	}
 	blocks_.clear();
 }
@@ -25,9 +58,8 @@ SongArena::AddBlock() noexcept
 	const size_t header_size = sizeof(BlockHeader);
 	const size_t map_size = BLOCK_SIZE;
 
-	void *mem = ::mmap(nullptr, map_size, PROT_READ | PROT_WRITE,
-			   MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
-	if (mem == MAP_FAILED)
+	void *mem = MapBlock(map_size);
+	if (mem == nullptr)
 		return nullptr;
 
 	auto *header = static_cast<BlockHeader *>(mem);
@@ -92,7 +124,7 @@ SongArena::Free(void *ptr) noexcept
 	if (prev == 1) {
 		auto *hdr = block->header;
 		const auto map_sz = block->map_size;
-		::munmap(hdr, map_sz);
+		UnmapBlock(hdr, map_sz);
 
 		for (auto it = blocks_.begin(); it != blocks_.end(); ++it) {
 			if (it->header == hdr) {

@@ -3,16 +3,66 @@
 
 #include "UriPool.hxx"
 
+#ifdef _WIN32
+#include <windows.h>
+#else
 #include <sys/mman.h>
-
-#include <algorithm>
-#include <cstring>
-#include <utility>
 
 #ifdef MAP_NORESERVE
 static constexpr int MAP_NORESERVE_FLAG = MAP_NORESERVE;
 #else
 static constexpr int MAP_NORESERVE_FLAG = 0;
+#endif
+#endif
+
+#include <algorithm>
+#include <cstring>
+#include <utility>
+
+/* The arena is one virtual range of address space which is committed
+   lazily: on POSIX an untouched PROT_NONE mapping extended with
+   MAP_FIXED, on Windows a MEM_RESERVE range committed piece by piece.
+   #ReleaseArena() drops the whole range at once on both, which is what
+   the two callers below want. */
+#ifdef _WIN32
+static char *
+ReserveArena(size_t size) noexcept {
+	return (char *)::VirtualAlloc(nullptr, size, MEM_RESERVE,
+				      PAGE_NOACCESS);
+}
+
+static bool
+CommitArena(char *address, size_t size) noexcept {
+	/* The address is a multiple of #CHUNK past a reservation which is
+	   aligned to the allocation granularity, so neither the page nor
+	   the granularity rounding can push it outside the range. */
+	return ::VirtualAlloc(address, size, MEM_COMMIT,
+			      PAGE_READWRITE) != nullptr;
+}
+
+static void
+ReleaseArena(char *base, size_t size) noexcept {
+	(void)size;
+	::VirtualFree(base, 0, MEM_RELEASE);
+}
+#else
+static char *
+ReserveArena(size_t size) noexcept {
+	void *p = ::mmap(nullptr, size, PROT_NONE,
+			 MAP_PRIVATE|MAP_ANONYMOUS|MAP_NORESERVE_FLAG, -1, 0);
+	return p == MAP_FAILED ? nullptr : (char *)p;
+}
+
+static bool
+CommitArena(char *address, size_t size) noexcept {
+	return ::mmap(address, size, PROT_READ|PROT_WRITE,
+		      MAP_PRIVATE|MAP_ANONYMOUS|MAP_FIXED, -1, 0) != MAP_FAILED;
+}
+
+static void
+ReleaseArena(char *base, size_t size) noexcept {
+	::munmap(base, size);
+}
 #endif
 
 [[gnu::pure]]
@@ -36,12 +86,7 @@ UriPool::Reserve() noexcept
 	if (base != nullptr)
 		return;
 
-	void *p = ::mmap(nullptr, RESERVE, PROT_NONE,
-			 MAP_PRIVATE|MAP_ANONYMOUS|MAP_NORESERVE_FLAG, -1, 0);
-	if (p == MAP_FAILED)
-		return;
-
-	base = (char *)p;
+	base = ReserveArena(RESERVE);
 }
 
 bool
@@ -53,10 +98,7 @@ UriPool::Commit(uint32_t end) noexcept
 
 	while (committed < end) {
 		const size_t size = std::min(CHUNK, RESERVE - committed);
-		void *p = ::mmap(base + committed, size,
-				 PROT_READ|PROT_WRITE,
-				 MAP_PRIVATE|MAP_ANONYMOUS|MAP_FIXED, -1, 0);
-		if (p == MAP_FAILED)
+		if (!CommitArena(base + committed, size))
 			return false;
 
 		committed += size;
@@ -133,7 +175,7 @@ UriPool::Clear() noexcept
 	if (base != nullptr) {
 		/* drop the reservation with its committed pages; the
 		   next Intern() maps a fresh one */
-		::munmap(base, RESERVE);
+		ReleaseArena(base, RESERVE);
 		base = nullptr;
 	}
 
@@ -149,5 +191,5 @@ UriPool::Clear() noexcept
 UriPool::~UriPool() noexcept
 {
 	if (base != nullptr)
-		::munmap(base, RESERVE);
+		ReleaseArena(base, RESERVE);
 }
