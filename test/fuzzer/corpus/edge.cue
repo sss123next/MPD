@@ -1,0 +1,24 @@
+REM
+REM 9999 "a number as a tag name"
+PERFORMER
+PERFORMER "unterminated
+TITLE
+TITLE "not quoted
+TRACK 01 AUDIO
+INDEX 01 99999999:99:99
+INDEX 01 0:0:0
+INDEX 1 00:00:00
+INDEX 01 00:00
+INDEX 01 a:b:c
+FILE
+FILE "discard-me.ogg" OGG
+TRACK 02 AUDIO
+FILE "keep-me.mp3" MP3
+TRACK 3 AUDIO
+	PERFORMER	"tabs as separators"
+	INDEX 01 00:00:00
+TRACK 04 VIDEO
+INDEX 01 00:00:00
+REM PERFORMER "quoted "inner" quote"
+PERFORMER "Тангентные сны"
+TITLE ""

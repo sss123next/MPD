@@ -29,9 +29,24 @@
   30227 ассертов, `test-live`: 23 кейса / 155 ассертов через одноразовый mpd
   из `test/live/with-mpd.sh`); остальные файлы `test/` в
   сборку не входят
-- ⬜ `test/fuzzer/CMakeLists.txt` — не создан там же; опция `BUILD_FUZZER`
-  объявлена (`CMakeLists.txt:40`), но `-DBUILD_FUZZER=ON` падает на
-  `add_subdirectory(test/fuzzer)` (`CMakeLists.txt:760`)
+- ✅ `test/fuzzer/CMakeLists.txt` — создан; `-DBUILD_FUZZER=ON` конфигурируется,
+  собирается (0 предупреждений), прогоняется.  Обе объявленные опции теперь
+  действительно читаются: `BUILD_FUZZER` подключает каталог, `LIBFUZZER`
+  выбирает режим.  Режим берётся из ПРОВЕРКИ `-fsanitize=fuzzer,address,undefined`
+  (`check_cxx_compiler_flag` линковал сниппет, то есть «флаг есть» = «линкается»),
+  а не из догадки о компиляторе: в dev-шелле этого дерева GCC 16.2.0, он отвечает
+  «unrecognized argument to -fsanitize= option»; на clang 21.1.8 ответ тоже «нет»
+  — `-print-runtime-dir` указывает в каталог, где fuzzer-архивов нет, линковка
+  падает на `undefined reference to __sanitizer_cov_8bit_counters_init`, хотя
+  архив в store compiler-rt рядом лежит.  Без libFuzzer цель собирается
+  `StandaloneDriver.cxx` (прогон `test/fuzzer/corpus/` с address+undefined на
+  месте, теряется только генерация входов); сам libFuzzer проверен отдельно — те
+  же TU с подлинкованными вручную архивами: корпус принят, 400 счётчиков
+  coverage, 322791 прогон за 21 с.  Корпус в ctest НЕ зарегистрирован намеренно:
+  фаззер — не тест, а прогон пустого каталога выглядел бы как «Passed».
+  Красное-перед-зелёным измерено: мутация `cue_next_unsigned`
+  (`IsDigitASCII(src.front())` вместо `IsDigit(src)`) даёт на `no-eol.cue`
+  `AddressSanitizer: heap-buffer-overflow` и rc=1; откатано.
 - ⬜ `systemd/CMakeLists.txt` — не создан: `-DENABLE_SYSTEMD=ON` падает на
   `add_subdirectory(systemd)` (`CMakeLists.txt:770`), юниты не устанавливаются
 - ⬜ `win32/CMakeLists.txt` — не создан; пустые блоки с комментарием
@@ -115,9 +130,9 @@
   ниже и в STAGE6-REPORT.md
 
 ---
-**Прогресс:** Этапы 1, 2 и 4 завершены полностью. Этап 3 завершён для `src/`:
-обвязка (`test/`, `test/fuzzer/`, `systemd/`, `win32/`, `android/`) не
-перенесена, см. пункты ⬜ выше. Этап 5 закрыт, кроме ресурса exe (5.3.7), и
+**Прогресс:** Этапы 1, 2 и 4 завершены полностью. Этап 3 завершён для `src/` и
+для обвязки `test/` + `test/fuzzer/`; `systemd/`, `win32/`, `android/`
+не перенесены, см. пункты ⬜ выше. Этап 5 закрыт, кроме ресурса exe (5.3.7), и
 закрыты все найденные при проверке дефекты V1–V6: `e37494530` (V1),
 `ea88125c7` (V2+V3), `e629ab0cc` (V4), `91a6a8693` + `9f74cf231` + `790473107`
 (V5), `1da757d48` (V6). Пункт про `output/plugins/ShineOutputPlugin.cxx` был
@@ -389,10 +404,11 @@ file-backed + 2.6 МиБ куча.
 - Юнит-тесты (`test/`, 129 файлов) переписываются **по решению**, а не
   переносятся как есть.  Дырка с конфигурацией закрыта: `test/CMakeLists.txt`
   есть, `-DBUILD_TESTING=ON` настраивается и прогоняется (сборка и прогон —
-  вне `/home`, он примонтирован `noexec`), но из старой выборки перенесена одна
-  область, адреса `net`; остальные впереди.  `test/fuzzer/` и `BUILD_FUZZER` —
-  по-прежнему то же самое, что было с `test/`: своего `CMakeLists.txt` там нет
-  (см. ⬜ этапа 3)
+  вне `/home`, он примонтирован `noexec`).  Перенесено пять областей + живой
+  протокольный (`test-net`, `test-uri`, `test-util`, `test-time`, `test-config`,
+  `test-live`); остальные файлы старой выборки в сборку не входят.
+  `test/fuzzer/` закрыт: `CMakeLists.txt` есть, `-DBUILD_FUZZER=ON`
+  конфигурируется и собирается (см. ✅ этапа 3)
 - Linux-сборка в CI отсутствует: из workflow'ов существует только
   `.github/workflows/release-windows.yml`
 - Локальные коммиты не запушены в `origin/master` (счётчик здесь не указываем —
