@@ -97,7 +97,14 @@ class SimpleDatabase : public Database {
 	 */
 	void OnIdleUnload() noexcept {
 		if (!updating.load(std::memory_order_relaxed)) {
-			Unload();
+			/* #updating is per instance while db_mutex is global:
+			   updating a mount sets the flag on the mounted
+			   database (UpdateService::StartThread), not on this
+			   root instance whose timer this is, and the update
+			   thread takes db_mutex while walking the tree
+			   (db/update/Walk.cxx).  Unload() without the lock
+			   could therefore free a tree being walked. */
+			UnloadLocked();
 		} else if (idle_unload_timer) {
 			/* During an update the timer may expire;
 			   reschedule it so it fires again after
@@ -190,8 +197,18 @@ public:
 	 *
 	 * Has no effect if the database is not loaded or if
 	 * #low_memory is false.
+	 *
+	 * The caller must either hold db_mutex or know for certain
+	 * that no other thread is inside the tree; #UnloadLocked() is
+	 * the form to use when that is not known.
 	 */
 	void Unload() noexcept;
+
+	/**
+	 * Unload the database, excluding concurrent database access
+	 * through db_mutex.
+	 */
+	void UnloadLocked() noexcept;
 
 	bool HasCache() const noexcept {
 		return !cache_path.IsNull();

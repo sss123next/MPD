@@ -284,8 +284,20 @@ SimpleDatabase::Unload() noexcept
 }
 
 void
+SimpleDatabase::UnloadLocked() noexcept
+{
+	const ScopeDatabaseLock protect;
+	Unload();
+}
+
+void
 SimpleDatabase::Close() noexcept
 {
+	/* Deliberately unlocked: this runs while the instance is being
+	   torn down, and a mounted database reaches it through the
+	   destructor of the #Directory that mounts it, i.e. possibly
+	   while the caller already holds db_mutex — which #db_lock()
+	   asserts against. */
 	assert(root != nullptr);
 	assert(prefixed_light_song == nullptr);
 	assert(borrowed_song_count == 0);
