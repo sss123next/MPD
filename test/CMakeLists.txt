@@ -66,3 +66,23 @@ if(MPD_TEST_NET_SOURCES)
   )
   add_test(NAME test-net COMMAND test-net)
 endif()
+
+# ---- uri ----
+#
+# Мезон-эталон (test/uri/meson.build до 174a842f^): один TestUri из четырёх
+# файлов, зависимости — gtest и uri. Сетевых признаков область не касается,
+# поэтому список плоский, без list(APPEND) и гейтов.
+add_executable(test-uri doctest_main.cxx
+  uri/TestUriExtract.cxx
+  uri/TestUriQueryParser.cxx
+  uri/TestUriRelative.cxx
+  uri/TestUriUtil.cxx
+)
+# uri тянет util и fmt сама (в том числе для статической библиотеки CMake
+# записывает приватные зависимости в секцию линковки), поэтому повторяем
+# эталон и не перечисляем лишнего.
+target_link_libraries(test-uri PRIVATE
+  uri
+  doctest::doctest trompeloeil::trompeloeil
+)
+add_test(NAME test-uri COMMAND test-uri)

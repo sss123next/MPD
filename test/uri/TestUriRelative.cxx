@@ -4,11 +4,11 @@
 
 #include "uri/Relative.hxx"
 
-#include <gtest/gtest.h>
+#include <doctest/doctest.h>
 
 #include <iomanip>
 
-TEST(UriRelative, IsChild)
+TEST_CASE("UriRelative: is child")
 {
 	static constexpr struct {
 		const char *parent;
@@ -26,13 +26,13 @@ TEST(UriRelative, IsChild)
 	};
 
 	for (const auto &i : tests) {
-		EXPECT_EQ(uri_is_child(i.parent, i.child), i.is_child);
-		EXPECT_EQ(uri_is_child_or_same(i.parent, i.child),
-			  i.is_child_or_same);
+		INFO("parent=" << i.parent << " child=" << i.child);
+		CHECK(uri_is_child(i.parent, i.child) == i.is_child);
+		CHECK(uri_is_child_or_same(i.parent, i.child) == i.is_child_or_same);
 	}
 }
 
-TEST(UriRelative, ApplyBase)
+TEST_CASE("UriRelative: apply base")
 {
 	static constexpr struct {
 		const char *uri;
@@ -58,12 +58,13 @@ TEST(UriRelative, ApplyBase)
 	};
 
 	for (const auto &i : tests) {
-		EXPECT_STREQ(uri_apply_base(i.uri, i.base).c_str(), i.result)
-			<< "uri_apply_base(" << std::quoted(i.uri) << ", " << std::quoted(i.base) << ")";
+		INFO("uri_apply_base(" << std::quoted(i.uri) << ", "
+		     << std::quoted(i.base) << ")");
+		CHECK(uri_apply_base(i.uri, i.base) == i.result);
 	}
 }
 
-TEST(UriRelative, ApplyRelative)
+TEST_CASE("UriRelative: apply relative")
 {
 	static constexpr struct {
 		const char *relative;
@@ -106,8 +107,8 @@ TEST(UriRelative, ApplyRelative)
 	};
 
 	for (const auto &i : tests) {
-		EXPECT_STREQ(uri_apply_relative(i.relative, i.base).c_str(),
-			     i.result)
-			<< "uri_apply_relative(" << std::quoted(i.relative) << ", " << std::quoted(i.base) << ")";
+		INFO("uri_apply_relative(" << std::quoted(i.relative) << ", "
+		     << std::quoted(i.base) << ")");
+		CHECK(uri_apply_relative(i.relative, i.base) == i.result);
 	}
 }
