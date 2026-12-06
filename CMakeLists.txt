@@ -143,6 +143,7 @@ option(ENABLE_DBUS "D-Bus support" OFF)
 option(ENABLE_EXPAT "Expat XML support" OFF)
 option(ENABLE_ICU "Use libicu for Unicode" OFF)
 option(ENABLE_ICONV "Use iconv() for character set conversion" OFF)
+option(ENABLE_LIBMPDCLIENT "libmpdclient database plugin" OFF)
 option(ENABLE_NLOHMANN_JSON "nlohmann_json for JSON support" OFF)
 option(ENABLE_PCRE "Regular expression support (using libpcre)" OFF)
 option(ENABLE_SQLITE "SQLite database support" OFF)
@@ -414,24 +415,84 @@ set(CONFIG_H_DEFINES
 )
 
 # ---- Feature detection via pkg-config ----
+# Третий аргумент — имя гейта без префикса ENABLE_, когда он называется иначе,
+# чем ${var}.  Так бывает часто: гейт назван по фиче, а pkg-config — по
+# библиотеке (ENABLE_PCRE против libpcre2-8, ENABLE_ICU против icu-i18n,
+# ENABLE_LIBSAMPLERATE против samplerate, ENABLE_SYSTEMD против libsystemd).
+# Без третьего аргумента гейт = ENABLE_${var}, а «-» означает, что гейта нет
+# вовсе и пробовать всегда (ogg: собственной опции нет ни здесь, ни в meson —
+# там он следовал за кодеками, которые его просят).  Раньше несогласованные
+# имена молча не пробовались вообще: if(ENABLE_<выдуманное>) ложно навсегда,
+# pkg_check_modules не выполняется, <VAR>_FOUND никогда не TRUE — опция с
+# дефолтным OFF не мешала сборке заметить, что она мёртвая.
 macro(mpd_find_package var pkg_name)
-  string(TOUPPER ${var} VAR_UPPER)
-  message(STATUS "mpd_find_package: ${var} (${pkg_name}) ENABLE_${VAR_UPPER}=${ENABLE_${VAR_UPPER}}")
-  if(ENABLE_${VAR_UPPER})
+  if(${ARGC} GREATER 2)
+    if("${ARGV2}" STREQUAL "-")
+      set(_mpf_gate "-")
+    else()
+      set(_mpf_gate "ENABLE_${ARGV2}")
+    endif()
+  else()
+    string(TOUPPER "${var}" _mpf_var_upper)
+    set(_mpf_gate "ENABLE_${_mpf_var_upper}")
+  endif()
+  if(_mpf_gate STREQUAL "-")
+    set(_mpf_gated FALSE)
+    set(_mpf_probe TRUE)
+    set(_mpf_state "")
+  else()
+    set(_mpf_gated TRUE)
+    # Несуществующий гейт — ошибка конфигурации, а не молчаливый OFF: именно
+    # молчание и прятало мёртвые опции (if(ENABLE_<несуществующее>) ложно
+    # навсегда → проба нет → <VAR>_FOUND нет → фича молча выключена).
+    if(NOT DEFINED ${_mpf_gate})
+      message(FATAL_ERROR
+        "mpd_find_package(${var} ${pkg_name}): гейт ${_mpf_gate} нигде не объявлен — "
+        "нужен option(${_mpf_gate} ...) или имя настоящего гейта третьим аргументом")
+    endif()
+    if(NOT ${_mpf_gate})
+      # FindPkgConfig кэширует результат (`ICU_UC_FOUND:INTERNAL=1` оседает в
+      # CMakeCache.txt), поэтому в уже существующем build-каталоге ${var}_FOUND
+      # остаётся TRUE и после выключения гейта — HAVE_ICU продолжал попадать в
+      # config.h при ENABLE_ICU=OFF.  Гасим кэш обычным переопределением:
+      # макрос исполняется в области вызова, потому обычная переменная здесь
+      # затеняет кэшную.
+      set(${var}_FOUND FALSE)
+    endif()
+    # Двойная разворачивка обязательна: ${_mpf_gate} даёт имя переменной
+    # («ENABLE_DBUS»), а её значение — только ${${_mpf_gate}}.  С одной
+    # разворачивкой _mpf_probe получалась строкой с именем опции, а
+    # if(непустая-строка) истинно → проба выполнялась и -DENABLE_X=1
+    # прилетал даже при ENABLE_X=OFF (проверено: Main.cxx не находил
+    # dbus/dbus.h именно так).
+    set(_mpf_probe "${${_mpf_gate}}")
+    set(_mpf_state "=${${_mpf_gate}}")
+  endif()
+  message(STATUS "mpd_find_package: ${var} (${pkg_name}) ${_mpf_gate}${_mpf_state}")
+  if(_mpf_probe)
     pkg_check_modules(${var} ${pkg_name})
     if(${var}_FOUND)
-      # =1 обязательно: то же имя заводится и через #cmakedefine в config.h.cmake
-      # или Features.h*.cmake.  Голый -DENABLE_X эквивалентен #define ENABLE_X 1,
-      # а #cmakedefine без значения подставляет пустое тело — разные тела значат
-      # «X» redefined на каждую единицу трансляции (в build-full таких было 1111
-      # предупреждений только по этому совпадению).  Везде, где макрос имеет
-      # право быть, тело — 1.
-      add_compile_definitions(ENABLE_${VAR_UPPER}=1)
-    else()
-      message(STATUS "${pkg_name} not found — disabling ENABLE_${VAR_UPPER}")
-      set(ENABLE_${VAR_UPPER} OFF)
+      if(_mpf_gated)
+        # =1 обязательно: то же имя заводится и через #cmakedefine в config.h.cmake
+        # или Features.h*.cmake.  Голый -DENABLE_X эквивалентен #define ENABLE_X 1,
+        # а #cmakedefine без значения подставляет пустое тело — разные тела значат
+        # «X» redefined на каждую единицу трансляции (в build-full таких было 1111
+        # предупреждений только по этому совпадению).  Везде, где макрос имеет
+        # право быть, тело — 1.
+        add_compile_definitions(${_mpf_gate}=1)
+      endif()
+    elseif(_mpf_gated)
+      # Библиотеки нет → опция снимается, а не остаётся ON с пустыми
+      # ${${var}_LIBRARIES}: это и есть лечение «-DENABLE_X=ON на машине без X».
+      message(STATUS "${pkg_name} not found — disabling ${_mpf_gate}")
+      set(${_mpf_gate} OFF)
     endif()
   endif()
+  unset(_mpf_gate)
+  unset(_mpf_var_upper)
+  unset(_mpf_gated)
+  unset(_mpf_probe)
+  unset(_mpf_state)
 endmacro()
 
 # Threads
@@ -456,7 +517,15 @@ endif()
 mpd_find_package(CURL libcurl)
 mpd_find_package(EXPAT expat)
 mpd_find_package(FLAC flac)
-mpd_find_package(OGG ogg)
+# У ogg нет своей опции — ни здесь, ни в meson (src/lib/xiph/meson.build:44
+# пробует dependency('ogg') просто так, когда найден любой xiph-кодек).
+# Потребители смотрят на OGG_FOUND (src/lib/xiph/CMakeLists.txt:28,
+# src/decoder/plugins/CMakeLists.txt:56,60,160,
+# src/encoder/plugins/CMakeLists.txt:6,47), и раньше она была TRUE только по
+# магическому -DENABLE_OGG: гейт ENABLE_OGG нигде не объявлен, то есть без
+# магического флага не собирались OggFind/OggPacket/OggSyncState/OggVisitor и
+# OggDecoder/OggCodec/OggEncoder.
+mpd_find_package(OGG ogg -)
 mpd_find_package(OPUS opus)
 # libvorbis is probed under the name ENABLE_VORBIS because that is the variable
 # mpd_find_package() keys on, but no option() declares it and no source reads it:
@@ -467,6 +536,11 @@ mpd_find_package(OPUS opus)
 # VORBIS_LIBRARIES/VORBIS_INCLUDE_DIRS.
 if(ENABLE_VORBIS_DECODER OR ENABLE_VORBISENC)
   set(ENABLE_VORBIS ON)
+else()
+  # Переменная обязана быть определена и в ветке «не нужно»: макрос считает
+  # неопределённый гейт ошибкой (так что производный гейт обязан быть
+  # инициализирован явно, а не «как бы OFF»).
+  set(ENABLE_VORBIS OFF)
 endif()
 mpd_find_package(VORBIS vorbis)
 if(NOT ENABLE_VORBIS)
@@ -474,12 +548,14 @@ if(NOT ENABLE_VORBIS)
   set(ENABLE_VORBISENC OFF)
 endif()
 mpd_find_package(VORBISENC vorbisenc)
-mpd_find_package(PCRE2 libpcre2-8)
+mpd_find_package(PCRE2 libpcre2-8 PCRE)
 mpd_find_package(SQLITE sqlite3)
 mpd_find_package(ZLIB zlib)
 mpd_find_package(DBUS dbus-1)
-mpd_find_package(ICU_I18N icu-i18n)
-mpd_find_package(ICU_UC icu-uc)
+# Одна фича — две библиотеки: гейт у обеих ENABLE_ICU, а HAVE_ICU выводится
+# ниже из FOUND обеих (блок «ICU / iconv»).
+mpd_find_package(ICU_I18N icu-i18n ICU)
+mpd_find_package(ICU_UC icu-uc ICU)
 mpd_find_package(ALSA alsa)
 mpd_find_package(PULSE libpulse)
 mpd_find_package(PIPEWIRE libpipewire-0.3)
@@ -487,12 +563,12 @@ mpd_find_package(JACK jack)
 mpd_find_package(OPENAL openal)
 mpd_find_package(SHOUT shout)
 mpd_find_package(NFS libnfs)
-mpd_find_package(SAMPLERATE samplerate)
+mpd_find_package(SAMPLERATE samplerate LIBSAMPLERATE)
 mpd_find_package(SOXR soxr)
 mpd_find_package(SNDFILE sndfile)
 mpd_find_package(CDIO_PARANOIA libcdio_paranoia)
 mpd_find_package(CHROMAPRINT libchromaprint)
-mpd_find_package(LIBSYSTEMD libsystemd)
+mpd_find_package(LIBSYSTEMD libsystemd SYSTEMD)
 if(ENABLE_FFMPEG)
   pkg_check_modules(FFMPEG libavformat libavcodec libavutil)
   if(FFMPEG_FOUND)
@@ -511,11 +587,16 @@ if(ENABLE_FFMPEG)
     set(ENABLE_FFMPEG OFF)
   endif()
 endif()
-mpd_find_package(AVAHI avahi-client)
+# AVAHI здесь больше не ищется: ENABLE_AVAHI нигде не объявлен (реальный
+# переключатель — строка ENABLE_ZEROCONF ниже), а настоящий avahi-client ищет
+# блок «Zeroconf» в свою переменную AVAHI_CLIENT, из которой src/zeroconf/
+# CMakeLists.txt:3 и делает HAVE_AVAHI/HAVE_ZEROCONF.  Результат этой пробы не
+# читался никем: AVAHI_FOUND/AVAHI_LIBRARIES в дереве не встречаются ни в одном
+# CMakeLists.txt.
 mpd_find_package(OPENMPT libopenmpt)
 mpd_find_package(MODPLUG libmodplug)
 mpd_find_package(MIKMOD libmikmod)
-mpd_find_package(SIDPLAYFP libsidplayfp)
+mpd_find_package(SIDPLAYFP libsidplayfp SIDPLAY)
 mpd_find_package(WILDMIDI wildmidi)
 mpd_find_package(FAAD faad2)
 mpd_find_package(TWOLAME twolame)
@@ -591,6 +672,18 @@ if(IS_WINDOWS)
   mpd_find_library(OLE32 ole32 "OLE32 library")
 endif()
 
+# ---- PCRE ----
+# HAVE_PCRE живёт в config.h (config.h.cmake:48), значит переменная обязана
+# быть установлена здесь, до configure_file(config.h) ниже.  Из
+# src/lib/pcre/CMakeLists.txt её не видно: add_compile_definitions() — это
+# directory-свойство, оно распространяется только на цели, определённые в том
+# же каталоге и ниже, а читают HAVE_PCRE src/song/StringFilter.{hxx,cxx},
+# src/song/Filter.cxx и src/command/OtherCommands.cxx.  В meson HAVE_PCRE
+# приходил через общий config.h, поэтому такой способ его потерять там не было.
+if(ENABLE_PCRE AND PCRE2_FOUND)
+  set(HAVE_PCRE TRUE)
+endif()
+
 # ---- ICU / iconv ----
 if(ICU_I18N_FOUND AND ICU_UC_FOUND)
   set(HAVE_ICU TRUE)
@@ -661,9 +754,12 @@ if(OpenSSL_FOUND)
 endif()
 
 # ---- libmpdclient ----
-if(LIBMPDCLIENT_FOUND)
-  add_compile_definitions(ENABLE_LIBMPDCLIENT=1)
-endif()
+# Определением ENABLE_LIBMPDCLIENT заведует mpd_find_package(LIBMPDCLIENT
+# libmpdclient).  Раньше блок ниже определял макрос по одному лишь FOUND, а
+# src/db/plugins/CMakeLists.txt гейлился переменной ENABLE_LIBMPDCLIENT: при
+# найденной библиотеке и снятой опции src/db/Registry.cxx требовал плагин,
+# который не был собран (undefined reference).  Проба раньше не выполнялась
+# вовсе, так что ловушка была спящей.
 
 # ---- id3tag ----
 mpd_find_package(ID3TAG id3tag)

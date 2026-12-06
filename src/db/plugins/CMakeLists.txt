@@ -38,6 +38,11 @@ if(ENABLE_UPNP_ACTUAL)
   target_link_libraries(db_plugins PUBLIC upnp)
 endif()
 if(ENABLE_LIBMPDCLIENT)
-  target_link_libraries(db_plugins PUBLIC libmpdclient)
+  # Имя библиотеки — из pkg-config: ${LIBMPDCLIENT_LIBRARIES} = «mpdclient», а
+  # литерал «libmpdclient» линкер превращает в -llibmpdclient и не находит его
+  # (ошибка жила под мёртвым гейтом ENABLE_LIBMPDCLIENT, который никогда не
+  # был ON).
+  target_link_libraries(db_plugins PUBLIC ${LIBMPDCLIENT_LIBRARIES})
+  target_include_directories(db_plugins SYSTEM PUBLIC ${LIBMPDCLIENT_INCLUDE_DIRS})
 endif()
 mpd_add_compile_flags(db_plugins)
