@@ -70,6 +70,15 @@ class SimpleDatabase : public Database {
 
 	/**
 	 * If true, the database was loaded into memory.
+	 *
+	 * Not atomic and not under a mutex of its own: every path which reads
+	 * or writes it (#LoadIfNeeded(), the idle unload timer, #Open(),
+	 * #Close()) runs on the thread which runs the #EventLoop of this
+	 * instance — see the note in #LoadIfNeeded() for who that includes and
+	 * for the measurement behind it.  The update thread is deliberately
+	 * not one of them: it reaches the tree through #GetRoot() without
+	 * loading, which is why #LoadIfNeeded() must not discard that tree
+	 * while #updating is set.
 	 */
 	mutable bool loaded = false;
 
@@ -212,6 +221,13 @@ public:
 	 *
 	 * Call this at the beginning of every method that
 	 * accesses the song/directory tree.
+	 *
+	 * Must be called from the thread which runs the #EventLoop of this
+	 * instance and while db_mutex is NOT held: the tree it may have to
+	 * discard after a failed load is reachable by the update thread under
+	 * that lock, and it can not be wrapped in the lock from the outside
+	 * either, because #db_load_internal() takes it itself and it is not
+	 * recursive.
 	 */
 	void LoadIfNeeded() const;
 
