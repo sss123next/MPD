@@ -92,7 +92,7 @@
   неустранимое состояние после испорченного файла БД (каждая команда кидала
   `Database corrupted`); **V4** — 160 байт утечки на объект БД при завершении
   (`Unload()` пересоздаёт `root`, освобождать его стало некому)
-- 🐞 **V5** — аудит всех 58 guard-макросов (`#cmakedefine` во всех
+- ✅ **V5** — аудит всех 58 guard-макросов (`#cmakedefine` во всех
   `src/**/Features.h.cmake`) нашёл ещё три незакрытых рассогласования того же
   класса, что V1. Живой: `ENABLE_MIKMOD` против `ENABLE_LIBMIKMOD` — в
   `build-full/` и `build-asan/` стоит `ENABLE_MIKMOD=ON`, `MikmodDecoderPlugin.cxx`
@@ -102,17 +102,24 @@
   присутствующем `modplug_decoder_plugin`). Ещё два — `ENABLE_BZIP2` против
   `ENABLE_BZ2` (там же отсутствует и само обнаружение: `bz2` линкуется голым
   именем, `bzlib.h` в dev shell нет) и `HAVE_TREMOR` (`ENABLE_TREMOR` не
-  подвязан ни к чему, `${VORBISIDEC_LIBRARIES}` не заполняется нигде). Правки
-  CMake — в этом прогоне не делались
+  подвязан ни к чему, `${VORBISIDEC_LIBRARIES}` не заполняется нигде). Все три
+  закрыты в этом прогоне: `91a6a8693`, `9f74cf231`, `790473107` — правкой CMake,
+  без переименования guard-ов (имена upstream осознанные); замеры у каждого пункта
+  ниже и в STAGE6-REPORT.md
 
 ---
 **Прогресс:** Этапы 1, 2 и 4 завершены полностью. Этап 3 завершён для `src/`:
 обвязка (`test/`, `test/fuzzer/`, `systemd/`, `win32/`, `android/`) не
-перенесена, см. пункты ⬜ выше. Этап 5 закрыт, кроме ресурса exe (5.3.7).
-Этап 6 закрыт: критическое (C1–C7), Priority 2 целиком разобрана (P1/P2/P8/P10/P11
+перенесена, см. пункты ⬜ выше. Этап 5 закрыт, кроме ресурса exe (5.3.7), и
+закрыты все найденные при проверке дефекты V1–V6: `e37494530` (V1),
+`ea88125c7` (V2+V3), `e629ab0cc` (V4), `91a6a8693` + `9f74cf231` + `790473107`
+(V5), `1da757d48` (V6). Пункт про `output/plugins/ShineOutputPlugin.cxx` был
+фантомом этого документа — файла не существовало никогда. Этап 6 закрыт: критическое (C1–C7), Priority 2 целиком разобрана (P1/P2/P8/P10/P11
 исправлены, P3/P4/P9 отклонены по мотивам из отчёта), Priority 3 — C8 в обеих
 половинах (энкодеры `a2b996c9d`, вывод `4a0fc25f3`), Q1, Q3, Q5, Q6, Q7 сделаны;
-открыты P5, P6, P12, Q10, Q11 (см. «Still open» в отчёте).
+открыты P5, P6, P12, Q10, Q11 (см. «Still open» в отчёте), плюс три гонки вокруг
+монтирования и таймера бездействия (записаны у V6, не исправлены) и отсутствие
+обнаружения у `ENABLE_VORBIS_DECODER`.
 Проект собирается cmake+ninja на Linux с поддержкой
 Windows (юникодный вывод, имена тредов, GitHub CI); юнит-тесты в сборку не
 включены и не выполняются, Linux-сборка в CI отсутствует (единственный
@@ -241,22 +248,78 @@ file-backed + 2.6 МиБ куча.
     линкуется, но не попадает в `audio_output_plugins[]`, и конфигурация с
     `type "shout"` обрывает запуск («No such audio output plugin: shout»)~~ —
     исправлено в `e37494530`, там же `HAVE_OSX` (та же одна строка; на Linux не
-    проверяется — `IS_DARWIN` ложен). Остался `output/plugins/ShineOutputPlugin.cxx`:
-    он по-прежнему не помянут ни в одном `CMakeLists.txt` и в сборке не участвует
-- ⬜ **V5: три незакрытых guard-макроса** (тот же класс, что V1; аудит всех 58
-    `#cmakedefine` во всех `src/**/Features.h.cmake`): `ENABLE_MIKMOD` против
-    guard-макроса `ENABLE_LIBMIKMOD` — **живой**, в `build-full/` и `build-asan/`
-    стоит `ENABLE_MIKMOD=ON`, библиотека найдена (`mpd_find_package(MIKMOD
-    libmikmod)`, `CMakeLists.txt:457`), `MikmodDecoderPlugin.cxx` собирается,
-    а в реестр декодеров запись не попадает (`nm -C build-full/src/mpd |
-    grep -c mikmod` = 0, `modplug_decoder_plugin` при этом присутствует);
-    `nix build` тоже включает mikmod (`flake.nix:208`). Лечится той же одной
-    строкой и проверяется здесь же. `ENABLE_BZIP2` против `ENABLE_BZ2` — правка
-    не одна строка: обнаружения зависимости нет вовсе (`bz2` линкуется голым
-    именем, `bzlib.h` в dev shell отсутствует). `HAVE_TREMOR` — `ENABLE_TREMOR`
-    ни к чему не подвязан, `${VORBISIDEC_LIBRARIES}` (`lib/xiph/CMakeLists.txt:46`)
-    не заполняется нигде, tremor нет в `flake.nix` — не проверяемо, а не
-    «сломано»: зафиксировано как есть
+    проверяется — `IS_DARWIN` ложен). Приписка про `output/plugins/ShineOutputPlugin.cxx`
+    была выдумана этим же документом: файла нет в дереве, а `git log --all` по тому
+    пути не даёт ни одного коммита — т.е. его никогда не существовало. Единственный
+    потребитель libshine — `src/encoder/plugins/ShineEncoderPlugin.cxx`, он и
+    подвязан (`src/encoder/plugins/CMakeLists.txt:30,66`), и зарегистрирован
+    (`nm -C build-full/src/mpd | grep -c shine_encoder_plugin` = 1)
+- ✅ ~~**V5: три незакрытых guard-макроса** (тот же класс, что V1; аудит всех 58
+    `#cmakedefine` во всех `src/**/Features.h.cmake`)~~ — закрыты все три, каждый
+    своим коммитом, и все правкой CMake: имена guard-ов в upstream осознанные
+    (`decoder_features.set('ENABLE_LIBMIKMOD', …)`, `archive_features.set('ENABLE_BZ2', …)`),
+    так что переименование guard-а переехало бы баг, а не закрыло его.
+    **`91a6a8693`** — `ENABLE_MIKMOD` → `ENABLE_LIBMIKMOD`; `Features.h:15`
+    `/* #undef */` → `#define`, `nm -C build-full/src/mpd | grep -c
+    mikmod_decoder_plugin` 0 → 1; на ASAN-бинарнике один и тот же настоящий S3M из
+    пакета pingus до правки узнаётся только как `.s3m`, после декодируется и под
+    `.uni` (`build/mikmod.sh`).
+    **`9f74cf231`** — `ENABLE_BZIP2` → `ENABLE_BZ2` плюс само обнаружение, которого
+    не было вовсе: `.pc` файла у bzip2 нет, поэтому `mpd_find_library(BZIP2 bz2 …)`
+    (как `c_compiler.find_library` в meson), а не `mpd_find_package`; проверено
+    вживую — `inner.s3m.bz2` из `add → No such directory` превращается в
+    `player: played "inner.s3m.bz2/inner.s3m"`.
+    **`790473107`** — tremor: не было ни обнаружения `libvorbisidec`
+    (`${VORBISIDEC_LIBRARIES}` не заполнялся нигде), ни `HAVE_TREMOR`, ни
+    регистрации — `ENABLE_VORBIS_DECODER` сторожил и исходники, и запись в
+    `DecoderList`, т.е. даже с первыми двумя исправлениями tremor линковал бы
+    декодер, отсутствующий в реестре. По meson-ораклу
+    (`src/decoder/plugins/meson.build:40-46`) tremor — не второй декодер:
+    `ENABLE_VORBIS_DECODER` выводится там из внутреннего `vorbis_dep`, который
+    meson находит и для `libvorbisidec`; потому опция остаётся выключенной, а
+    исходники, линка и регистрация сторожатся `ENABLE_VORBIS_DECODER OR
+    ENABLE_TREMOR`. Проверено на трёх конфигурационных деревьях: нет библиотеки →
+    самотключение + оба `#undef`; вместе с `ENABLE_VORBIS_DECODER` → ровно тот же
+    `FATAL_ERROR`, что у meson; заглушка `vorbisidec.pc` → оба `#define`,
+    `-lvorbisidec` в линк-строке при нуле `-lvorbis`, и include-дир дошёл до
+    `INCLUDES` всех четырёх нужных `.o` (без него сборка tremor не собралась бы, а
+    OFF-сборка этого дефекта не показывает). Позитивная ветка не собираема:
+    `nixpkgs#tremor` удалён («removed because it is unmaintained»), так что это
+    доказательства уровня configure/линк-строки, а не собранный декодер
+- ⬜ **V5-остаток: у `ENABLE_VORBIS_DECODER` нет собственного обнаружения** — это
+    голый `option()` (`CMakeLists.txt:108`); libvorbis ищется как
+    `mpd_find_package(VORBIS vorbis)` (`:426`), а его
+    `add_compile_definitions(ENABLE_VORBIS_DECODER)` до `decoder/Features.h.cmake`
+    не дотягивается (`#cmakedefine` читает переменные CMake, а не командную строку
+    компилятора). Внутри flake пара держится (`flake.nix:198` включает опцию,
+    libvorbis в buildInputs), голое `-DENABLE_VORBIS_DECODER=ON` снаружи соберёт
+    декодер и слинкует его ни с чем. Отдельное изменение, к guard-макросам
+    отношения не имеет
+- ✅ ~~**V6: `SimpleDatabase::Unload()` освобождал дерево без db_mutex**~~ —
+    исправлено в `1da757d48`. Доказательство — топология тредов, а не тайминг:
+    `updating` на экземпляр, а `db_mutex` один на все базы; `StartThread`
+    (`db/update/Service.cxx:159`) ставит флаг на `next.db`, т.е. при обновлении
+    монтирования — на смонтированный экземпляр (:199), тогда как таймер бездействия
+    и его флаг принадлежат корневому; а тред обновления берёт глобальный мьютекс в
+    шести местах (`db/update/Walk.cxx:59,135,239,414,436,551`) и обходит под ним
+    дерево. Теперь `OnIdleUnload()` зовёт `UnloadLocked()` (`ScopeDatabaseLock` +
+    `Unload()`); `Close()` намеренно остаётся без мьютекса — смонтированная база
+    попадает в него из деструктора монтирующего `Directory`, т.е. уже под замком.
+    Репродуктора нет, и четыре попытки ASAN его не дали: окно требует
+    `low_memory` + монтирование + обновление именно его, клиентские команды с
+    таймером живут в одном треде (`Partition.cxx:38` вешает `ClientListener` на
+    `instance.event_loop`), и обходы коротки (`listall` на 12000 треков = 17 мс при
+    зерне таймера ~1 с, `build/walktiming.sh`). После правки — регрессия: 24000
+    треков, 8 итераций, 5 выгрузок прошли через `UnloadLocked()`, отчётов
+    санитайзера нет, чистый `SIGTERM`
+- ⬜ **Три гонки рядом с V6, найдены и не исправлены** (за пределами того, о чём
+    просили): `Directory::~Directory()` (`Directory.cxx:42`) гасит
+    `mounted_database` вне db_mutex, хотя `db/update/Service.cxx:68,191` берут его
+    вокруг того же `LookupDirectory`; `LockUmountSteal()`
+    (`SimpleDatabasePlugin.cxx:595-607`) возвращает `DatabasePtr`, чей деструктор
+    дорабатывает уже после снятия `ScopeDatabaseLock`; `TouchAccess()` зовёт
+    `CoarseTimerEvent::Schedule()` из клиентского треда, что
+    `CoarseTimerEvent.hxx` запрещает прямым текстом
 - ✅ ~~**V2: `SimpleDatabase::LoadIfNeeded()`** — `assert(false)` на «не
     low_memory и загрузка в `Open()` не удалась»~~ — исправлено в `ea88125c7`:
     `loaded = true` в `catch` внутри `Open()` (дерево там и правда корректное

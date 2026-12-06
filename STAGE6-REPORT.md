@@ -57,6 +57,7 @@ Each line was checked in the working tree, not from memory.
 | Q10 | thread-safety contracts still under-documented |
 | Q11 | cross-call iterators over a local `std::set` — `CompositeStorage.cxx:25-26` |
 | P1 (rest) | 5 `std::list` sites left on purpose: `Instance.hxx:132` (`partitions`, referenced by clients), `event/ServerSocket.hxx:25` (`AddAddress()` returns a reference to an element), `db/update/Queue.hxx:43` + `InotifyQueue.hxx:17` (FIFO with `erase(i)` in the middle, size in the tens), `sticker/Database.{cxx,hxx}` + `CleanupService.cxx:63` (`list::splice`) |
+| V6 (rest) | three locking gaps recorded under «V6» and left unfixed on purpose: `Directory::~Directory()` frees `mounted_database` outside db_mutex, `LockUmountSteal()` lets the stolen `DatabasePtr` die after its lock is released, `TouchAccess()` schedules a `CoarseTimerEvent` from a client thread |
 
 ### Declined / not applied (analysed 2026-12-06)
 
@@ -122,12 +123,13 @@ entries), scratch helpers in `build/` (not part of the sources):
 ## Defects found while verifying
 
 All surfaced during the runs above and none is caused by the Stage-6 changes;
-each is pre-existing in this fork.  **V1–V4 are fixed**: V2, V3 and V4 in the
+each is pre-existing in this fork.  **V1–V5 are fixed**: V2, V3 and V4 in the
 follow-up code pass described below, V1 in `e37494530` (it is a
 `CMakeLists.txt` change, which is why it was held back from the code pass, not
-because it was forgotten).  **V5 is open**, and unlike the others it did not
-surface in a run at all — it came out of auditing the feature macros once V1 had
-shown what to look for.
+because it was forgotten), V5 in `91a6a8693` + `9f74cf231` + `790473107`.
+Unlike V1–V4, V5 never surfaced in a run — it came out of auditing the feature
+macros once V1 had shown what to look for.  Closing it turned up the
+`low_memory` locking gaps recorded under V6.
 
 ### V1. `shout` is compiled, linked, and impossible to configure — **fixed**
 
@@ -167,12 +169,17 @@ ASAN with `audio_output { type "shout" … }`: start, `mpc outputs` lists it,
 `stats` = 0, `SIGTERM` → exit 0, no sanitizer report. The same config aborted
 startup before the change. All three trees build.
 
-Related gap in the same area: `src/output/plugins/ShineOutputPlugin.cxx` is
-referenced by **no** `CMakeLists.txt` (`grep -rn ShineOutputPlugin
---include=CMakeLists.txt .` → nothing; only `encoder/plugins/ShineEncoderPlugin.cxx`
-uses libshine), so that file does not take part in the build at all. It was
-therefore deliberately skipped when migrating `C8` — editing it would have been
-an unverifiable change.
+**Correction to what this section used to say.**  It claimed that
+`src/output/plugins/ShineOutputPlugin.cxx` was a file present in the tree but
+referenced by no `CMakeLists.txt`.  There is no such file.  `ls
+src/output/plugins/` has no `Shine*`, and `git log --all --
+src/output/plugins/ShineOutputPlugin.cxx` returns no commits at all, so it never
+existed in this repository's history either.  The claim was an artefact of
+grep-matching the string inside these documents; the only libshine user is
+`src/encoder/plugins/ShineEncoderPlugin.cxx`, which *is* wired
+(`src/encoder/plugins/CMakeLists.txt:30,66`) and *is* registered
+(`nm -C build-full/src/mpd | grep -c shine_encoder_plugin` = 1, checked after
+`790473107`).  Nothing was ever skipped on account of it.
 
 ### V2. `SimpleDatabase::LoadIfNeeded()` asserts when the DB failed to load in normal mode — **fixed**
 
@@ -304,7 +311,7 @@ whole tree on any path that reaches destruction with a loaded database, and
 Verified: both runs of `build/leakprobe.sh` now exit 0 with `detect_leaks=1` and
 produce no sanitizer log (previously exit 1 with the report above).
 
-### V5. Three more guard-macro mismatches — one of them live in these trees
+### V5. Three more guard-macro mismatches — one of them live in these trees — **all fixed**
 
 The sentence V1 used to end with — that `shout` is the only genuine mismatch —
 was scoped to the plugins compiled in these trees, and it was too narrow.  Every
@@ -339,23 +346,124 @@ expand to `#undef`, because `add_compile_definitions` populates the compiler
 command line and not the CMake variable; the macro reaches the compiler either
 way, so it is not a defect.
 
-None of the three is fixed here: they are `CMakeLists.txt` changes (a separate
-work package), and `mikmod` additionally needs a decoder-side runtime check that
-this pass has not been asked to make.
+**All three fixed**, one commit each, all of them CMake-side.  Renaming a guard
+macro would have moved the bug rather than closing it: the deleted Meson tree
+shows the mismatched names are deliberate upstream
+(`decoder_features.set('ENABLE_LIBMIKMOD', libmikmod_dep.found())`,
+`archive_features.set('ENABLE_BZ2', libbz2_dep.found())`), so the CMake variable
+has to be filled in — never the `#cmakedefine` renamed.
+
+- **`ENABLE_LIBMIKMOD` — fixed in `91a6a8693`**, `if(ENABLE_MIKMOD)
+  set(ENABLE_LIBMIKMOD 1) endif()` in `src/decoder/CMakeLists.txt`.  Same tree,
+  before → after: `Features.h:15` `/* #undef ENABLE_LIBMIKMOD */` → `#define
+  ENABLE_LIBMIKMOD`, and `nm -C build-full/src/mpd | grep -c
+  mikmod_decoder_plugin` 0 → 1 (`modplug_decoder_plugin` = 1 in both).  Runtime
+  on the ASAN binary (`build/mikmod.sh`): one real S3M from the pingus package,
+  placed twice as `gd-giirm.s3m` and `gd-giirm.uni` — before, only the `.s3m` is
+  recognised; after, both decode through `probing plugin mikmod`.  Clean
+  `SIGTERM`, exit 0, no sanitizer report.
+- **`ENABLE_BZ2` — fixed in `9f74cf231`.**  Two defects, not one: there was no
+  detection at all (`bz2` was a bare link name, and bzip2 ships no `.pc` file, so
+  `mpd_find_package` could never have worked — it is `mpd_find_library(BZIP2 bz2
+  …)` now, mirroring Meson's `c_compiler.find_library`), and the guard macro was
+  never set.  Verified end to end: an `inner.s3m.bz2` archive goes from
+  `add → No such directory` to `lsinfo / → directory: inner.s3m.bz2`,
+  `update: added inner.s3m.bz2/inner.s3m`,
+  `player: played "inner.s3m.bz2/inner.s3m"`.
+- **`HAVE_TREMOR` — fixed in `790473107`.**  Three gaps at once: `libvorbisidec`
+  was never detected (`${VORBISIDEC_LIBRARIES}` occurred exactly once and was
+  never populated), `HAVE_TREMOR` was never defined, and `ENABLE_VORBIS_DECODER`
+  gated both the sources and the registry entry — so even with the first two
+  fixed, a tremor build would link a decoder it never registers.  Upstream
+  `src/decoder/plugins/meson.build:40-46` shows tremor is *not* a second decoder:
+  `ENABLE_VORBIS_DECODER` is derived from an internal `vorbis_dep` that Meson also
+  resolves for `libvorbisidec`, so the option must stay off while the sources, the
+  link and the registration are gated on `ENABLE_VORBIS_DECODER OR ENABLE_TREMOR`.
+  Verified on three configure trees: option ON without the library → self-disable
+  and both `#undef`; ON together with `ENABLE_VORBIS_DECODER` → Meson's own
+  `FATAL_ERROR` text verbatim; ON against a stub `vorbisidec.pc` → both `#define`s,
+  `-lvorbisidec` on the link line with `-lvorbis` count 0, and the include dir
+  present in the `INCLUDES` of `xiph/VorbisComments.cxx.o`,
+  `vorbis/VorbisComments.cxx.o`, `decoder_plugins/VorbisDecoderPlugin.cxx.o` and
+  `VorbisDomain.cxx.o` (that `-I` was missing at first and the OFF build cannot
+  reveal it).  The positive branch is **not buildable here** — `nixpkgs#tremor` has
+  been removed («removed because it is unmaintained») — so this is configure and
+  link-line evidence, not a compiled decoder.
+
+OFF-regression for all three: `build/`, `build-full/` and `build-asan/` rebuilt,
+`vorbisidec` appears 0 times in `build-full/build.ninja`, and the registry
+symbols for the vorbis / mikmod / modplug decoders plus `bz2_archive_plugin` and
+`shine_encoder_plugin` are each exactly 1.
+
+Gap this work found and deliberately left open: `ENABLE_VORBIS_DECODER` is a bare
+`option()` (`CMakeLists.txt:108`) with no detector of its own.  libvorbis itself is
+found by `mpd_find_package(VORBIS vorbis)` (`:426`), whose
+`add_compile_definitions(ENABLE_VORBIS_DECODER)` cannot reach
+`decoder/Features.h.cmake` — `#cmakedefine` reads CMake variables, not compiler
+command lines — and there is no `option(ENABLE_VORBIS_DECODER)`-shaped
+self-disable either.  Inside the flake the pairing holds because `flake.nix:198`
+turns the option on and libvorbis is in the build inputs; a bare
+`-DENABLE_VORBIS_DECODER=ON` outside it would compile the decoder and link it
+against nothing.  Wiring that option to the libvorbis probe is a separate change
+from the tremor gate, which only rejects the conflicting pair explicitly.
+
+### V6. `Unload()` destroyed the tree with no lock at all — **fixed**
+
+`low_memory` mode frees the whole tree from a `CoarseTimerEvent` on the main
+loop and excluded everyone else with a single atomic, `updating`.  The flag is
+per `SimpleDatabase` instance while `db_mutex` is one global mutex:
+`UpdateService::StartThread` (`db/update/Service.cxx:159`) sets it on `next.db`,
+which for a mount is the **mounted** instance (`:199`), whereas the idle timer and
+the flag that guards it belong to the **root** instance.  The update thread takes
+that global lock in six places (`db/update/Walk.cxx:59,135,239,414,436,551`) and
+walks the tree under it.  A `low_memory` root database with a mount being updated
+therefore had a timer free to fire mid-walk, and `Unload()` would `delete root`
+underneath it.
+
+Fixed in `1da757d48`: `UnloadLocked()` (`ScopeDatabaseLock` + `Unload()`) is what
+`OnIdleUnload()` calls now.  `Close()` deliberately stays unlocked, and says so at
+its definition: a mounted database reaches it from the destructor of the
+`Directory` that mounts it, i.e. while the caller already holds db_mutex, which is
+exactly what `db_lock()` asserts against.
+
+What the fix does **not** claim: there is no reproducer, and none of the four ASAN
+attempts produced a report — they could not.  The window needs a `low_memory` root
+**and** a mount **and** an update of that mount, and no harness had all three;
+client traffic cannot stand in for it either, because `Partition.cxx:38` puts
+`ClientListener` on `instance.event_loop`, the same loop that runs the timer, so
+clients and the timer can never interleave.  Walks are short as well:
+`build/walktiming.sh` measures `listall` over 12000 tracks at 17 ms against a
+timer with ~1 s granularity.  This is a lock-discipline fix argued from the thread
+topology; after it, the same 24000-track harness ran 8 iterations with 5 unloads
+going through `UnloadLocked()`, no sanitizer report, clean `SIGTERM`.
+
+Read in the same pass and **not** fixed, each outside what this pass was asked to
+change:
+
+- `Directory::~Directory()` (`Directory.cxx:42`) destroys `mounted_database`
+  without db_mutex on the `Close()`/destructor path, while
+  `db/update/Service.cxx:68,191` lock around the very same `LookupDirectory` — the
+  codebase itself states that mount teardown belongs under the lock.
+- `SimpleDatabase::LockUmountSteal()` (`SimpleDatabasePlugin.cxx:595-607`) returns
+  a `DatabasePtr` whose destructor runs after its `ScopeDatabaseLock` is released,
+  so the last `delete` of the stolen tree happens unlocked.
+- `TouchAccess()` calls `CoarseTimerEvent::Schedule()` from whichever client
+  thread touched the database last, which `CoarseTimerEvent.hxx` forbids in its own
+  header («all methods must be called from the thread that runs the #EventLoop»).
+  It is also why the deadline is not recomputed while the loop sleeps.
 
 ### Things investigated and deliberately left alone
 
-- **`Unload()` frees the tree without the database lock.**  `delete root;
-  root = Directory::NewRoot();` runs with no `ScopeDatabaseLock`, and the
-  `idle_unload_timeout` timer fires on the main thread while client threads may
-  be inside `Visit()` / `GetSong()`.  The `updating` flag covers the update
-  thread, not clients.  Two ASAN attempts to hit it came up empty —
+- **`Unload()` freeing the tree without the database lock** used to be listed
+  here as a bare observation, backed by two ASAN attempts that came up empty —
   `build/unloadrace.sh` (52727 `listall` lines against one unload) and
   `build/unloadrace2.sh` (a stalled client drained of 6401558 bytes across an
   unload, `reading DB` ×1 and `unloaded database` ×1 in the log, clean exit, no
-  report).  A locking change here needs a real reproducer or a decision about
-  what `db_mutex` actually protects; inventing one because a sanitizer build
-  has not once complained is not verification.  This stays an observation.
+  report).  The condition this bullet imposed — a real reproducer, or a decision
+  about what `db_mutex` actually protects — is now met through the second option:
+  V6 has the thread topology that makes `updating` insufficient and `1da757d48` is
+  the change.  The two empty runs remain valid for what they were: they were
+  aimed at the wrong window, not at a benign one.
 - **Harness bugs that looked like MPD bugs.**  Four of them, each of which
   produced a defect report that was not about MPD:
   * `mpc` 0.35 has no `lsinfo` subcommand (`unknown command "lsinfo"`) and
@@ -502,9 +610,10 @@ All 16 encoder plugin `init` functions return raw `new`-allocated pointers. Call
 **Fixed** in `a2b996c9d` — the whole boundary (`EncoderPlugin::init`,
 `CreateConfiguredEncoder`, `PreparedEncoder::Open`) now moves
 `std::unique_ptr`, and no `return new` is left in `src/encoder/`.
-`src/output/plugins/ShineOutputPlugin.cxx` was deliberately left alone: it is
-registered in no `CMakeLists.txt` and does not take part in the build (see
-«V1» above).
+The sentence this paragraph used to close with — that
+`src/output/plugins/ShineOutputPlugin.cxx` was left alone because it is
+registered in no `CMakeLists.txt` — described a file that does not exist; see the
+correction under «V1».  Nothing was skipped in the migration.
 
 **Output half done in `4a0fc25f3`.** The same pattern on the output side:
 `AudioOutputPlugin::init` and `ao_plugin_init()` returned a bare `AudioOutput *`
