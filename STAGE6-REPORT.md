@@ -118,12 +118,12 @@ entries), scratch helpers in `build/` (not part of the sources):
 
 ---
 
-## Defects found while verifying (not fixed in this stage)
+## Defects found while verifying
 
-Both surfaced during the runs above. Neither is caused by the Stage-6 changes;
-both are pre-existing in this fork, and both were left alone because they are
-outside the audit's scope (a CMake port fix and a database-semantics change
-respectively), not because they are harmless.
+All surfaced during the runs above and none is caused by the Stage-6 changes;
+each is pre-existing in this fork.  **V2, V3 and V4 are fixed** in the follow-up
+pass described below; V1 is a `CMakeLists.txt` change and was left open on
+purpose (the CMake port is a separate work package).
 
 ### V1. `shout` is compiled, linked, and impossible to configure
 
@@ -157,7 +157,14 @@ uses libshine), so that file does not take part in the build at all. It was
 therefore deliberately skipped when migrating `C8` — editing it would have been
 an unverifiable change.
 
-### V2. `SimpleDatabase::LoadIfNeeded()` asserts when the DB failed to load in normal mode
+**Status: open.** The fix belongs to `src/output/CMakeLists.txt`, i.e. to the
+CMake port rather than to this code pass.  An audit of the neighbouring guards
+found no second case among the plugins that are actually compiled here:
+`ENABLE_AO`, `HAVE_OPENAL`, `ENABLE_SNDIO`, `HAVE_OSS`, `ENABLE_TINYALSA`,
+`ENABLE_SOLARIS_OUTPUT`, `ENABLE_WINMM`, `ENABLE_WASAPI` are all off in these
+trees, so `shout` is the only genuine mismatch.
+
+### V2. `SimpleDatabase::LoadIfNeeded()` asserts when the DB failed to load in normal mode — **fixed**
 
 Reproduced on `build-asan/src/mpd`: a config with `db_file` pointing at a
 missing file and **no** `low_memory` (i.e. the fork's default behaviour), which
@@ -182,21 +189,162 @@ Consequence by build type:
 - debug / sanitizer (`NDEBUG` off): `SIGABRT` — MPD cannot start at all on a
   database it failed to read, where upstream MPD would start with an empty
   tree and rebuild it on the next update.
-- release (`assert` compiled out): **worse**, and this is analysis of the code
-  rather than an executed case — `LoadIfNeeded()` returns silently, MPD serves
-  an empty database, and `Save()` (`:437-442`) goes through the same
-  `LoadIfNeeded()` and then writes that empty tree over the existing file, so
-  the first `update` after such a start discards the whole database.
+- release (`assert` compiled out): `LoadIfNeeded()` returns silently, MPD
+  serves an empty database, and `Save()` goes through the same
+  `LoadIfNeeded()` and writes that empty tree over the existing file, because
+  `FileExists()` is false while `mtime` is still `time_point::min()`.
+
+The second point needs a correction to my first write-up, which called that
+"the first `update` after such a start discards the whole database" and implied
+it was fork-specific harm.  It is not: upstream MPD behaves identically for a
+database file it cannot read — `Open()` fails, the tree stays empty, `mtime`
+stays `min()`, and the next update saves over the file.  What this fork added is
+the debug-build `SIGABRT` (MPD refuses to start at all) and a release build that
+answers every command with an empty database instead of the "file is unusable,
+rescanning" path.  The data-loss story is upstream's; the crash is ours.
 
 Introduced by this fork's own `e629ab0cc feat: lazy database loading
-(low_memory mode)` — upstream has neither `loaded` nor `LoadIfNeeded()`. The
-`assert(false)` encodes the assumption "in normal mode `Open()` always loaded
-the tree", which its own `catch` block contradicts. A minimal fix is to set
-`loaded = true` in that `catch` (the tree really is a valid empty root, and
-`mtime` stays `time_point::min()`, which forces a full rescan — upstream's
-outcome for an unreadable database); that needs a decision about `Save()`
-semantics, so it is left to the database-owner pass rather than bundled into a
-cleanup stage with no tests to catch a regression.
+(low_memory mode)` — upstream has neither `loaded` nor `LoadIfNeeded()`.  The
+`assert(false)` encoded the assumption "in normal mode `Open()` always loaded
+the tree", which `Open()`'s own `catch` block contradicts.
+
+**Fix.** `loaded = true` in that `catch` — the tree genuinely is a valid empty
+root at that point, and `mtime` stays `min()` so `FileExists()` remains false
+and the next update rebuilds it, which is upstream's outcome for an unreadable
+database.  Verified with `build/dbfix.sh` (a missing `db_file`, normal mode and
+`low_memory`), before / after on the same ASAN binary:
+
+```text
+before:  exception: Failed to open "…/dbfix-a.db": No such file or directory
+         Assertion 'false' failed.  Аварийный останов   (exit 134)
+after:   started, pid=… alive=yes
+         lsinfo ok (2 lines)   ls exit=0   stats exit=0   update exit=0
+         -rw-r--r-- 1 … 296 dbfix-a.db     (rebuilt by the update)
+         clean exit=0 → restarted ok → ls exit=0 → exit=0
+         === sanitizer reports === none
+```
+
+`lsinfo` is asked over the protocol (`printf 'lsinfo ""\nclose\n' | nc -U …`):
+`mpc` 0.35 has no such subcommand, and the first version of this repro read
+that client-side error as a server failure.  Same story for `find`, which `mpc`
+only accepts as `find <tag> <query>` pairs — `mpc find "*"` never reached MPD
+(`too few arguments for "find"`), so the line above deliberately does not claim
+a `find` exit code.
+
+---
+
+### V3. In `low_memory` mode a failed lazy load escaped and then failed every later command — **fixed**
+
+V2's sibling, found by re-running the same repro against an *unreadable*
+database file rather than a missing one.  That distinction matters: a missing
+file triggers the startup `auto_update`, which rebuilds the tree and hides the
+fault, while a corrupt file has a known `mtime`, so MPD does not rescan and
+serves the broken state.  `build/dbfix2.sh` writes 4 KiB of `/dev/urandom` into
+the database file and starts MPD in both modes:
+
+```text
+case dbfix-d (low_memory "yes"):
+  exception: Database corrupted
+  ls       -> FAILED (exit 1)   stats -> ok
+```
+
+`Load()` throws through `LoadIfNeeded()` and leaves `loaded == false`, and every
+accessor calls `LoadIfNeeded()` — so the failure is not one bad command but
+every command for the rest of the process' life, each one re-reading the file
+from disk first.
+
+**Fix.** the same fallback as `Open()`: log, `delete root`, install an empty
+root, set `loaded`.  `LoadIfNeeded()` also gained the `assert(low_memory)` its
+predecessor only implied — after this fix nothing else can reach it unloaded.
+After the change, both cases read:
+
+```text
+case dbfix-c (normal):     ls ok   stats ok   lsinfo ok (2 lines)   exit=0
+case dbfix-d (low_memory): ls ok   stats ok   lsinfo ok (2 lines)   exit=0
+=== sanitizer reports === none
+```
+
+### V4. The database root leaked at teardown — **fixed**
+
+Invisible to every harness in this stage because they run with
+`detect_leaks=0` (MPD's pools and third-party libraries keep allocations on
+purpose).  Re-running the shutdown path with LeakSanitizer enabled:
+
+```text
+Direct leak of 160 byte(s) in 1 object(s) allocated from:
+    #1 Directory::NewRoot() src/db/plugins/simple/Directory.hxx:106
+    #2 SimpleDatabase::Unload() src/db/plugins/simple/SimpleDatabasePlugin.cxx:269
+    #3 Instance::~Instance() src/Instance.cxx:58
+    #4 MainConfigured src/Main.cxx:527
+SUMMARY: AddressSanitizer: 160 byte(s) leaked in 1 allocation(s).
+```
+
+It reproduces on a **healthy** database with a plain `SIGTERM` shutdown
+(`build/leakprobe.sh`) — no corrupt file involved, so it is not a consequence of
+the V2/V3 fixes; those merely stop the process from dying before it reaches
+teardown.  Provenance is again `e629ab0cc`: it rewrote `Close()` from
+`delete root;` to `Unload();`, and `Unload()` deliberately keeps a valid empty
+root alive because `UpdateService::Enqueue()` / `CancelMount()` reach `GetRoot()`
+without loading first.  Nobody owned that last root.
+
+**Fix.** `SimpleDatabase::~SimpleDatabase() { delete root; }`.  `Directory`'s
+own destructor disposes of `songs` and `children` recursively, so this frees the
+whole tree on any path that reaches destruction with a loaded database, and
+`Close()` → `Unload()` never leaves `root` dangling, so there is no second free.
+Verified: both runs of `build/leakprobe.sh` now exit 0 with `detect_leaks=1` and
+produce no sanitizer log (previously exit 1 with the report above).
+
+### Things investigated and deliberately left alone
+
+- **`Unload()` frees the tree without the database lock.**  `delete root;
+  root = Directory::NewRoot();` runs with no `ScopeDatabaseLock`, and the
+  `idle_unload_timeout` timer fires on the main thread while client threads may
+  be inside `Visit()` / `GetSong()`.  The `updating` flag covers the update
+  thread, not clients.  Two ASAN attempts to hit it came up empty —
+  `build/unloadrace.sh` (52727 `listall` lines against one unload) and
+  `build/unloadrace2.sh` (a stalled client drained of 6401558 bytes across an
+  unload, `reading DB` ×1 and `unloaded database` ×1 in the log, clean exit, no
+  report).  A locking change here needs a real reproducer or a decision about
+  what `db_mutex` actually protects; inventing one because a sanitizer build
+  has not once complained is not verification.  This stays an observation.
+- **Harness bugs that looked like MPD bugs.**  Four of them, each of which
+  produced a defect report that was not about MPD:
+  * `mpc` 0.35 has no `lsinfo` subcommand (`unknown command "lsinfo"`) and
+    rejects positional ranges (`mpc playlist 0 200` →
+    `usage: mpc playlist [<playlist>]`) and bare patterns (`mpc find "*"` →
+    `too few arguments for "find"`), so those probes reported failures that
+    never reached the server — one of them was briefly filed here as a
+    `Visit()`-vs-`GetStats()` asymmetry.  Speaking the protocol instead
+    (`printf 'lsinfo ""\nclose\n' | nc -U …`) returns `OK` on a
+    corrupt-database instance in both modes.
+  * a dead MPD leaves its unix socket file behind, so `[[ -S $sock ]]` is not a
+    liveness test: `build/dbfix.sh` "restarted" MPD against the stale path and
+    got `Connection refused`, which read as the restart failing to open the
+    rebuilt database.
+  * `PID 1` here is `ts-exec`, which never reaps, so every MPD whose parent
+    shell exited stays in the table as a zombie for the rest of the container's
+    life, and a `pgrep | while` pipeline exits 0 whenever `pgrep` matched
+    anything, zombies included — so testing its *status* instead of its output
+    reported "still alive" forever.
+  * that last one is what produced the "shutdown takes two minutes" scare.
+    `pgrep` lists ascending, so the helper's "first live mpd" was the *lowest*
+    pid — an instance left running by an earlier run, holding the same socket
+    path.  The signal and every measurement went to that process, and the log
+    line that seemed to be its last (`Failed to open tag cache …`, which the
+    current config does not even enable) belonged to whoever wrote there last of
+    several instances sharing `asan.log`.
+  Everything in `build/asan.sh` now keys on the pid it spawned, and it refuses
+  to start when another instance is still alive.  Re-measured on the 2500/2750
+  lazy queue with `low_memory` + `idle_unload_timeout`: **`TERM -> exit took
+  1s`, exit code 0**, teardown included.  A separate run that loaded 52726
+  songs first shut down in under 10 s.  There is no slow shutdown.
+  (This is worth spelling out because the obvious alternative explanation —
+  that the harness had signalled a parent which had forked away — does not
+  apply here: MPD does not fork at all anymore.  Upstream's `b608dc2f7`
+  ("Now that MPD does not fork anymore…") deleted the rest of
+  `src/unix/Daemon.cxx`, there is no `foreground` setting and no
+  `--no-daemon` option left, and `doc/user.rst` says plain `mpd` starts in the
+  foreground.  So the pid a harness spawns *is* the server.)
 
 ---
 
