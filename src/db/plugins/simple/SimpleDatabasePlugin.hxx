@@ -130,6 +130,13 @@ public:
 	SimpleDatabase(AllocatedPath &&_path, bool _compress,
 		       bool _hide_playlist_targets) noexcept;
 
+	/**
+	 * Frees the directory tree.  #Unload() deliberately keeps a
+	 * valid empty root alive (some callers use #GetRoot() without
+	 * loading first), so this is where the last one is freed.
+	 */
+	~SimpleDatabase() noexcept override;
+
 	static DatabasePtr Create(EventLoop &main_event_loop,
 				  EventLoop &io_event_loop,
 				  DatabaseListener &listener,

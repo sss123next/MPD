@@ -202,6 +202,14 @@ SimpleDatabase::Open()
 			Check();
 
 			root = Directory::NewRoot();
+
+			/* Serve from the empty tree, which is what MPD did
+			   before the lazy-loading feature existed: the next
+			   update rebuilds it, since mtime is still min() and
+			   FileExists() is therefore false.  Leaving
+			   !loaded here would be a lie the accessors cannot
+			   recover from — see LoadIfNeeded(). */
+			loaded = true;
 		}
 	} else {
 		/* low memory mode: load on first access.
@@ -225,19 +233,30 @@ SimpleDatabase::LoadIfNeeded() const
 	if (loaded)
 		return;
 
-	if (!low_memory) {
-		/* should never happen: in normal mode, Load()
-		   was called in Open() */
-		assert(false);
-		return;
-	}
+	/* Only low_memory mode defers loading.  In normal mode Open() either
+	   loaded the file or replaced it with an empty tree marked as loaded,
+	   and Unload() is reachable only from the low_memory idle timer and
+	   from Close(). */
+	assert(low_memory);
 
 	/* this method is "const" but modifies mutable members.
 	   That's acceptable because loading is transparent to
 	   the caller. */
-	const_cast<SimpleDatabase *>(this)->Load();
-	const_cast<SimpleDatabase *>(this)->loaded = true;
-	const_cast<SimpleDatabase *>(this)->TouchAccess();
+	auto &self = *const_cast<SimpleDatabase *>(this);
+	try {
+		self.Load();
+	} catch (...) {
+		/* Same fallback as Open(): an unreadable file leaves an empty
+		   tree behind, which the next update rebuilds.  Letting the
+		   exception escape would fail every later command the same
+		   way, since !loaded is retried on every single access. */
+		LogError(std::current_exception(), "Failed to load database");
+		delete self.root;
+		self.root = Directory::NewRoot();
+	}
+
+	self.loaded = true;
+	self.TouchAccess();
 }
 
 void
@@ -272,6 +291,14 @@ SimpleDatabase::Close() noexcept
 	assert(borrowed_song_count == 0);
 
 	Unload();
+}
+
+SimpleDatabase::~SimpleDatabase() noexcept
+{
+	/* #Unload() keeps a valid empty root because UpdateService
+	   reaches #GetRoot() without loading first; the instance dies
+	   with the last root we never freed before this existed. */
+	delete root;
 }
 
 const LightSong *
