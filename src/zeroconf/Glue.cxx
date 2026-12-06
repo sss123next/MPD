@@ -17,7 +17,7 @@
 #include <cassert>
 #include <climits>
 
-#include <string.h>
+#include <cstring>
 #include <unistd.h>
 
 #ifndef HOST_NAME_MAX

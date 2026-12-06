@@ -21,7 +21,7 @@
 
 #include <exception>
 
-#include <string.h>
+#include <cstring>
 
 /**
  * Is this a valid path segment of an archive entry?  Rejects "..",

@@ -6,7 +6,7 @@
 #include <cassert>
 #include <stdexcept>
 
-#include <string.h>
+#include <cstring>
 
 MixerType
 mixer_type_parse(const char *input)

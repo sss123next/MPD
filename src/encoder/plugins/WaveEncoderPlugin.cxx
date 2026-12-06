@@ -10,7 +10,7 @@
 
 #include <cassert>
 
-#include <string.h>
+#include <cstring>
 
 class WaveEncoder final : public Encoder {
 	unsigned bits;

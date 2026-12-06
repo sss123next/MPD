@@ -12,7 +12,7 @@
 #include "input/TextInputStream.hxx"
 #include "input/InputStream.hxx"
 
-#include <string.h>
+#include <cstring>
 #include <stdlib.h>
 
 class ExtM3uPlaylist final : public SongEnumerator {

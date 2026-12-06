@@ -14,7 +14,7 @@
 
 #include <cassert>
 
-#include <string.h>
+#include <cstring>
 
 constinit const ArchivePlugin *const archive_plugins[] = {
 #ifdef ENABLE_BZ2

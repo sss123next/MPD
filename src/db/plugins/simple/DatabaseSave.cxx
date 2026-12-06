@@ -16,7 +16,7 @@
 
 #include <fmt/format.h>
 
-#include <string.h>
+#include <cstring>
 #include <stdlib.h>
 
 #define DIRECTORY_INFO_BEGIN "info_begin"

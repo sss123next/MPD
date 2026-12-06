@@ -14,7 +14,7 @@
 #include <cassert>
 #include <stdexcept>
 
-#include <string.h>
+#include <cstring>
 
 MultipleOutputs::MultipleOutputs(AllOutputs &_all_outputs,
 				 AudioOutputClient &_client,

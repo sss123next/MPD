@@ -24,7 +24,7 @@
 #include <cmath>
 #include <stdexcept>
 
-#include <string.h>
+#include <cstring>
 
 DecoderBridge::DecoderBridge(DecoderControl &_dc, bool _initial_seek_pending,
 			     bool _initial_seek_essential,

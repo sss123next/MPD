@@ -22,7 +22,7 @@
 #include <opus.h>
 #include <ogg/ogg.h>
 
-#include <string.h>
+#include <cstring>
 
 namespace {
 
@@ -313,7 +313,7 @@ MPDOpusDecoder::HandleAudio(const ogg_packet &packet)
 	}
 
 	int nframes = opus_decode(opus_decoder,
-				  (const unsigned char*)packet.packet,
+				  static_cast<const unsigned char *>(packet.packet),
 				  packet.bytes,
 				  output_buffer.data(), opus_output_buffer_frames,
 				  0);

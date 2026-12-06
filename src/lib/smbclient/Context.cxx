@@ -5,22 +5,25 @@
 #include "system/Error.hxx"
 
 #include <cerrno>
+#include <cstdio>
 
-#include <string.h>
+#include <cstring>
 
 Mutex SmbclientContext::global_mutex;
 
 static void
 mpd_smbc_get_auth_data([[maybe_unused]] const char *srv,
 		       [[maybe_unused]] const char *shr,
-		       char *wg, [[maybe_unused]] int wglen,
-		       char *un, [[maybe_unused]] int unlen,
-		       char *pw, [[maybe_unused]] int pwlen)
+		       char *wg, int wglen,
+		       char *un, int unlen,
+		       char *pw, int pwlen)
 {
 	// TODO: implement
-	strcpy(wg, "WORKGROUP");
-	strcpy(un, "");
-	strcpy(pw, "");
+	/* the library hands us fixed-size buffers along with their
+	   sizes, which must be honored */
+	std::snprintf(wg, wglen, "WORKGROUP");
+	std::snprintf(un, unlen, "");
+	std::snprintf(pw, pwlen, "");
 }
 
 SmbclientContext

@@ -9,7 +9,7 @@
 
 #include <set>
 
-#include <string.h>
+#include <cstring>
 
 struct StringLess {
 	[[gnu::pure]]

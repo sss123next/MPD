@@ -9,7 +9,7 @@
 #include "fs/Traits.hxx"
 #include "util/DeleteDisposer.hxx"
 
-#include <string.h>
+#include <cstring>
 
 inline std::string_view
 InputCacheManager::ItemGetUri::operator()(const InputCacheItem &item) const noexcept

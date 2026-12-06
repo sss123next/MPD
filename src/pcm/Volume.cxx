@@ -14,7 +14,7 @@
 #include <cstdint>
 #include <utility> // for std::unreachable()
 
-#include <string.h>
+#include <cstring>
 
 /**
  * Apply software volume, converting to a different sample type.

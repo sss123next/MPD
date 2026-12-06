@@ -13,7 +13,7 @@
 #include <set>
 #include <stdexcept>
 
-#include <string.h>
+#include <cstring>
 
 /**
  * Combines the directory entries of another #StorageDirectoryReader

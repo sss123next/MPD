@@ -30,7 +30,7 @@
 #include <string>
 #include <utility>
 
-#include <string.h>
+#include <cstring>
 
 static constexpr const char *rootid = "0";
 static constexpr std::string_view rootid_sv{rootid};

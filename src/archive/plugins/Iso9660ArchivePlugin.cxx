@@ -25,7 +25,7 @@
 #include <utility>
 
 #include <stdlib.h>
-#include <string.h>
+#include <cstring>
 
 struct Iso9660 {
 	iso9660_t *const iso;

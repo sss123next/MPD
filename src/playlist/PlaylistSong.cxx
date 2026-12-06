@@ -13,7 +13,7 @@
 #include <algorithm>
 #include <string>
 
-#include <string.h>
+#include <cstring>
 
 static void
 merge_song_metadata(DetachedSong &add, const DetachedSong &base) noexcept

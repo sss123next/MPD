@@ -6,7 +6,7 @@
 
 #include <iterator>
 
-#include <string.h>
+#include <cstring>
 
 const ConfigTemplate config_param_templates[] = {
 	{ "music_directory" },

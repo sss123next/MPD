@@ -4,7 +4,7 @@
 #include "ExpatParser.hxx"
 #include "util/ASCII.hxx"
 
-#include <string.h>
+#include <cstring>
 
 void
 ExpatParser::Parse(std::string_view src, bool is_final)

@@ -10,7 +10,7 @@
 #include <cassert>
 #include <string_view>
 
-#include <string.h>
+#include <cstring>
 
 using std::string_view_literals::operator""sv;
 

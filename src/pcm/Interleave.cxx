@@ -3,7 +3,7 @@
 
 #include "Interleave.hxx"
 
-#include <string.h>
+#include <cstring>
 
 static void
 GenericPcmInterleave(std::byte *gcc_restrict dest,

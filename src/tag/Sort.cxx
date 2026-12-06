@@ -6,7 +6,7 @@
 
 #include <algorithm>
 
-#include <string.h>
+#include <cstring>
 #include <stdlib.h>
 
 [[gnu::pure]]

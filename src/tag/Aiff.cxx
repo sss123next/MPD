@@ -10,7 +10,7 @@
 #include <limits>
 #include <stdexcept>
 
-#include <string.h>
+#include <cstring>
 
 struct aiff_header {
 	char id[4];

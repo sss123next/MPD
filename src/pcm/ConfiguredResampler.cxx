@@ -21,7 +21,7 @@
 #include <cassert>
 #include <utility> // for std::unreachable()
 
-#include <string.h>
+#include <cstring>
 
 enum class SelectedResampler {
 	FALLBACK,

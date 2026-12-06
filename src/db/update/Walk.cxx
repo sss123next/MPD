@@ -31,7 +31,7 @@
 #include <exception>
 #include <memory>
 
-#include <string.h>
+#include <cstring>
 #include <stdlib.h>
 
 using std::string_view_literals::operator""sv;

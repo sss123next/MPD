@@ -12,7 +12,7 @@
 #include <cassert>
 
 #include <stdlib.h>
-#include <string.h>
+#include <cstring>
 
 static constexpr Domain libsamplerate_domain("libsamplerate");
 

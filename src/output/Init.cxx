@@ -30,7 +30,7 @@
 #include <stdexcept>
 #include <utility> // for std::unreachable()
 
-#include <string.h>
+#include <cstring>
 
 #define AUDIO_OUTPUT_TYPE	"type"
 #define AUDIO_OUTPUT_NAME	"name"

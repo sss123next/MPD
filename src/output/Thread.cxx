@@ -18,7 +18,7 @@
 #include "util/ScopeExit.hxx"
 #include "Log.hxx"
 
-#include <string.h>
+#include <cstring>
 
 void
 AudioOutputControl::CommandFinished() noexcept

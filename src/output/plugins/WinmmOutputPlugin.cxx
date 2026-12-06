@@ -17,7 +17,7 @@
 #include <winbase.h> // for INFINITE
 
 #include <stdlib.h>
-#include <string.h>
+#include <cstring>
 
 struct WinmmBuffer {
 	PcmBuffer buffer;

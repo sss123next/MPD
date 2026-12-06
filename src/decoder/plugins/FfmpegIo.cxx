@@ -73,7 +73,7 @@ AvioStream::Seek(int64_t pos, int whence) noexcept
 int
 AvioStream::_Read(void *opaque, uint8_t *buf, int size) noexcept
 {
-	AvioStream &stream = *(AvioStream *)opaque;
+	AvioStream &stream = *static_cast<AvioStream *>(opaque);
 
 	return stream.Read({reinterpret_cast<std::byte *>(buf), static_cast<std::size_t>(size)});
 }
@@ -81,7 +81,7 @@ AvioStream::_Read(void *opaque, uint8_t *buf, int size) noexcept
 int64_t
 AvioStream::_Seek(void *opaque, int64_t pos, int whence) noexcept
 {
-	AvioStream &stream = *(AvioStream *)opaque;
+	AvioStream &stream = *static_cast<AvioStream *>(opaque);
 
 	return stream.Seek(pos, whence);
 }
@@ -90,7 +90,7 @@ bool
 AvioStream::Open() noexcept
 {
 	constexpr size_t BUFFER_SIZE = 8_KiB;
-	auto buffer = (unsigned char *)av_malloc(BUFFER_SIZE);
+	auto buffer = static_cast<unsigned char *>(av_malloc(BUFFER_SIZE));
 	if (buffer == nullptr)
 		return false;
 

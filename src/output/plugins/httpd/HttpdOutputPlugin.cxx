@@ -21,7 +21,7 @@
 #include <cassert>
 #include <stdexcept>
 
-#include <string.h>
+#include <cstring>
 
 const Domain httpd_output_domain("httpd_output");
 

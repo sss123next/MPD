@@ -41,7 +41,7 @@
 #include <algorithm> // for std::any_of()
 #include <iterator>
 
-#include <string.h>
+#include <cstring>
 
 constinit const struct DecoderPlugin *const decoder_plugins[] = {
 #ifdef ENABLE_MPG123

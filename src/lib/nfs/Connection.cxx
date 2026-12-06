@@ -21,7 +21,7 @@ extern "C" {
 #include <poll.h> /* for POLLIN, POLLOUT */
 #endif
 
-#include <string.h> // for strstr()
+#include <cstring> // for strstr()
 
 static constexpr Event::Duration NFS_MOUNT_TIMEOUT =
 	std::chrono::minutes(1);

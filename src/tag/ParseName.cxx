@@ -8,7 +8,7 @@
 
 #include <cassert>
 
-#include <string.h>
+#include <cstring>
 
 TagType
 tag_name_parse(std::string_view name) noexcept

@@ -60,7 +60,7 @@ audiofile_get_duration(AFfilehandle fh) noexcept
 static ssize_t
 audiofile_file_read(AFvirtualfile *vfile, void *data, size_t length) noexcept
 {
-	AudioFileInputStream &afis = *(AudioFileInputStream *)vfile->closure;
+	AudioFileInputStream &afis = *static_cast<AudioFileInputStream *>(vfile->closure);
 
 	return afis.Read(data, length);
 }
@@ -68,7 +68,7 @@ audiofile_file_read(AFvirtualfile *vfile, void *data, size_t length) noexcept
 static AFfileoffset
 audiofile_file_length(AFvirtualfile *vfile) noexcept
 {
-	const AudioFileInputStream &afis = *(AudioFileInputStream *)vfile->closure;
+	const AudioFileInputStream &afis = *static_cast<const AudioFileInputStream *>(vfile->closure);
 	const InputStream &is = afis.is;
 
 	return is.GetSize();
@@ -77,7 +77,7 @@ audiofile_file_length(AFvirtualfile *vfile) noexcept
 static AFfileoffset
 audiofile_file_tell(AFvirtualfile *vfile) noexcept
 {
-	const AudioFileInputStream &afis = *(AudioFileInputStream *)vfile->closure;
+	const AudioFileInputStream &afis = *static_cast<const AudioFileInputStream *>(vfile->closure);
 	const InputStream &is = afis.is;
 
 	return is.GetOffset();
@@ -95,7 +95,7 @@ static AFfileoffset
 audiofile_file_seek(AFvirtualfile *vfile, AFfileoffset _offset,
 		    int is_relative) noexcept
 {
-	AudioFileInputStream &afis = *(AudioFileInputStream *)vfile->closure;
+	AudioFileInputStream &afis = *static_cast<AudioFileInputStream *>(vfile->closure);
 	InputStream &is = afis.is;
 
 	offset_type offset = _offset;
@@ -114,7 +114,7 @@ audiofile_file_seek(AFvirtualfile *vfile, AFfileoffset _offset,
 static AFvirtualfile *
 setup_virtual_fops(AudioFileInputStream &afis) noexcept
 {
-	auto vf = (AFvirtualfile *)malloc(sizeof(AFvirtualfile));
+	auto vf = static_cast<AFvirtualfile *>(malloc(sizeof(AFvirtualfile)));
 	vf->closure = &afis;
 	vf->write = nullptr;
 	vf->read    = audiofile_file_read;

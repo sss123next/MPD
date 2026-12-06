@@ -8,7 +8,7 @@
 #include <algorithm>
 #include <string_view>
 
-#include <string.h>
+#include <cstring>
 
 static bool
 replay_gain_ape_callback(unsigned long flags, const char *key,

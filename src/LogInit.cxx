@@ -22,7 +22,7 @@
 #include <systemd/sd-daemon.h>
 #endif
 
-#include <string.h>
+#include <cstring>
 #include <fcntl.h>
 #include <stdio.h>
 #include <unistd.h>

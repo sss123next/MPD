@@ -19,7 +19,7 @@
 #endif
 
 #ifndef __linux__
-#include <string.h> // for memcpy()
+#include <cstring> // for memcpy()
 #endif
 
 #include <cassert>

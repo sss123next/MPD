@@ -13,7 +13,7 @@
 #include "lib/expat/ExpatParser.hxx"
 #include "util/NumberParser.hxx"
 
-#include <string.h>
+#include <cstring>
 
 /**
  * This is the state object for our XML parser.

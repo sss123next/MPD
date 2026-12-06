@@ -10,7 +10,7 @@
 #include "plugins/HdcdFilterPlugin.hxx"
 #include "config.h"
 
-#include <string.h>
+#include <cstring>
 
 static constinit const FilterPlugin *const filter_plugins[] = {
 	&null_filter_plugin,

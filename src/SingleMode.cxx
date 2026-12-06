@@ -7,7 +7,7 @@
 #include <stdexcept>
 #include <utility> // for std::unreachable()
 
-#include <string.h>
+#include <cstring>
 
 const char *
 SingleToString(SingleMode mode) noexcept

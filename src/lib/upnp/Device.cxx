@@ -11,7 +11,7 @@
 
 #include <stdexcept>
 
-#include <string.h>
+#include <cstring>
 
 /**
  * An XML parser which constructs an UPnP device object from the

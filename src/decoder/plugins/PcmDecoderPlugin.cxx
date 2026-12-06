@@ -23,7 +23,7 @@
 
 #include <exception>
 
-#include <string.h>
+#include <cstring>
 
 static constexpr Domain pcm_decoder_domain("pcm_decoder");
 

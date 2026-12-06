@@ -8,7 +8,7 @@
 
 #include <stdexcept>
 
-#include <string.h>
+#include <cstring>
 
 BufferingInputStream::BufferingInputStream(InputStreamPtr _input)
 	:input(std::move(_input)),

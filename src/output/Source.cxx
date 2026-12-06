@@ -12,7 +12,7 @@
 #include "thread/Mutex.hxx"
 #include "thread/ScopeUnlock.hxx"
 
-#include <string.h>
+#include <cstring>
 
 AudioOutputSource::AudioOutputSource() noexcept = default;
 AudioOutputSource::~AudioOutputSource() noexcept = default;

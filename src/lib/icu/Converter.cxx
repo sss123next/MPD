@@ -10,7 +10,7 @@
 #include <iterator>
 #include <stdexcept>
 
-#include <string.h>
+#include <cstring>
 
 #ifdef HAVE_ICU
 #include "Error.hxx"

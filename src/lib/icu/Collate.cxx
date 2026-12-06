@@ -30,7 +30,7 @@
 #include <memory>
 #include <stdexcept>
 
-#include <string.h>
+#include <cstring>
 
 #ifdef HAVE_ICU
 static UCollator *collator;

@@ -5,7 +5,7 @@
 
 #include <iterator>
 
-#include <string.h>
+#include <cstring>
 
 #ifdef _WIN32
 
@@ -19,7 +19,8 @@ SocketErrorMessage::SocketErrorMessage(socket_error_t code) noexcept
 					       nullptr, code, 0,
 					       std::span{msg});
 	if (length == 0)
-		strcpy(msg, "Unknown error");
+		/* provably in-bounds: msg_size is 256 */
+		std::memcpy(msg, "Unknown error", sizeof("Unknown error"));
 }
 
 #else

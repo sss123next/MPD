@@ -13,7 +13,7 @@
 
 #include <cassert>
 
-#include <string.h>
+#include <cstring>
 #include <sys/ioctl.h>
 #include <fcntl.h>
 #include <stdlib.h>

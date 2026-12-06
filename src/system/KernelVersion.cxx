@@ -4,8 +4,9 @@
 
 #include "KernelVersion.hxx"
 
+#include "util/CNumberParser.hxx"
+
 #include <sys/utsname.h>
-#include <stdio.h>
 
 [[gnu::const]]
 static KernelVersionCode
@@ -15,21 +16,27 @@ GetKernelVersionCode() noexcept
 	if (uname(&u) != 0)
 		return {};
 
-	unsigned major, minor, patch;
-	switch (sscanf(u.release, "%u.%u.%u", &major, &minor, &patch)) {
-	case 1:
-		minor = patch = 0;
-		break;
+	/* the kernel release is "major.minor.patch" followed by an
+	   arbitrary suffix (e.g. "-1-arch"); missing fields are padded
+	   with zero */
+	const char *p = u.release;
+	char *endptr;
 
-	case 2:
-		patch = 0;
-		break;
-
-	case 3:
-		break;
-
-	default:
+	const unsigned major = ParseUnsigned(p, &endptr);
+	if (endptr == p)
+		/* not a version number at all */
 		return {};
+	p = endptr;
+
+	unsigned minor = 0, patch = 0;
+	if (*p++ == '.') {
+		minor = ParseUnsigned(p, &endptr);
+		if (endptr == p)
+			return {major};
+		p = endptr;
+
+		if (*p++ == '.')
+			patch = ParseUnsigned(p, &endptr);
 	}
 
 	return {major, minor, patch};

@@ -10,7 +10,7 @@
 #include <cstdarg>
 #include <iterator> // for std:back_inserter()
 
-#include <string.h>
+#include <cstring>
 
 #ifdef _UNICODE
 #include "system/Error.hxx"

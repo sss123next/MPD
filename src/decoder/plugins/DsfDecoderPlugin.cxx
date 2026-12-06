@@ -23,7 +23,7 @@
 #include "tag/Handler.hxx"
 #include "util/Compiler.h"
 
-#include <string.h>
+#include <cstring>
 
 using std::string_view_literals::operator""sv;
 

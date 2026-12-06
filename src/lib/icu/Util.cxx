@@ -11,7 +11,7 @@
 #include <cassert>
 #include <memory>
 
-#include <string.h>
+#include <cstring>
 
 AllocatedArray<UChar>
 UCharFromUTF8(std::string_view src)

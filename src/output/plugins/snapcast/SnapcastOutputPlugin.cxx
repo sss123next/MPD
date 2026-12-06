@@ -29,7 +29,7 @@
 
 #include <cassert>
 
-#include <string.h>
+#include <cstring>
 
 inline
 SnapcastOutput::SnapcastOutput(EventLoop &_loop, const ConfigBlock &block)

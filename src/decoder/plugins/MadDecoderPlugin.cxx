@@ -31,7 +31,7 @@
 
 #include <stdlib.h>
 #include <stdio.h>
-#include <string.h>
+#include <cstring>
 
 static constexpr unsigned long FRAMES_CUSHION = 2000;
 

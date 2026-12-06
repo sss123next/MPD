@@ -15,7 +15,7 @@
 #include <utility> // for std::unreachable()
 
 #include <stdio.h>
-#include <string.h>
+#include <cstring>
 #include <time.h>
 
 #ifdef HAVE_SYSLOG

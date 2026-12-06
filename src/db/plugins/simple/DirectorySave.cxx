@@ -20,7 +20,7 @@
 #include <set>
 #include <string_view>
 
-#include <string.h>
+#include <cstring>
 
 #define DIRECTORY_DIR "directory: "
 #define DIRECTORY_TYPE "type: "

@@ -27,7 +27,7 @@
 #include "util/StringCompare.hxx"
 #include "io/FileLineReader.hxx"
 
-#include <string.h>
+#include <cstring>
 #include <utility>
 #endif
 

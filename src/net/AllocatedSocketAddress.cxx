@@ -7,7 +7,7 @@
 
 #include <algorithm> // for std:copy()
 
-#include <string.h>
+#include <cstring>
 
 #ifdef HAVE_UN
 #include <sys/un.h>

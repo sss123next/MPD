@@ -14,7 +14,7 @@
 
 #include <algorithm>
 
-#include <string.h>
+#include <cstring>
 #include <time.h>
 
 struct FormatTagContext {

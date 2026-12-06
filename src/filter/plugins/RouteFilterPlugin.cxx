@@ -38,7 +38,7 @@
 #include <cstdint>
 #include <stdexcept>
 
-#include <string.h>
+#include <cstring>
 #include <stdlib.h>
 
 class RouteFilter final : public Filter {

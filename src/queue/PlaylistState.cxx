@@ -23,7 +23,7 @@
 
 #include <fmt/format.h>
 
-#include <string.h>
+#include <cstring>
 #include <stdlib.h>
 
 #define PLAYLIST_STATE_FILE_STATE		"state: "

@@ -6,7 +6,7 @@
 
 #include <cassert>
 
-#include <string.h>
+#include <cstring>
 
 #ifdef __linux__
 #include <malloc.h>

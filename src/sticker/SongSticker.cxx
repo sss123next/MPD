@@ -10,7 +10,7 @@
 #include "util/AllocatedString.hxx"
 #include "util/StringCompare.hxx"
 
-#include <string.h>
+#include <cstring>
 #include <stdlib.h>
 
 using std::string_view_literals::operator""sv;

@@ -2,11 +2,11 @@
 // Copyright The Music Player Daemon Project
 
 #include "AudioFormat.hxx"
+#include "lib/fmt/ToBuffer.hxx"
 #include "util/StringBuffer.hxx"
 
 #include <cassert>
-
-#include <stdio.h>
+#include <string_view>
 
 void
 AudioFormat::ApplyMask(AudioFormat mask) noexcept
@@ -29,32 +29,28 @@ AudioFormat::ApplyMask(AudioFormat mask) noexcept
 StringBuffer<24>
 ToString(const AudioFormat af) noexcept
 {
-	StringBuffer<24> buffer;
-	char *p = buffer.data();
+	/* FmtBuffer() formats the entire string, so build the
+	   "sample_rate:format:" prefix separately */
+	StringBuffer<24> prefix;
 
 	if (af.format == SampleFormat::DSD && af.sample_rate > 0 &&
 	    af.sample_rate % 44100 == 0) {
 		/* use shortcuts such as "dsd64" which implies the
 		   sample rate */
-		p += sprintf(p, "dsd%u:", af.sample_rate * 8 / 44100);
+		FmtToBuffer(prefix, "dsd{}:", af.sample_rate * 8 / 44100u);
 	} else {
-		const char *sample_format = af.format != SampleFormat::UNDEFINED
-			? sample_format_to_string(af.format)
+		const std::string_view sample_format = af.format != SampleFormat::UNDEFINED
+			? std::string_view{sample_format_to_string(af.format)}
 			: "*";
 
 		if (af.sample_rate > 0)
-			p += sprintf(p, "%u:%s:", af.sample_rate,
-				     sample_format);
+			FmtToBuffer(prefix, "{}:{}:", af.sample_rate, sample_format);
 		else
-			p += sprintf(p, "*:%s:", sample_format);
+			FmtToBuffer(prefix, "*:{}:", sample_format);
 	}
 
 	if (af.channels > 0)
-		p += sprintf(p, "%u", af.channels);
-	else {
-		*p++ = '*';
-		*p = 0;
-	}
+		return FmtBuffer<24>("{}{}", prefix.c_str(), unsigned{af.channels});
 
-	return buffer;
+	return FmtBuffer<24>("{}*", prefix.c_str());
 }

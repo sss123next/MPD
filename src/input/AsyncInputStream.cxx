@@ -8,7 +8,7 @@
 #include <cassert>
 #include <stdexcept>
 
-#include <string.h>
+#include <cstring>
 
 AsyncInputStream::AsyncInputStream(EventLoop &event_loop, std::string_view _url,
 				   Mutex &_mutex,

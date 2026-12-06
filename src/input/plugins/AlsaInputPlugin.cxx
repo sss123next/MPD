@@ -33,7 +33,7 @@
 #include <cassert>
 #include <stdexcept>
 
-#include <string.h>
+#include <cstring>
 
 using std::string_view_literals::operator""sv;
 

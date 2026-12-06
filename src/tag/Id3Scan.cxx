@@ -17,7 +17,7 @@
 
 #include <cassert>
 
-#include <string.h>
+#include <cstring>
 #include <stdlib.h>
 
 #ifndef ID3_FRAME_COMPOSER

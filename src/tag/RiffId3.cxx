@@ -10,7 +10,7 @@
 #include <limits>
 #include <stdexcept>
 
-#include <string.h>
+#include <cstring>
 
 size_t
 riff_seek_id3(InputStream &is, std::unique_lock<Mutex> &lock)

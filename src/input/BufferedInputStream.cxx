@@ -3,7 +3,7 @@
 
 #include "BufferedInputStream.hxx"
 
-#include <string.h>
+#include <cstring>
 
 BufferedInputStream::BufferedInputStream(InputStreamPtr _input)
 	:InputStream(_input->GetUriView(), _input->mutex),

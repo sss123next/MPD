@@ -7,7 +7,7 @@
 
 #include <cassert>
 
-#include <string.h>
+#include <cstring>
 
 ThreadInputStream::ThreadInputStream(const char *_plugin,
 				     std::string_view _uri,

@@ -13,7 +13,7 @@
 #include <cassert>
 #include <cmath>
 
-#include <string.h>
+#include <cstring>
 
 static constexpr Domain soxr_domain("soxr");
 

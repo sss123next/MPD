@@ -5,7 +5,7 @@
 #include "util/StringCompare.hxx"
 #include "uri/Extract.hxx"
 
-#include <string.h>
+#include <cstring>
 
 using std::string_view_literals::operator""sv;
 

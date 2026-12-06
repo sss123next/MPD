@@ -39,7 +39,7 @@
 #include <cassert>
 #include <iterator>
 
-#include <string.h>
+#include <cstring>
 
 /*
  * The most we ever use is for search/find, and that limits it to the

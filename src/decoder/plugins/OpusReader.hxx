@@ -8,7 +8,7 @@
 #include <cstdint>
 #include <string_view>
 
-#include <string.h>
+#include <cstring>
 
 class OpusReader {
 	const uint8_t *p, *const end;

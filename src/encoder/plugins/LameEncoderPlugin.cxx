@@ -168,7 +168,7 @@ LameEncoder::Write(std::span<const std::byte> _src)
 	int bytes_out = lame_encode_buffer_interleaved(gfp,
 						       const_cast<short *>(src.data()),
 						       num_frames,
-						       (unsigned char *)dest,
+						       reinterpret_cast<unsigned char *>(dest),
 						       output_buffer_size);
 
 	if (bytes_out < 0)
@@ -188,7 +188,7 @@ LameEncoder::End()
 
 	/* encode the remaining buffered samples (padded with
 	   silence) and return the remaining MP3 frames */
-	int bytes_out = lame_encode_flush(gfp, (unsigned char *)dest,
+	int bytes_out = lame_encode_flush(gfp, reinterpret_cast<unsigned char *>(dest),
 					  output_buffer_size);
 	if (bytes_out < 0)
 		throw std::runtime_error("lame encoder failed");

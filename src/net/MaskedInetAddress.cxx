@@ -6,7 +6,7 @@
 #include "SocketAddress.hxx"
 
 #include <stdlib.h> // for strtoul()
-#include <string.h> // for strchr(), memcpy()
+#include <cstring> // for strchr(), memcpy()
 
 bool
 MaskedInetAddress::CopyFrom(SocketAddress src,

@@ -27,7 +27,6 @@
 #include <sys/inotify.h>
 #include <dirent.h>
 #include <errno.h>
-#include <string.h> // for strerror()
 
 static constexpr unsigned IN_MASK =
 #ifdef IN_MASK_CREATE
