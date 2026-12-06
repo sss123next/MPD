@@ -30,7 +30,10 @@ fi
 
 MPD_BIN="${MPD_BIN:-mpd}"
 if ! command -v "$MPD_BIN" >/dev/null 2>&1 && [[ ! -x "$MPD_BIN" ]]; then
-	echo "$0: mpd not found (set MPD_BIN), tried: $MPD_BIN" >&2
+	# Отдельно от «не найдено»: каталог сборки может лежать на файловой
+	# системе, примонтированной noexec, и тогда файл существует, бит x
+	# стоит, а исполнить его нельзя — это не опечатка в пути.
+	echo "$0: mpd not found or not executable (set MPD_BIN), tried: $MPD_BIN" >&2
 	exit 2
 fi
 
