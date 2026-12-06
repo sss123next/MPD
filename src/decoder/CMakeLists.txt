@@ -24,6 +24,9 @@ target_link_libraries(decoder_glue PUBLIC log decoder_api decoder_plugins)
 mpd_add_compile_flags(decoder_glue)
 
 # Generate Features.h
+if(ENABLE_MIKMOD)
+  set(ENABLE_LIBMIKMOD 1)
+endif()
 configure_file(
   ${CMAKE_CURRENT_SOURCE_DIR}/Features.h.cmake
   ${CMAKE_CURRENT_BINARY_DIR}/Features.h
