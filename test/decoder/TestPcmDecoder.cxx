@@ -4,15 +4,23 @@
 #include "DecoderUtil.hxx"
 #include "decoder/plugins/PcmDecoderPlugin.hxx"
 
-#include <gtest/gtest.h>
+#include <doctest/doctest.h>
 
 #include <array>
 #include <cstdint>
+#include <vector>
 
-TEST(DecoderPlugins, PcmL16)
+/*
+ * Port of the meson-era gtest suite (test/decoder/TestPcmDecoder.cxx — один
+ * из двух исходников эталонного бинарника TestDecoderPlugins).  Отличия от
+ * оригинала только косметические: EXPECT/ASSERT -> CHECK/REQUIRE и то, что
+ * <vector> теперь включён явно (оригинал получал его транзитивно).
+ */
+
+TEST_CASE("[decoder] PCM: RFC 2586 audio/L16")
 {
 	ScopeDecoderPluginInit init{pcm_decoder_plugin};
-	ASSERT_TRUE(init.IsInitialized());
+	REQUIRE(init.IsInitialized());
 
 	/* RFC 2586 audio/L16 is big-endian signed 16-bit PCM */
 	static constexpr std::array<std::byte, 8> raw_be{
@@ -26,22 +34,21 @@ TEST(DecoderPlugins, PcmL16)
 		DecodeMemoryStream(pcm_decoder_plugin, "test.pcm", raw_be,
 				   "audio/L16;rate=48000;channels=2");
 
-	ASSERT_TRUE(client.initialized);
-	EXPECT_EQ(client.audio_format,
-		  AudioFormat(48000, SampleFormat::S16, 2));
+	REQUIRE(client.initialized);
+	CHECK(client.audio_format == AudioFormat(48000, SampleFormat::S16, 2));
 
 	const auto samples = client.GetAudioSamplesS16();
-	ASSERT_EQ(samples.size(), 4U);
-	EXPECT_EQ(samples[0], static_cast<int16_t>(0x1234));
-	EXPECT_EQ(samples[1], static_cast<int16_t>(0x5678));
-	EXPECT_EQ(samples[2], static_cast<int16_t>(-0x0124));
-	EXPECT_EQ(samples[3], static_cast<int16_t>(0x0001));
+	REQUIRE(samples.size() == 4U);
+	CHECK(samples[0] == static_cast<int16_t>(0x1234));
+	CHECK(samples[1] == static_cast<int16_t>(0x5678));
+	CHECK(samples[2] == static_cast<int16_t>(-0x0124));
+	CHECK(samples[3] == static_cast<int16_t>(0x0001));
 }
 
-TEST(DecoderPlugins, PcmL16Seek)
+TEST_CASE("[decoder] PCM: seek to a frame position")
 {
 	ScopeDecoderPluginInit init{pcm_decoder_plugin};
-	ASSERT_TRUE(init.IsInitialized());
+	REQUIRE(init.IsInitialized());
 
 	/* 1000 mono frames at 10000 Hz = 100 ms (10 frames/ms) */
 	static constexpr size_t FRAMES = 1000;
@@ -59,17 +66,17 @@ TEST(DecoderPlugins, PcmL16Seek)
 	DecodeMemoryStream(pcm_decoder_plugin, "seek.pcm", raw_be, client,
 			   "audio/L16;rate=10000;channels=1");
 
-	ASSERT_TRUE(client.initialized);
-	EXPECT_TRUE(client.seekable);
-	EXPECT_EQ(client.seeks_completed, 1U);
-	EXPECT_FALSE(client.seek_error);
+	REQUIRE(client.initialized);
+	CHECK(client.seekable);
+	CHECK(client.seeks_completed == 1U);
+	CHECK_FALSE(client.seek_error);
 
 	/* PcmDecoderPlugin submits its first chunk before handling SEEK,
 	   so verify that the tail after seeking ends cleanly at the last
 	   frame and that the seek landed at frame 500. */
 	const auto samples = client.GetAudioSamplesS16();
-	ASSERT_GE(samples.size(), FRAMES - SEEK_FRAME);
-	EXPECT_EQ(samples.back(), static_cast<int16_t>(FRAMES - 1));
-	EXPECT_EQ(samples[samples.size() - (FRAMES - SEEK_FRAME)],
-		  static_cast<int16_t>(SEEK_FRAME));
+	REQUIRE(samples.size() >= FRAMES - SEEK_FRAME);
+	CHECK(samples.back() == static_cast<int16_t>(FRAMES - 1));
+	CHECK(samples[samples.size() - (FRAMES - SEEK_FRAME)] ==
+	      static_cast<int16_t>(SEEK_FRAME));
 }

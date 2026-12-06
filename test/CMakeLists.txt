@@ -351,6 +351,30 @@ if(ENABLE_SQLITE AND SQLITE_FOUND)
   add_test(NAME test-sqlite COMMAND test-sqlite)
 endif()
 
+# ---- decoder: декодер через подменённый DecoderClient ----
+#
+# Мезон-эталон (test/decoder/meson.build до 174a842fc) собирал один бинарник
+# TestDecoderPlugins из DecoderUtil.cxx + TestPcmDecoder.cxx (+ пара
+# ffmpeg-файлов, если находил ffmpeg) и линковал log/decoder_glue/
+# input_glue/archive_glue.  Повторяем тот же набор зависимостей.
+#
+# Гейта нет: PCM-декодер — единственный плагин в src/decoder/plugins/,
+# который собирается безусловно (src/decoder/plugins/CMakeLists.txt:3), так
+# что сьют жив и в дефолтной конфигурации со всеми ENABLE_*=OFF.
+#
+# DecoderUtil.cxx/hxx (CaptureDecoderClient на весь интерфейс DecoderClient)
+# gtest-макросов не содержал и не содержит — он компилируется сюда как есть,
+# переезд коснулся только ассертов в TestPcmDecoder.cxx.
+add_executable(test-decoder doctest_main.cxx
+  decoder/DecoderUtil.cxx
+  decoder/TestPcmDecoder.cxx
+)
+target_link_libraries(test-decoder PRIVATE
+  decoder_glue input_glue archive_glue log
+  doctest::doctest trompeloeil::trompeloeil
+)
+add_test(NAME test-decoder COMMAND test-decoder)
+
 # ---- pcm: формат и обработка PCM ----
 #
 # Мезон-эталон (test/meson.build до 174a842fc, запись test_pcm) собирал все
