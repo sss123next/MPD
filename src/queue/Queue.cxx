@@ -82,25 +82,20 @@ Queue::EvictExcess(std::span<const unsigned> protect) noexcept
 	if (max_loaded == 0)
 		return;
 
-	/* count how many loaded songs we have; if we're under
-	   the limit, do nothing */
+	/* Count the loaded songs with a complete scan.  Stopping as
+	   soon as the limit is exceeded would leave #count at
+	   max_loaded+1, and the eviction loop below stops when #count
+	   reaches the limit, so it would evict a single song per
+	   call. */
 	unsigned count = 0;
-	for (unsigned i = 0; i < length; ++i) {
-		if (items[i].song != nullptr) {
+	for (unsigned i = 0; i < length; ++i)
+		if (items[i].song != nullptr)
 			++count;
-			if (count > max_loaded)
-				/* already over the limit,
-				   skip the full count and
-				   go straight to eviction */
-				goto evict;
-		}
-	}
 
-	/* we're at or under the limit — nothing to do */
 	if (count <= max_loaded)
+		/* we're at or under the limit — nothing to do */
 		return;
 
- evict:
 	/* evict excess loaded songs; we walk from the end
 	   so freed DetachedSong blocks sit at the TOP of the
 	   heap, allowing malloc_trim(0) to return memory to
