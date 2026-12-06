@@ -4,82 +4,22 @@
 #include "net/Init.hxx"
 #include "net/IPv4Address.hxx"
 #include "net/ToString.hxx"
-#include "util/Compiler.h"
 
-#include <gtest/gtest.h>
+#include <doctest/doctest.h>
 
 #include <stdexcept>
+#include <string>
 
 #ifndef _WIN32
 #include <arpa/inet.h>
 #endif
 
-#if GCC_CHECK_VERSION(11,0)
-/* suppress warning for calling GetSize() on uninitialized object */
-#pragma GCC diagnostic ignored "-Wmaybe-uninitialized"
-#endif
+namespace {
 
-TEST(IPv4AddressTest, Basic)
-{
-	IPv4Address dummy;
-	EXPECT_EQ(dummy.GetSize(), sizeof(struct sockaddr_in));
-}
-
-TEST(IPv4AddressTest, Port)
-{
-	IPv4Address a(12345);
-	EXPECT_TRUE(static_cast<SocketAddress>(a).IsValid());
-	EXPECT_EQ(a.GetPort(), 12345u);
-
-	a.SetPort(42);
-	EXPECT_EQ(a.GetPort(), 42u);
-}
-
-TEST(IPv4AddressTest, NumericAddress)
-{
-	IPv4Address a(12345);
-	EXPECT_EQ(a.GetNumericAddress(), 0u);
-	EXPECT_EQ(a.GetNumericAddressBE(), 0u);
-
-	a = IPv4Address(192, 168, 1, 2, 42);
-	EXPECT_EQ(a.GetNumericAddress(), 0xc0a80102);
-	EXPECT_EQ(a.GetNumericAddressBE(), ToBE32(0xc0a80102));
-}
-
-TEST(IPv4AddressTest, Mask)
-{
-	EXPECT_EQ(IPv4Address::MaskFromPrefix(0).GetNumericAddress(),
-		  IPv4Address(0, 0, 0, 0, 0).GetNumericAddress());
-	EXPECT_EQ(IPv4Address::MaskFromPrefix(1).GetNumericAddress(),
-		  IPv4Address(128, 0, 0, 0, 0).GetNumericAddress());
-	EXPECT_EQ(IPv4Address::MaskFromPrefix(23).GetNumericAddress(),
-		  IPv4Address(255, 255, 254, 0, 0).GetNumericAddress());
-	EXPECT_EQ(IPv4Address::MaskFromPrefix(24).GetNumericAddress(),
-		  IPv4Address(255, 255, 255, 0, 0).GetNumericAddress());
-	EXPECT_EQ(IPv4Address::MaskFromPrefix(32).GetNumericAddress(),
-		  IPv4Address(255, 255, 255, 255, 0).GetNumericAddress());
-}
-
-TEST(IPv4AddressTest, And)
-{
-	EXPECT_EQ((IPv4Address::MaskFromPrefix(32) &
-		   IPv4Address(192, 168, 1, 2, 0)).GetNumericAddress(),
-		  IPv4Address(192, 168, 1, 2, 0).GetNumericAddress());
-	EXPECT_EQ((IPv4Address::MaskFromPrefix(24) &
-		   IPv4Address(192, 168, 1, 2, 0)).GetNumericAddress(),
-		  IPv4Address(192, 168, 1, 0, 0).GetNumericAddress());
-	EXPECT_EQ((IPv4Address::MaskFromPrefix(16) &
-		   IPv4Address(192, 168, 1, 2, 0)).GetNumericAddress(),
-		  IPv4Address(192, 168, 0, 0, 0).GetNumericAddress());
-	EXPECT_EQ((IPv4Address::MaskFromPrefix(8) &
-		   IPv4Address(192, 168, 1, 2, 0)).GetNumericAddress(),
-		  IPv4Address(192, 0, 0, 0, 0).GetNumericAddress());
-	EXPECT_EQ((IPv4Address::MaskFromPrefix(0) &
-		   IPv4Address(192, 168, 1, 2, 0)).GetNumericAddress(),
-		  IPv4Address(0, 0, 0, 0, 0).GetNumericAddress());
-}
-
-static std::string
+/* inet_ntop() is the reference here: comparing the numeric address against a
+   string we computed ourselves would only prove that both sides share the
+   same bug. */
+std::string
 ToString(const struct in_addr &a)
 {
 #ifdef _WIN32
@@ -96,55 +36,120 @@ ToString(const struct in_addr &a)
 	return result;
 }
 
-TEST(IPv4Address, Octets)
+} // namespace
+
+TEST_CASE("IPv4Address: size")
+{
+	/* GetSize() is a compile-time constant of the address type, so the
+	   object is value-initialized: the gtest original read it through a
+	   default-constructed (indeterminate) instance and needed a
+	   -Wmaybe-uninitialized suppression to stay quiet. */
+	CHECK(IPv4Address{}.GetSize() == sizeof(struct sockaddr_in));
+}
+
+TEST_CASE("IPv4Address: port")
+{
+	IPv4Address a(12345);
+	CHECK(static_cast<SocketAddress>(a).IsValid());
+	CHECK(a.GetPort() == 12345u);
+
+	a.SetPort(42);
+	CHECK(a.GetPort() == 42u);
+}
+
+TEST_CASE("IPv4Address: numeric address")
+{
+	IPv4Address a(12345);
+	CHECK(a.GetNumericAddress() == 0u);
+	CHECK(a.GetNumericAddressBE() == 0u);
+
+	a = IPv4Address(192, 168, 1, 2, 42);
+	CHECK(a.GetNumericAddress() == 0xc0a80102);
+	CHECK(a.GetNumericAddressBE() == ToBE32(0xc0a80102));
+}
+
+TEST_CASE("IPv4Address: mask from prefix (numeric)")
+{
+	CHECK(IPv4Address::MaskFromPrefix(0).GetNumericAddress()
+	      == IPv4Address(0, 0, 0, 0, 0).GetNumericAddress());
+	CHECK(IPv4Address::MaskFromPrefix(1).GetNumericAddress()
+	      == IPv4Address(128, 0, 0, 0, 0).GetNumericAddress());
+	CHECK(IPv4Address::MaskFromPrefix(23).GetNumericAddress()
+	      == IPv4Address(255, 255, 254, 0, 0).GetNumericAddress());
+	CHECK(IPv4Address::MaskFromPrefix(24).GetNumericAddress()
+	      == IPv4Address(255, 255, 255, 0, 0).GetNumericAddress());
+	CHECK(IPv4Address::MaskFromPrefix(32).GetNumericAddress()
+	      == IPv4Address(255, 255, 255, 255, 0).GetNumericAddress());
+}
+
+TEST_CASE("IPv4Address: AND")
+{
+	CHECK((IPv4Address::MaskFromPrefix(32) &
+	       IPv4Address(192, 168, 1, 2, 0)).GetNumericAddress()
+	      == IPv4Address(192, 168, 1, 2, 0).GetNumericAddress());
+	CHECK((IPv4Address::MaskFromPrefix(24) &
+	       IPv4Address(192, 168, 1, 2, 0)).GetNumericAddress()
+	      == IPv4Address(192, 168, 1, 0, 0).GetNumericAddress());
+	CHECK((IPv4Address::MaskFromPrefix(16) &
+	       IPv4Address(192, 168, 1, 2, 0)).GetNumericAddress()
+	      == IPv4Address(192, 168, 0, 0, 0).GetNumericAddress());
+	CHECK((IPv4Address::MaskFromPrefix(8) &
+	       IPv4Address(192, 168, 1, 2, 0)).GetNumericAddress()
+	      == IPv4Address(192, 0, 0, 0, 0).GetNumericAddress());
+	CHECK((IPv4Address::MaskFromPrefix(0) &
+	       IPv4Address(192, 168, 1, 2, 0)).GetNumericAddress()
+	      == IPv4Address(0, 0, 0, 0, 0).GetNumericAddress());
+}
+
+TEST_CASE("IPv4Address: octets")
 {
 	const ScopeNetInit net_init;
 
 	static constexpr auto a = IPv4Address(11, 22, 33, 44, 1234);
-	EXPECT_EQ(ToString(a.GetAddress()), "11.22.33.44");
+	CHECK(ToString(a.GetAddress()) == "11.22.33.44");
 }
 
-TEST(IPv4Address, Any)
+TEST_CASE("IPv4Address: any address")
 {
 	const ScopeNetInit net_init;
 
-	EXPECT_EQ(ToString(IPv4Address(1234).GetAddress()), "0.0.0.0");
-	EXPECT_EQ(ToString(IPv4Address(1234)), "0.0.0.0:1234");
+	CHECK(ToString(IPv4Address(1234).GetAddress()) == "0.0.0.0");
+	CHECK(ToString(IPv4Address(1234)) == "0.0.0.0:1234");
 }
 
-TEST(IPv4Address, Port)
+TEST_CASE("IPv4Address: port range")
 {
 	const ScopeNetInit net_init;
 
-	EXPECT_EQ(IPv4Address(0).GetPort(), 0);
-	EXPECT_EQ(IPv4Address(1).GetPort(), 1);
-	EXPECT_EQ(IPv4Address(1234).GetPort(), 1234);
-	EXPECT_EQ(IPv4Address(0xffff).GetPort(), 0xffff);
+	CHECK(IPv4Address(0).GetPort() == 0);
+	CHECK(IPv4Address(1).GetPort() == 1);
+	CHECK(IPv4Address(1234).GetPort() == 1234);
+	CHECK(IPv4Address(0xffff).GetPort() == 0xffff);
 }
 
-TEST(IPv4Address, Loopback)
+TEST_CASE("IPv4Address: loopback")
 {
 	const ScopeNetInit net_init;
 
 	static constexpr auto a = IPv4Address(IPv4Address::Loopback(), 1234);
-	EXPECT_EQ(ToString(a.GetAddress()), "127.0.0.1");
+	CHECK(ToString(a.GetAddress()) == "127.0.0.1");
 }
 
-TEST(IPv4Address, MaskFromPrefix)
+TEST_CASE("IPv4Address: mask from prefix (string)")
 {
 	const ScopeNetInit net_init;
 
-	EXPECT_EQ(ToString(IPv4Address::MaskFromPrefix(0).GetAddress()), "0.0.0.0");
-	EXPECT_EQ(ToString(IPv4Address::MaskFromPrefix(4).GetAddress()), "240.0.0.0");
-	EXPECT_EQ(ToString(IPv4Address::MaskFromPrefix(8).GetAddress()), "255.0.0.0");
-	EXPECT_EQ(ToString(IPv4Address::MaskFromPrefix(16).GetAddress()), "255.255.0.0");
-	EXPECT_EQ(ToString(IPv4Address::MaskFromPrefix(24).GetAddress()), "255.255.255.0");
-	EXPECT_EQ(ToString(IPv4Address::MaskFromPrefix(31).GetAddress()), "255.255.255.254");
-	EXPECT_EQ(ToString(IPv4Address::MaskFromPrefix(32).GetAddress()), "255.255.255.255");
+	CHECK(ToString(IPv4Address::MaskFromPrefix(0).GetAddress()) == "0.0.0.0");
+	CHECK(ToString(IPv4Address::MaskFromPrefix(4).GetAddress()) == "240.0.0.0");
+	CHECK(ToString(IPv4Address::MaskFromPrefix(8).GetAddress()) == "255.0.0.0");
+	CHECK(ToString(IPv4Address::MaskFromPrefix(16).GetAddress()) == "255.255.0.0");
+	CHECK(ToString(IPv4Address::MaskFromPrefix(24).GetAddress()) == "255.255.255.0");
+	CHECK(ToString(IPv4Address::MaskFromPrefix(31).GetAddress()) == "255.255.255.254");
+	CHECK(ToString(IPv4Address::MaskFromPrefix(32).GetAddress()) == "255.255.255.255");
 }
 
-TEST(IPv4Address, Numeric)
+TEST_CASE("IPv4Address: numeric")
 {
-	EXPECT_EQ(IPv4Address(1, 2, 3, 4, 0).GetNumericAddress(), 0x01020304u);
-	EXPECT_EQ(IPv4Address(1, 2, 3, 4, 0).GetNumericAddressBE(), htonl(0x01020304));
+	CHECK(IPv4Address(1, 2, 3, 4, 0).GetNumericAddress() == 0x01020304u);
+	CHECK(IPv4Address(1, 2, 3, 4, 0).GetNumericAddressBE() == htonl(0x01020304));
 }

@@ -90,6 +90,10 @@
               udisks2
               glib
               gtest
+              # Тестовый набор (test/): doctest — ассерты/кейсы, trompeloeil —
+              # подменные швы там, где виртуальный интерфейс уже есть.
+              doctest
+              trompeloeil
               doxygen
               python3Packages.sphinx
               python3Packages.sphinx-rtd-theme

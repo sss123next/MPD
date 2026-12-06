@@ -740,9 +740,18 @@ configure_file(
 # Include src directory tree
 add_subdirectory(src)
 
-# Test (optional)
+# Тестовый набор (optional). Каталог подключается вместе с enable_testing():
+# без него add_test() из test/ не регистрирует ничего, и ctest честно отвечает
+# «No tests were found» — раньше блок был мёртвым (test/CMakeLists.txt
+# отсутствовал), поэтому -DBUILD_TESTING=ON валился на конфигурировании.
+#
+# Рамки берём из nixpkgs (devShell во flake.nix), а не держим в дереве:
+# doctest — ассерты и кейсы, trompeloeil — подмена там, где виртуальный
+# интерфейс уже есть в production-коде.
 if(BUILD_TESTING)
   enable_testing()
+  find_package(doctest REQUIRED)
+  find_package(trompeloeil REQUIRED)
   add_subdirectory(test)
 endif()
 

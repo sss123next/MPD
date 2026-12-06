@@ -1,0 +1,68 @@
+# Тестовый набор MPD.  Подключается из корня при -DBUILD_TESTING=ON
+# (см. CMakeLists.txt); без этой опции каталога нет в конфигурации вовсе.
+#
+# Структура снята с meson-эталона: он строил ОДИН исполняемый на область, а
+# список исходников внутри области гейтил теми же признаками, что и саму
+# библиотеку (test/net/meson.build до 174a842f^: TestNet из пяти файлов,
+# have_tcp / have_ipv6 / have_local_socket).  Так не приходится дублировать
+# #ifdef в CMake и область остаётся одним таргетом.
+#
+# Правила, нарушение которых даёт не ошибку сборки, а молча неверный
+# результат:
+#   * общий main — один TU на бинарник (doctest_main.cxx), он компилируется
+#     в каждый таргет отдельно; doctest::doctest в nixpkgs — INTERFACE-цель;
+#   * число сьютов считаем по add_test (grep -c add_test
+#     test/CMakeLists.txt), а не по числу файлов: часть исходников в
+#     конкретной конфигурации не участвует и не должна числиться покрытой;
+#   * ctest запускаем только после успешной сборки: cmake продолжает
+#     собирать остальные цели после упавшей, а ctest затем показывает
+#     «100% tests passed» на устаревших бинарниках.
+#
+# Живые сьюты (тем, кому нужен запущенный mpd) читают окружение во время
+# выполнения и молча пропускаются, если MPD_TEST_MPD не задана (путь к
+# сокету или host:port).  MPD_TEST_MPD_MUTATE дополнительно разрешает кейсам
+# менять состояние сервера — выставлять её можно только на одноразовом
+# экземпляре.  Контракт объявлен заранее, чтобы ctest и запуск бинарника
+# руками видели одно и то же окружение; сами кейсы появятся вместе с
+# сьютом протокола.
+if(NOT DEFINED ENV{MPD_TEST_MPD})
+  message(STATUS "mpd tests: MPD_TEST_MPD не задана — живые сьюты будут пропущены")
+endif()
+
+# ---- net: адреса ----
+#
+# Границы повторяют src/net/CMakeLists.txt.  Там переменные называются
+# HAVE_TCP/HAVE_UN, но это обычные переменные той директории — в test/ их не
+# видно, поэтому гейтимся по кэшированным ENABLE_* (те же самые условия, что
+# читает Features.hxx.cmake).  HAVE_IPV6 — исключение: его пишет
+# check_symbol_exists() в CMakeCache, отсюда оно видно; вложенность в
+# ENABLE_TCP обязательна, IPv6 в этом проекте проверяется только при
+# включённом TCP.
+set(MPD_TEST_NET_SOURCES "")
+
+if(ENABLE_TCP)
+  list(APPEND MPD_TEST_NET_SOURCES
+    net/TestBareInetAddress.cxx
+    net/TestIPv4Address.cxx
+    net/TestMaskedInetAddress.cxx
+  )
+  if(HAVE_IPV6 AND ENABLE_TCP)
+    list(APPEND MPD_TEST_NET_SOURCES net/TestIPv6Address.cxx)
+  endif()
+endif()
+
+if(ENABLE_LOCAL_SOCKET AND NOT IS_WINDOWS)
+  list(APPEND MPD_TEST_NET_SOURCES net/TestLocalSocketAddress.cxx)
+endif()
+
+if(MPD_TEST_NET_SOURCES)
+  add_executable(test-net doctest_main.cxx ${MPD_TEST_NET_SOURCES})
+  # fs/util — как в meson-эталоде (dependencies: net, fs, util); в нашей
+  # конфигурации они почти пустые, но ToString/AllocatedSocketAddress
+  # опираются на них транзитивно.
+  target_link_libraries(test-net PRIVATE
+    net fs util
+    doctest::doctest trompeloeil::trompeloeil
+  )
+  add_test(NAME test-net COMMAND test-net)
+endif()

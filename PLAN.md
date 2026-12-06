@@ -18,18 +18,16 @@
 - ✅ Перенести компиляторные флаги и линковку
 - ✅ Обеспечить сборку (cmake + ninja, ~490+ объектных файлов)
 - ✅ Проверить: cmake сборка работает
-- ⬜ `test/CMakeLists.txt` — не создан **по решению**, и это не недосмотр
-  переноса: старый набор (`test/`, 129 файлов) не будем воспроизводить как есть,
-  его предполагается переписать.  Пока это выглядит так: корневой
-  `add_subdirectory(test)` (`CMakeLists.txt:746`) под `BUILD_TESTING` роняет
-  конфигурацию целиком («CMakeLists.txt file not found»), а не просто ничего не
-  прогоняет; не собираются и собственные `test_lazy_queue.cxx` с
-  `test_queue_priority.cxx`
+- ⬜ `test/CMakeLists.txt` — набор переписывается **по решению**, старые 129
+  файлов как есть не воспроизводим.  Каркас собран: doctest + trompeloeil из
+  nixpkgs, один исполняемый на область (meson-эталон строил один `TestNet` из
+  пяти файлов), `-DBUILD_TESTING=ON` конфигурируется и прогоняется.  Перенесена
+  пока одна область — адреса `net`; остальные файлы `test/` в сборку не входят
 - ⬜ `test/fuzzer/CMakeLists.txt` — не создан там же; опция `BUILD_FUZZER`
   объявлена (`CMakeLists.txt:40`), но `-DBUILD_FUZZER=ON` падает на
-  `add_subdirectory(test/fuzzer)` (`CMakeLists.txt:751`)
+  `add_subdirectory(test/fuzzer)` (`CMakeLists.txt:760`)
 - ⬜ `systemd/CMakeLists.txt` — не создан: `-DENABLE_SYSTEMD=ON` падает на
-  `add_subdirectory(systemd)` (`CMakeLists.txt:761`), юниты не устанавливаются
+  `add_subdirectory(systemd)` (`CMakeLists.txt:770`), юниты не устанавливаются
 - ⬜ `win32/CMakeLists.txt` — не создан; пустые блоки с комментарием
   «Will be done in win32/» остались в `CMakeLists.txt:730` и
   `src/CMakeLists.txt:257` — ресурс с иконкой и версией exe не генерируется
@@ -382,12 +380,13 @@ file-backed + 2.6 МиБ куча.
   переведены на `IS_ANDROID` в `78107a786` (переменной `ANDROID` в CMake не
   бывает), но NDK-тулчейна локально нет, так что этап закрыт только на уровне
   исходников
-- Юнит-тесты (`test/`, 129 файлов) не перенесены **по решению**: набор будем
-  переписывать, а не тащить как есть.  Формально это всё же дырка, и не
-  «просто не запускаются»: корневой `CMakeLists.txt:744-747` зовёт
-  `add_subdirectory(test)`, своего `CMakeLists.txt` в `test/` нет, поэтому
-  `-DBUILD_TESTING=ON` падает на конфигурировании («CMakeLists.txt file not
-  found»).  `test/fuzzer/` и `BUILD_FUZZER` — то же самое (см. ⬜ этапа 3)
+- Юнит-тесты (`test/`, 129 файлов) переписываются **по решению**, а не
+  переносятся как есть.  Дырка с конфигурацией закрыта: `test/CMakeLists.txt`
+  есть, `-DBUILD_TESTING=ON` настраивается и прогоняется (сборка и прогон —
+  вне `/home`, он примонтирован `noexec`), но из старой выборки перенесена одна
+  область, адреса `net`; остальные впереди.  `test/fuzzer/` и `BUILD_FUZZER` —
+  по-прежнему то же самое, что было с `test/`: своего `CMakeLists.txt` там нет
+  (см. ⬜ этапа 3)
 - Linux-сборка в CI отсутствует: из workflow'ов существует только
   `.github/workflows/release-windows.yml`
 - Локальные коммиты не запушены в `origin/master` (счётчик здесь не указываем —

@@ -14,118 +14,118 @@
 #include "net/LocalSocketAddress.hxx"
 #endif
 
-#include <gtest/gtest.h>
+#include <doctest/doctest.h>
 
 #include <string_view>
 
 using std::string_view_literals::operator""sv;
 
-TEST(BareInetAddress, CopyFromUnspec)
+TEST_CASE("BareInetAddress: CopyFrom unspec")
 {
 	BareInetAddress address;
 
 	StaticSocketAddress src{};
-	EXPECT_FALSE(address.CopyFrom(src));
+	CHECK_FALSE(address.CopyFrom(src));
 
 	src.SetSize(1);
-	EXPECT_FALSE(address.CopyFrom(src));
+	CHECK_FALSE(address.CopyFrom(src));
 
 	src.Clear();
-	EXPECT_FALSE(address.CopyFrom(src));
+	CHECK_FALSE(address.CopyFrom(src));
 }
 
 #ifdef HAVE_UN
 
-TEST(BareInetAddress, CopyFromLocal)
+TEST_CASE("BareInetAddress: CopyFrom local socket")
 {
 	BareInetAddress address;
 
-	EXPECT_FALSE(address.CopyFrom(LocalSocketAddress{}));
-	EXPECT_FALSE(address.CopyFrom(LocalSocketAddress{""sv}));
-	EXPECT_FALSE(address.CopyFrom(LocalSocketAddress{"/foo"sv}));
-	EXPECT_FALSE(address.CopyFrom(LocalSocketAddress{"@foo"sv}));
+	CHECK_FALSE(address.CopyFrom(LocalSocketAddress{}));
+	CHECK_FALSE(address.CopyFrom(LocalSocketAddress{""sv}));
+	CHECK_FALSE(address.CopyFrom(LocalSocketAddress{"/foo"sv}));
+	CHECK_FALSE(address.CopyFrom(LocalSocketAddress{"@foo"sv}));
 }
 
 #endif
 
-TEST(BareInetAddress, IsV4Mapped)
+TEST_CASE("BareInetAddress: IsV4Mapped")
 {
 	BareInetAddress v4;
-	ASSERT_TRUE(v4.CopyFrom(IPv4Address{192, 168, 1, 2, 42}));
-	EXPECT_TRUE(v4.IsV4Mapped());
+	REQUIRE(v4.CopyFrom(IPv4Address{192, 168, 1, 2, 42}));
+	CHECK(v4.IsV4Mapped());
 
 #ifdef HAVE_IPV6
 	BareInetAddress v6;
-	ASSERT_TRUE(v6.CopyFrom(IPv6Address{0x2a00, 0x1450, 0x4001, 0x816, 0, 0, 0, 0x200e, 0}));
-	EXPECT_FALSE(v6.IsV4Mapped());
+	REQUIRE(v6.CopyFrom(IPv6Address{0x2a00, 0x1450, 0x4001, 0x816, 0, 0, 0, 0x200e, 0}));
+	CHECK_FALSE(v6.IsV4Mapped());
 #endif // HAVE_IPV6
 }
 
-TEST(BareInetAddress, ParseV4)
+TEST_CASE("BareInetAddress: Parse v4")
 {
 	BareInetAddress a, b;
-	ASSERT_TRUE(a.CopyFrom(IPv4Address{192, 168, 1, 2, 42}));
-	ASSERT_TRUE(b.Parse("192.168.1.2"));
-	EXPECT_EQ(a, b);
+	REQUIRE(a.CopyFrom(IPv4Address{192, 168, 1, 2, 42}));
+	REQUIRE(b.Parse("192.168.1.2"));
+	CHECK(a == b);
 }
 
 #ifdef HAVE_IPV6
 
-TEST(BareInetAddress, ParseV6)
+TEST_CASE("BareInetAddress: Parse v6")
 {
 	BareInetAddress a, b;
-	ASSERT_TRUE(a.CopyFrom(IPv6Address{0x2a00, 0x1450, 0x4001, 0x816, 0, 0, 0, 0x200e, 0}));
-	ASSERT_TRUE(b.Parse("2a00:1450:4001:816::200e"));
-	EXPECT_EQ(a, b);
+	REQUIRE(a.CopyFrom(IPv6Address{0x2a00, 0x1450, 0x4001, 0x816, 0, 0, 0, 0x200e, 0}));
+	REQUIRE(b.Parse("2a00:1450:4001:816::200e"));
+	CHECK(a == b);
 
-	ASSERT_TRUE(a.CopyFrom(IPv6Address{0, 0, 0, 0, 0, 0, 0, 0, 0}));
-	ASSERT_TRUE(b.Parse("::"));
-	EXPECT_EQ(a, b);
+	REQUIRE(a.CopyFrom(IPv6Address{0, 0, 0, 0, 0, 0, 0, 0, 0}));
+	REQUIRE(b.Parse("::"));
+	CHECK(a == b);
 }
 
 #endif // HAVE_IPV6
 
-TEST(BareInetAddress, Format)
+TEST_CASE("BareInetAddress: Format")
 {
 	char buffer[256];
 
 	BareInetAddress v4;
-	ASSERT_TRUE(v4.CopyFrom(IPv4Address{192, 168, 1, 2, 42}));
-	EXPECT_STREQ(v4.Format(buffer), "192.168.1.2");
+	REQUIRE(v4.CopyFrom(IPv4Address{192, 168, 1, 2, 42}));
+	CHECK(std::string_view{v4.Format(buffer)} == "192.168.1.2");
 
 #ifdef HAVE_IPV6
 	BareInetAddress v6;
-	ASSERT_TRUE(v6.CopyFrom(IPv6Address{0x2a00, 0x1450, 0x4001, 0x816, 0, 0, 0, 0x200e, 0}));
-	EXPECT_STREQ(v6.Format(buffer), "2a00:1450:4001:816::200e");
+	REQUIRE(v6.CopyFrom(IPv6Address{0x2a00, 0x1450, 0x4001, 0x816, 0, 0, 0, 0x200e, 0}));
+	CHECK(std::string_view{v6.Format(buffer)} == "2a00:1450:4001:816::200e");
 
-	ASSERT_TRUE(v6.CopyFrom(IPv6Address{0, 0, 0, 0, 0, 0, 0, 0, 0}));
-	EXPECT_STREQ(v6.Format(buffer), "::");
+	REQUIRE(v6.CopyFrom(IPv6Address{0, 0, 0, 0, 0, 0, 0, 0, 0}));
+	CHECK(std::string_view{v6.Format(buffer)} == "::");
 #endif // HAVE_IPV6
 }
 
-TEST(BareInetAddress, ToNetwork)
+TEST_CASE("BareInetAddress: ToNetwork")
 {
 	char buffer[256];
 
 	BareInetAddress v4;
-	ASSERT_TRUE(v4.CopyFrom(IPv4Address{192, 168, 255, 255, 42}));
-	EXPECT_STREQ(v4.ToNetwork(96).Format(buffer), "0.0.0.0");
-	EXPECT_STREQ(v4.ToNetwork(112).Format(buffer), "192.168.0.0");
-	EXPECT_STREQ(v4.ToNetwork(113).Format(buffer), "192.168.128.0");
-	EXPECT_STREQ(v4.ToNetwork(120).Format(buffer), "192.168.255.0");
-	EXPECT_STREQ(v4.ToNetwork(124).Format(buffer), "192.168.255.240");
-	EXPECT_STREQ(v4.ToNetwork(127).Format(buffer), "192.168.255.254");
-	EXPECT_STREQ(v4.ToNetwork(128).Format(buffer), "192.168.255.255");
+	REQUIRE(v4.CopyFrom(IPv4Address{192, 168, 255, 255, 42}));
+	CHECK(std::string_view{v4.ToNetwork(96).Format(buffer)} == "0.0.0.0");
+	CHECK(std::string_view{v4.ToNetwork(112).Format(buffer)} == "192.168.0.0");
+	CHECK(std::string_view{v4.ToNetwork(113).Format(buffer)} == "192.168.128.0");
+	CHECK(std::string_view{v4.ToNetwork(120).Format(buffer)} == "192.168.255.0");
+	CHECK(std::string_view{v4.ToNetwork(124).Format(buffer)} == "192.168.255.240");
+	CHECK(std::string_view{v4.ToNetwork(127).Format(buffer)} == "192.168.255.254");
+	CHECK(std::string_view{v4.ToNetwork(128).Format(buffer)} == "192.168.255.255");
 
 #ifdef HAVE_IPV6
 	BareInetAddress v6;
-	ASSERT_TRUE(v6.CopyFrom(IPv6Address{0x2a00, 0x1450, 0x4001, 0x816, 0xffff, 0, 0, 0xffff, 0}));
-	EXPECT_STREQ(v6.ToNetwork(0).Format(buffer), "::");
-	EXPECT_STREQ(v6.ToNetwork(48).Format(buffer), "2a00:1450:4001::");
-	EXPECT_STREQ(v6.ToNetwork(64).Format(buffer), "2a00:1450:4001:816::");
-	EXPECT_STREQ(v6.ToNetwork(72).Format(buffer), "2a00:1450:4001:816:ff00::");
-	EXPECT_STREQ(v6.ToNetwork(120).Format(buffer), "2a00:1450:4001:816:ffff::ff00");
-	EXPECT_STREQ(v6.ToNetwork(127).Format(buffer), "2a00:1450:4001:816:ffff::fffe");
-	EXPECT_STREQ(v6.ToNetwork(128).Format(buffer), "2a00:1450:4001:816:ffff::ffff");
+	REQUIRE(v6.CopyFrom(IPv6Address{0x2a00, 0x1450, 0x4001, 0x816, 0xffff, 0, 0, 0xffff, 0}));
+	CHECK(std::string_view{v6.ToNetwork(0).Format(buffer)} == "::");
+	CHECK(std::string_view{v6.ToNetwork(48).Format(buffer)} == "2a00:1450:4001::");
+	CHECK(std::string_view{v6.ToNetwork(64).Format(buffer)} == "2a00:1450:4001:816::");
+	CHECK(std::string_view{v6.ToNetwork(72).Format(buffer)} == "2a00:1450:4001:816:ff00::");
+	CHECK(std::string_view{v6.ToNetwork(120).Format(buffer)} == "2a00:1450:4001:816:ffff::ff00");
+	CHECK(std::string_view{v6.ToNetwork(127).Format(buffer)} == "2a00:1450:4001:816:ffff::fffe");
+	CHECK(std::string_view{v6.ToNetwork(128).Format(buffer)} == "2a00:1450:4001:816:ffff::ffff");
 #endif // HAVE_IPV6
 }
