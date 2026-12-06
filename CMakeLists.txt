@@ -270,10 +270,13 @@ set(MPD_LD_FLAGS
 endif()
 
 # Suppress bogus warnings
+# -Wno-nan-infinity-disabled — клаузура Clang (GCC её не знает и печатает
+# «unrecognized command-line option» на каждую единицу трансляции: 101 раз в
+# build-full); в meson список проходил через add_supported_cxx_args, здесь
+# ветки вручную — и флаг попал в обе.
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU")
   set(MPD_CXX_SUPPRESS_FLAGS
     -Wno-stringop-overflow
-    -Wno-nan-infinity-disabled
   )
 elseif(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
   set(MPD_CXX_SUPPRESS_FLAGS
@@ -399,7 +402,13 @@ macro(mpd_find_package var pkg_name)
   if(ENABLE_${VAR_UPPER})
     pkg_check_modules(${var} ${pkg_name})
     if(${var}_FOUND)
-      add_compile_definitions(ENABLE_${VAR_UPPER})
+      # =1 обязательно: то же имя заводится и через #cmakedefine в config.h.cmake
+      # или Features.h*.cmake.  Голый -DENABLE_X эквивалентен #define ENABLE_X 1,
+      # а #cmakedefine без значения подставляет пустое тело — разные тела значат
+      # «X» redefined на каждую единицу трансляции (в build-full таких было 1111
+      # предупреждений только по этому совпадению).  Везде, где макрос имеет
+      # право быть, тело — 1.
+      add_compile_definitions(ENABLE_${VAR_UPPER}=1)
     else()
       message(STATUS "${pkg_name} not found — disabling ENABLE_${VAR_UPPER}")
       set(ENABLE_${VAR_UPPER} OFF)
@@ -474,6 +483,14 @@ if(ENABLE_FFMPEG)
     # эти единицы по тем же переменным, а config.h передаёт их коду).
     set(HAVE_BASE64 1)
     set(HAVE_MD5 1)
+  else()
+    # Без библиотек переменную надо снять: по ENABLE_FFMPEG живут #cmakedefine в
+    # config.h, таблица в src/input/Registry.cxx:18 и src/decoder/DecoderList.cxx:106,
+    # а src/lib/ffmpeg/CMakeLists.txt заводит из неё STATIC-цель с пустыми
+    # ${FFMPEG_INCLUDE_DIRS}.  Meson выводил enable_ffmpeg из самого
+    # dependency('libavformat'), т.е. ложь была невозможна по построению.
+    message(STATUS "FFmpeg requested but libavformat/libavcodec/libavutil not found — disabling ENABLE_FFMPEG")
+    set(ENABLE_FFMPEG OFF)
   endif()
 endif()
 mpd_find_package(AVAHI avahi-client)

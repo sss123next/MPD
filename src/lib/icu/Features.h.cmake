@@ -2,5 +2,5 @@
 
 #pragma once
 
-#cmakedefine HAVE_ICU
-#cmakedefine HAVE_ICONV
+#cmakedefine HAVE_ICU 1
+#cmakedefine HAVE_ICONV 1

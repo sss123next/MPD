@@ -2,4 +2,11 @@
 
 #pragma once
 
-#define ENABLE_DATABASE @ENABLE_DATABASE@
+/* cmakedefine rather than a substituted define: ENABLE_DATABASE was written
+ * as "@ENABLE_DATABASE@", which expanded to ON or OFF but defined the macro
+ * either way, so every #ifdef ENABLE_DATABASE stayed true even with
+ * -DENABLE_DATABASE=OFF, once config.h had cancelled it.  Meson passed the
+ * same variable through conf.set into config.h (src/db/meson.build).  The
+ * body is 1 to match the command line, see mpd_find_package.
+ */
+#cmakedefine ENABLE_DATABASE 1

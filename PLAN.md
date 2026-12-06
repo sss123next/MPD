@@ -361,13 +361,13 @@ file-backed + 2.6 МиБ куча.
     160 байт на объект БД (`LeakSanitizer`: `Instance::~Instance` → `Unload` →
     `NewRoot`). Лечится `~SimpleDatabase() { delete root; }`. Воспроизведено на
     **здоровой** БД при обычном `SIGTERM`, т.е. к V2/V3 отношения не имеет
-- ⬜ **`Unload()` освобождает дерево без `db_mutex`** — `delete root;
-    root = Directory::NewRoot();` без `ScopeDatabaseLock`, а
-    `idle_unload_timeout` срабатывает в главном потоке, пока клиентские потоки
-    могут находиться внутри `Visit()`/`GetSong()`; `updating` закрывает только
-    поток `update`. Две ASAN-попытки (`build/unloadrace.sh`,
-    `build/unloadrace2.sh`) ни одного отчёта не дали — правки «на глазок» тут не
-    делаю
+- ✅ ~~**`Unload()` освобождает дерево без `db_mutex`**~~ — закрыто в
+    `1da757d48` (детали в V6 выше): `OnIdleUnload()` зовёт `UnloadLocked()`
+    (`ScopeDatabaseLock` + `Unload()`), а требование держать замок записано в
+    декларации `Unload()` — «либо держите `db_mutex`, либо знайте, что внутри
+    дерева никого нет».  Две ASAN-попытки (`build/unloadrace.sh`,
+    `build/unloadrace2.sh`) не дали отчёта и до правки: окно было узким, но
+    закрывает его замок, а не отсутствие репро
 - ✅ ~~`std::list→ring buffer` (P1 из аудита) — httpd output, snapcast~~ —
     сделано в `0095b1fce`: обе очереди теперь на `std::deque`
     (`std::queue<PagePtr, std::deque<PagePtr>>`, `SnapcastChunkQueue`);
@@ -375,9 +375,17 @@ file-backed + 2.6 МиБ куча.
     (дроп аудиоданных) там, где список просто рос
 
 **Известные проблемы:**
-- Android-сборка не портирована на cmake (нужен NDK toolchain)
-- Юнит-тесты (`test/`, 129 файлов) не подключены к сборке и не выполняются;
-  Linux-сборка в CI отсутствует
+- Android-сборка не проверена: условия были не те — пять `if(ANDROID)`
+  переведены на `IS_ANDROID` в `78107a786` (переменной `ANDROID` в CMake не
+  бывает), но NDK-тулчейна локально нет, так что этап закрыт только на уровне
+  исходников
+- Юнит-тесты (`test/`, 129 файлов) не перенесены, и это не «просто не
+  запускаются»: корневой `CMakeLists.txt:726-728` зовёт `add_subdirectory(test)`,
+  своего `CMakeLists.txt` в `test/` нет, поэтому `-DBUILD_TESTING=ON` падает на
+  конфигурировании («CMakeLists.txt file not found»).  `test/fuzzer/` и
+  `BUILD_FUZZER` — то же самое (см. ⬜ этапа 2)
+- Linux-сборка в CI отсутствует: из workflow'ов существует только
+  `.github/workflows/release-windows.yml`
 - Локальные коммиты не запушены в `origin/master` (счётчик здесь не указываем —
   он устаревает с каждым коммитом; актуальный: `git rev-list --count
   origin/master..HEAD`)

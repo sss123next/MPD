@@ -2,4 +2,4 @@
 
 #pragma once
 
-#cmakedefine HAVE_URING
+#cmakedefine HAVE_URING 1

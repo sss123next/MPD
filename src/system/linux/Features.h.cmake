@@ -2,5 +2,5 @@
 
 #pragma once
 
-#cmakedefine HAVE_NATIVE_OPENAT2
-#cmakedefine HAVE_OPENAT2
+#cmakedefine HAVE_NATIVE_OPENAT2 1
+#cmakedefine HAVE_OPENAT2 1

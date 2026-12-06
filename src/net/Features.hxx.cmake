@@ -2,9 +2,15 @@
 
 #pragma once
 
-#define HAVE_TCP @ENABLE_TCP@
-#cmakedefine HAVE_IPV6
-#cmakedefine HAVE_UN
+/* HAVE_TCP is spelled from ENABLE_TCP, which src/net/CMakeLists.txt maps for
+ * us -- cmakedefine cannot read a variable under another name.  The previous
+ * "#define HAVE_TCP @ENABLE_TCP@" defined the macro for any value, ON or
+ * OFF, so TCP looked enabled under -DENABLE_TCP=OFF as well.  Body is 1, as
+ * on the command line.
+ */
+#cmakedefine HAVE_TCP 1
+#cmakedefine HAVE_IPV6 1
+#cmakedefine HAVE_UN 1
 
-#cmakedefine HAVE_STRUCT_UCRED
-#cmakedefine HAVE_GETPEEREID
+#cmakedefine HAVE_STRUCT_UCRED 1
+#cmakedefine HAVE_GETPEEREID 1

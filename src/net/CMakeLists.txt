@@ -64,6 +64,10 @@ else()
   check_symbol_exists(AF_INET6 "sys/socket.h" HAVE_IPV6)
 endif()
 
+# HAVE_TCP — имя макроса, ENABLE_TCP — имя переменной; Features.hxx читает
+# первую (#cmakedefine не умеет смотреть в другую переменную).
+set(HAVE_TCP ${ENABLE_TCP})
+
 # Generate Features.hxx
 configure_file(
   ${CMAKE_CURRENT_SOURCE_DIR}/Features.hxx.cmake

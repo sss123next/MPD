@@ -2,7 +2,7 @@
 
 #pragma once
 
-#cmakedefine ENABLE_DSD
+#cmakedefine ENABLE_DSD 1
 
-#cmakedefine ENABLE_LIBSAMPLERATE
-#cmakedefine ENABLE_SOXR
+#cmakedefine ENABLE_LIBSAMPLERATE 1
+#cmakedefine ENABLE_SOXR 1
