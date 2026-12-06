@@ -327,7 +327,7 @@ add_executable(test-song doctest_main.cxx
   song/TestTagSongFilter.cxx
 )
 # MakeTag.hxx лежит в корне test/, потому что он нужен не только этой
-# области (его же зовёт playlist-сьют test_translate_song.cxx); путь выше
+# области (его же зовёт playlist-сьют TestTranslateSong.cxx); путь выше
 # добавлен именно ради него — перетаскивать общий заголовок в чужую область
 # дороже, чем одна строка include_directories.
 target_include_directories(test-song PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
@@ -377,6 +377,43 @@ target_link_libraries(test-queue PRIVATE
 )
 add_test(NAME test-queue COMMAND test-queue)
 
+# ---- playlist: перенос URI из плейлиста в песню ----
+#
+# Мезон-эталон (test/meson.build до 174a842fc, запись test_translate_song,
+# вся внутри if enable_database) собирал один исполняемый из
+# test_translate_song.cxx плюс три исходника: playlist/PlaylistSong.cxx,
+# SongLoader.cxx, LocateUri.cxx.  Те же три компилируются в тест и здесь:
+# ни один не входит ни в одну библиотеку — все три перечислены прямо в
+# списке исходников mpd (src/CMakeLists.txt:73/86/88).
+#
+# Тест определяет четыре production-символа сам (uri_supported_scheme,
+# GetStoragePluginByUri, DatabaseDetachSong, DetachedSong::LoadFile).  Это
+# границы, а не проверяемая логика, и каждая подмена безконфликтна: первый и
+# последний живут в файлах из списка mpd (ls.cxx — строка 54, SongUpdate.cxx
+# — 87), то есть ни одна библиотека их не определяет вообще;
+# DatabaseDetachSong принадлежит db_glue, а GetStoragePluginByUri —
+# storage_glue, и обе сюда НЕ линкуются (заглушка базы нужна ровно затем,
+# чтобы сьют мог сказать «в базе одна песня»).  Остальное — Tag,
+# DetachedSong, LightSong, uri-хелперы — настоящее: эталон не линковал ни
+# song, ни tag и потому не заметил бы порчу ни там, ни где.
+add_executable(test-playlist doctest_main.cxx
+  playlist/TestTranslateSong.cxx
+  ${CMAKE_SOURCE_DIR}/src/playlist/PlaylistSong.cxx
+  ${CMAKE_SOURCE_DIR}/src/SongLoader.cxx
+  ${CMAKE_SOURCE_DIR}/src/LocateUri.cxx
+)
+# MakeTag.hxx — общий заголовок в корне test/ (см. комментарий у test-song).
+target_include_directories(test-playlist PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+# storage_api — не транзитивно: storage_plugins его не публично линкует
+# (src/storage/plugins/CMakeLists.txt — только uri/log/input_glue), а
+# LocalStorage.cxx наследуется от Storage и потому ссылается на
+# «typeinfo for Storage» из StorageInterface.cxx.
+target_link_libraries(test-playlist PRIVATE
+  song tag storage_plugins storage_api uri fs log util event fmt_helpers
+  doctest::doctest trompeloeil::trompeloeil
+)
+add_test(NAME test-playlist COMMAND test-playlist)
+
 # ---- protocol: живой протокол ----
 #
 # Область новая: в meson-этлоне живых сьютов не было (он проверял только
@@ -388,9 +425,9 @@ add_test(NAME test-queue COMMAND test-queue)
 # add_test здесь условный, и это не случайность: без MPD_TEST_MPD сьют
 # пропускает каждый кейс, а ctest показал бы «Passed» на пустом прогоне.
 # Незарегистрированный тест так не соврёт.  Счётчик по этой мере честный:
-# grep -c '^[[:space:]]*add_test(NAME' даёт 14 — столько сьютов в наборе, а
-# зарегистрированных в конфигурации без MPD_TEST_MPD — 13 (мерялось:
-# «100% tests passed out of 13»).
+# grep -c '^[[:space:]]*add_test(NAME' даёт 15 — столько сьютов в наборе, а
+# зарегистрированных в конфигурации без MPD_TEST_MPD — 14 (мерялось:
+# «100% tests passed out of 14»).
 #
 # Значение окружения читается на этапе конфигурации, поэтому в ctest сьют
 # попадает только если MPD_TEST_MPD была задана ещё до cmake.  Запускать его
