@@ -5,6 +5,7 @@
 #include "OggEncoder.hxx"
 #include "tag/Names.hxx"
 #include "pcm/AudioFormat.hxx"
+#include "util/AllocatedArray.hxx"
 #include "util/ByteOrder.hxx"
 #include "util/Serial.hxx"
 #include "util/StringUtil.hxx"
@@ -14,6 +15,7 @@
 
 #include <cassert>
 #include <stdexcept>
+#include <vector>
 
 #include <stdlib.h>
 
@@ -26,7 +28,7 @@ class OpusEncoder final : public OggEncoder {
 
 	const size_t buffer_frames, buffer_size;
 	size_t buffer_position = 0;
-	std::byte *const buffer;
+	AllocatedArray<std::byte> buffer;
 
 	::OpusEncoder *const enc;
 
@@ -141,7 +143,7 @@ OpusEncoder::OpusEncoder(AudioFormat &_audio_format, ::OpusEncoder *_enc, bool _
 	 frame_size(_audio_format.GetFrameSize()),
 	 buffer_frames(_audio_format.sample_rate / 50),
 	 buffer_size(frame_size * buffer_frames),
-	 buffer(new std::byte[buffer_size]),
+	 buffer(buffer_size),
 	 enc(_enc)
 {
 	opus_encoder_ctl(enc, OPUS_GET_LOOKAHEAD(&lookahead));
@@ -191,7 +193,6 @@ PreparedOpusEncoder::Open(AudioFormat &audio_format)
 
 OpusEncoder::~OpusEncoder() noexcept
 {
-	delete[] buffer;
 	opus_encoder_destroy(enc);
 }
 
@@ -203,12 +204,12 @@ OpusEncoder::DoEncode(bool eos)
 	opus_int32 result =
 		audio_format.format == SampleFormat::S16
 		? opus_encode(enc,
-		              (const opus_int16 *)buffer,
+		              (const opus_int16 *)buffer.data(),
 		              buffer_frames,
 		              buffer2,
 		              sizeof(buffer2))
 		: opus_encode_float(enc,
-		                    (const float *)buffer,
+		                    (const float *)buffer.data(),
 		                    buffer_frames,
 		                    buffer2,
 		                    sizeof(buffer2));
@@ -232,7 +233,7 @@ OpusEncoder::DoEncode(bool eos)
 void
 OpusEncoder::End()
 {
-	memset(buffer + buffer_position, 0,
+	memset(buffer.data() + buffer_position, 0,
 	       buffer_size - buffer_position);
 	DoEncode(true);
 	Flush();
@@ -248,7 +249,7 @@ OpusEncoder::WriteSilence(unsigned fill_frames)
 		if (nbytes > fill_bytes)
 			nbytes = fill_bytes;
 
-		memset(buffer + buffer_position, 0, nbytes);
+		memset(buffer.data() + buffer_position, 0, nbytes);
 		buffer_position += nbytes;
 		fill_bytes -= nbytes;
 
@@ -274,7 +275,7 @@ OpusEncoder::Write(std::span<const std::byte> src)
 		const std::size_t nbytes = std::min(buffer_size - buffer_position,
 						    src.size());
 
-		memcpy(buffer + buffer_position, src.data(), nbytes);
+		memcpy(buffer.data() + buffer_position, src.data(), nbytes);
 		src = src.subspan(nbytes);
 		buffer_position += nbytes;
 
@@ -331,11 +332,11 @@ OpusEncoder::GenerateTags(const Tag *tag) noexcept
 		}
 	}
 
-	auto *comments = new unsigned char[comments_size];
-	unsigned char *p = comments;
+	std::vector<unsigned char> comments(comments_size);
+	unsigned char *p = comments.data();
 
-	memcpy(comments, "OpusTags", 8);
-	*(uint32_t *)(comments + 8) = ToLE32(version_length);
+	memcpy(comments.data(), "OpusTags", 8);
+	*(uint32_t *)(comments.data() + 8) = ToLE32(version_length);
 	p += 12;
 
 	memcpy(p, version, version_length);
@@ -363,10 +364,10 @@ OpusEncoder::GenerateTags(const Tag *tag) noexcept
 			p += tag_val_len;
 		}
 	}
-	assert(comments + comments_size == p);
+	assert(comments.data() + comments_size == p);
 
 	ogg_packet packet;
-	packet.packet = comments;
+	packet.packet = comments.data();
 	packet.bytes = comments_size;
 	packet.b_o_s = false;
 	packet.e_o_s = false;
@@ -374,8 +375,6 @@ OpusEncoder::GenerateTags(const Tag *tag) noexcept
 	packet.packetno = packetno++;
 	stream.PacketIn(packet);
 	Flush();
-
-	delete[] comments;
 }
 
 void

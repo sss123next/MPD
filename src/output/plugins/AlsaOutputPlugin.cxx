@@ -21,6 +21,7 @@
 #include "thread/ScopeUnlock.hxx"
 #include "util/Manual.hxx"
 #include "util/Domain.hxx"
+#include "util/AllocatedArray.hxx"
 #include "event/MultiSocketMonitor.hxx"
 #include "event/InjectEvent.hxx"
 #include "event/FineTimerEvent.hxx"
@@ -28,10 +29,6 @@
 #include "event/Loop.hxx"
 #include "util/RingBuffer.hxx"
 #include "Log.hxx"
-
-#ifdef ENABLE_DSD
-#include "util/AllocatedArray.hxx"
-#endif
 
 #include <alsa/asoundlib.h>
 
@@ -94,7 +91,7 @@ class AlsaOutput final
 	 * It contains silence samples, enough to fill one period (see
 	 * #period_frames).
 	 */
-	std::byte *silence;
+	AllocatedArray<std::byte> silence;
 
 	Alsa::NonBlockPcm non_block;
 
@@ -587,8 +584,8 @@ AlsaOutput::Setup(AudioFormat &audio_format,
 	   in the ALSA-PCM buffer */
 	max_avail_frames = hw_result.buffer_size - hw_result.period_size;
 
-	silence = new std::byte[snd_pcm_frames_to_bytes(pcm, alsa_period_size)];
-	snd_pcm_format_set_silence(hw_result.format, silence,
+	silence.GrowDiscard(snd_pcm_frames_to_bytes(pcm, alsa_period_size));
+	snd_pcm_format_set_silence(hw_result.format, silence.data(),
 				   alsa_period_size * audio_format.channels);
 
 }
@@ -622,7 +619,7 @@ AlsaOutput::SetupDop(const AudioFormat audio_format,
 	if (dop_format != check) {
 		/* no bit-perfect playback, which is required
 		   for DSD over USB */
-		delete[] silence;
+		silence = nullptr;
 		throw std::runtime_error("Failed to configure DSD-over-PCM");
 	}
 }
@@ -887,7 +884,7 @@ AlsaOutput::DrainInternal()
 		in_stop_dsd_silence = false;
 		ring_buffer.Clear();
 		period_buffer.Clear();
-		period_buffer.FillWithSilence(silence, out_frame_size);
+		period_buffer.FillWithSilence(silence.data(), out_frame_size);
 	}
 #endif
 
@@ -899,7 +896,7 @@ AlsaOutput::DrainInternal()
 		if (!period_buffer.IsFull())
 			/* generate some silence to finish the partial
 			   period */
-			period_buffer.FillWithSilence(silence, out_frame_size);
+			period_buffer.FillWithSilence(silence.data(), out_frame_size);
 
 		/* drain period_buffer */
 		unsigned int retry_count = 0;
@@ -1105,7 +1102,7 @@ AlsaOutput::Close() noexcept
 	period_buffer.Free();
 	ring_buffer = {};
 	snd_pcm_close(pcm);
-	delete[] silence;
+	silence = nullptr;
 }
 
 size_t
@@ -1301,7 +1298,7 @@ try {
 
 		/* insert some silence if the buffer has not enough
 		   data yet, to avoid ALSA xrun */
-		period_buffer.FillWithSilence(silence, out_frame_size);
+		period_buffer.FillWithSilence(silence.data(), out_frame_size);
 	}
 
 	auto frames_written = WriteFromPeriodBuffer();

@@ -4,6 +4,8 @@
 #ifndef MPD_ALSA_PERIOD_BUFFER_HXX
 #define MPD_ALSA_PERIOD_BUFFER_HXX
 
+#include "util/AllocatedArray.hxx"
+
 #include <alsa/asoundlib.h>
 
 #include <algorithm>
@@ -26,7 +28,15 @@ namespace Alsa {
 class PeriodBuffer {
 	size_t capacity, head, tail;
 
-	std::byte *buffer;
+	AllocatedArray<std::byte> buffer;
+
+	std::byte *GetBegin() noexcept {
+		return buffer.data();
+	}
+
+	const std::byte *GetBegin() const noexcept {
+		return buffer.data();
+	}
 
 public:
 	PeriodBuffer() = default;
@@ -40,12 +50,13 @@ public:
 		   to be able to fill the buffer with silence,
 		   after moving an unfinished frame to the
 		   end */
-		buffer = new std::byte[capacity + frame_size - 1];
+		buffer.GrowDiscard(capacity + frame_size - 1);
 		head = tail = 0;
 	}
 
 	void Free() noexcept {
-		delete[] buffer;
+		buffer = nullptr;
+		capacity = head = tail = 0;
 	}
 
 	/**
@@ -82,7 +93,7 @@ public:
 	std::byte *GetTail() noexcept {
 		assert(!IsFull());
 
-		return buffer + tail;
+		return GetBegin() + tail;
 	}
 
 	/**
@@ -123,7 +134,7 @@ public:
 		auto *dest = GetTail() - partial_frame;
 
 		/* move the partial frame to the end */
-		std::copy(dest, GetTail(), buffer + capacity);
+		std::copy(dest, GetTail(), GetBegin() + capacity);
 
 		size_t silence_size = capacity - tail - partial_frame;
 		std::copy_n(_silence, silence_size, dest);
@@ -138,7 +149,7 @@ public:
 	 * commit the operation.
 	 */
 	const std::byte *GetHead() const noexcept {
-		return buffer + head;
+		return GetBegin() + head;
 	}
 
 	/**
@@ -162,7 +173,7 @@ public:
 			tail -= head;
 			/* copy the partial frame (if any)
 			   back to the beginning */
-			std::copy_n(GetHead(), tail, buffer);
+			std::copy_n(GetHead(), tail, GetBegin());
 			head = 0;
 		}
 	}

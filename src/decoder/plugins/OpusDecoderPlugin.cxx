@@ -16,6 +16,7 @@
 #include "tag/Handler.hxx"
 #include "tag/Builder.hxx"
 #include "input/InputStream.hxx"
+#include "util/AllocatedArray.hxx"
 #include "Log.hxx"
 
 #include <opus.h>
@@ -57,7 +58,7 @@ mpd_opus_init([[maybe_unused]] const ConfigBlock &block)
 
 class MPDOpusDecoder final : public OggDecoder {
 	OpusDecoder *opus_decoder = nullptr;
-	opus_int16 *output_buffer = nullptr;
+	AllocatedArray<opus_int16> output_buffer;
 
 	/**
 	 * The output gain from the Opus header in dB that must be
@@ -153,8 +154,6 @@ protected:
 inline
 MPDOpusDecoder::~MPDOpusDecoder() noexcept
 {
-	delete[] output_buffer;
-
 	if (opus_decoder != nullptr)
 		opus_decoder_destroy(opus_decoder);
 }
@@ -189,7 +188,7 @@ MPDOpusDecoder::OnOggBeginning(const ogg_packet &packet)
 	skip = pre_skip;
 
 	assert(opus_decoder == nullptr);
-	assert(IsInitialized() == (output_buffer != nullptr));
+	assert(IsInitialized() == !output_buffer.empty());
 
 	if (IsInitialized() && channels != previous_channels)
 		throw FmtRuntimeError("Next stream has different channels ({} -> {})",
@@ -223,12 +222,12 @@ MPDOpusDecoder::OnOggBeginning(const ogg_packet &packet)
 				       SampleFormat::S16, channels);
 	client.Ready(audio_format, eos_granulepos > 0, duration);
 
-	if (output_buffer == nullptr)
+	if (output_buffer.empty())
 		/* note: if we ever support changing the channel count
 		   in chained streams, we need to reallocate this
 		   buffer instead of keeping it */
-		output_buffer = new opus_int16[opus_output_buffer_frames
-					       * audio_format.channels];
+		output_buffer.GrowDiscard(opus_output_buffer_frames
+					  * audio_format.channels);
 
 	auto cmd = client.GetCommand();
 	if (cmd != DecoderCommand::NONE) {
@@ -250,7 +249,7 @@ MPDOpusDecoder::OnOggEnd()
 	if (!IsSeekable() && IsInitialized()) {
 		/* allow chaining of (unseekable) streams */
 		assert(opus_decoder != nullptr);
-		assert(output_buffer != nullptr);
+		assert(!output_buffer.empty());
 
 		opus_decoder_destroy(opus_decoder);
 		opus_decoder = nullptr;
@@ -316,7 +315,7 @@ MPDOpusDecoder::HandleAudio(const ogg_packet &packet)
 	int nframes = opus_decode(opus_decoder,
 				  (const unsigned char*)packet.packet,
 				  packet.bytes,
-				  output_buffer, opus_output_buffer_frames,
+				  output_buffer.data(), opus_output_buffer_frames,
 				  0);
 	if (nframes <= 0) [[unlikely]] {
 		if (nframes < 0)
@@ -340,7 +339,7 @@ MPDOpusDecoder::HandleAudio(const ogg_packet &packet)
 		return;
 	}
 
-	const opus_int16 *data = output_buffer;
+	const opus_int16 *data = output_buffer.data();
 	data += skip * previous_channels;
 	nframes -= skip;
 	AddGranulepos(skip);

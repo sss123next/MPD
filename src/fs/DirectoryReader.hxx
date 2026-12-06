@@ -20,24 +20,17 @@ class DirectoryReader {
 	bool first = true;
 
 	class MakeWildcardPath {
-		PathTraitsFS::pointer path;
+		PathTraitsFS::string path;
 
 	public:
-		MakeWildcardPath(PathTraitsFS::const_pointer _path) {
-			auto l = _tcslen(_path);
-			path = new PathTraitsFS::value_type[l + 3];
-			_tcscpy(path, _path);
-			path[l] = _T('\\');
-			path[l + 1] = _T('*');
-			path[l + 2] = 0;
-		}
-
-		~MakeWildcardPath() {
-			delete[] path;
+		MakeWildcardPath(PathTraitsFS::const_pointer _path)
+			:path{_path}
+		{
+			path += _T("\\*");
 		}
 
 		operator PathTraitsFS::const_pointer() const {
-			return path;
+			return path.c_str();
 		}
 	};
 
