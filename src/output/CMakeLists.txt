@@ -9,9 +9,6 @@ add_library(output_api STATIC
 target_include_directories(output_api PUBLIC ${INC_BASE} ${INC_BUILD})
 mpd_add_compile_flags(output_api)
 
-# Plugins
-add_subdirectory(plugins)
-
 # output_registry
 add_library(output_registry STATIC
   Registry.cxx
@@ -44,7 +41,10 @@ mpd_add_compile_flags(output_glue)
 if(ENABLE_AO)
   set(ENABLE_AO 1)
 endif()
-if(ENABLE_FIFO)
+# Условия ниже задают и состав исходников output_plugins, и таблицу реестра:
+# расхождение двух половин стоит как undefined symbol на линковке (под Windows
+# fifo/pipe не собираются, а реестр на них ссылался).
+if(ENABLE_FIFO AND NOT IS_WINDOWS)
   set(HAVE_FIFO 1)
 endif()
 if(ENABLE_HTTPD)
@@ -56,7 +56,7 @@ endif()
 if(ENABLE_OPENAL)
   set(HAVE_OPENAL 1)
 endif()
-if(ENABLE_PIPE)
+if(ENABLE_PIPE AND NOT IS_WINDOWS AND NOT IS_ANDROID)
   set(ENABLE_PIPE_OUTPUT 1)
 endif()
 if(ENABLE_PIPEWIRE)
@@ -92,3 +92,7 @@ configure_file(
   ${CMAKE_CURRENT_SOURCE_DIR}/Features.h.cmake
   ${CMAKE_CURRENT_BINARY_DIR}/Features.h
 )
+
+# Плагины подключаются после макросов: plugins/CMakeLists.txt берёт те же
+# HAVE_FIFO / ENABLE_PIPE_OUTPUT, которыми пользуется реестр.
+add_subdirectory(plugins)

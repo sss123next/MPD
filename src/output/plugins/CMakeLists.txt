@@ -22,7 +22,7 @@ if(ENABLE_AO)
   list(APPEND OUTPUT_PLUGIN_SOURCES AoOutputPlugin.cxx)
 endif()
 
-if(ENABLE_FIFO AND NOT IS_WINDOWS)
+if(HAVE_FIFO)
   list(APPEND OUTPUT_PLUGIN_SOURCES FifoOutputPlugin.cxx)
 endif()
 
@@ -52,7 +52,7 @@ if(IS_DARWIN)
   list(APPEND OUTPUT_PLUGIN_SOURCES OSXOutputPlugin.cxx)
 endif()
 
-if(ENABLE_PIPE AND NOT IS_WINDOWS AND NOT ANDROID)
+if(ENABLE_PIPE_OUTPUT)
   list(APPEND OUTPUT_PLUGIN_SOURCES PipeOutputPlugin.cxx)
 endif()
 
@@ -74,7 +74,7 @@ if(ENABLE_SHOUT)
   set(NEED_ENCODER TRUE)
 endif()
 
-if(ANDROID)
+if(IS_ANDROID)
   list(APPEND OUTPUT_PLUGIN_SOURCES sles/SlesOutputPlugin.cxx)
 endif()
 
