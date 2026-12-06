@@ -424,7 +424,21 @@ mpd_find_package(EXPAT expat)
 mpd_find_package(FLAC flac)
 mpd_find_package(OGG ogg)
 mpd_find_package(OPUS opus)
+# libvorbis is probed under the name ENABLE_VORBIS because that is the variable
+# mpd_find_package() keys on, but no option() declares it and no source reads it:
+# the users of this library name themselves ENABLE_VORBIS_DECODER (the decoder)
+# and ENABLE_VORBISENC (the encoder, whose include dirs are VORBIS_INCLUDE_DIRS
+# too).  Derive the probe from those two and propagate a miss back, or a bare
+# -DENABLE_VORBIS_DECODER=ON builds the decoder against an empty
+# VORBIS_LIBRARIES/VORBIS_INCLUDE_DIRS.
+if(ENABLE_VORBIS_DECODER OR ENABLE_VORBISENC)
+  set(ENABLE_VORBIS ON)
+endif()
 mpd_find_package(VORBIS vorbis)
+if(NOT ENABLE_VORBIS)
+  set(ENABLE_VORBIS_DECODER OFF)
+  set(ENABLE_VORBISENC OFF)
+endif()
 mpd_find_package(VORBISENC vorbisenc)
 mpd_find_package(PCRE2 libpcre2-8)
 mpd_find_package(SQLITE sqlite3)

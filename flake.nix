@@ -194,7 +194,6 @@
               # Encoder plugins
               "-DENABLE_OPUS=ON"
               "-DENABLE_VORBISENC=ON"
-              "-DENABLE_VORBIS=ON"
               "-DENABLE_VORBIS_DECODER=ON"
               "-DENABLE_LAME=ON"
               "-DENABLE_FLAC=ON"
