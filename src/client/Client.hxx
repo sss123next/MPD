@@ -18,10 +18,11 @@
 #include "util/IntrusiveList.hxx"
 
 #include <cstddef>
-#include <list>
+#include <deque>
 #include <memory>
 #include <set>
 #include <string>
+#include <vector>
 
 class SocketAddress;
 class SocketPeerCredentials;
@@ -104,9 +105,9 @@ private:
 	static constexpr size_t MAX_MESSAGES = 64;
 
 	/**
-	 * A list of messages this client has received.
+	 * A queue of messages this client has received.
 	 */
-	std::list<ClientMessage> messages;
+	std::deque<ClientMessage> messages;
 
 	/**
 	 * The command currently running in background.  If this is
@@ -313,7 +314,7 @@ public:
 
 private:
 	CommandResult ProcessCommandList(bool list_ok,
-					 std::list<std::string> &&list) noexcept;
+					 std::vector<std::string> &&list) noexcept;
 
 	CommandResult ProcessLine(char *line) noexcept;
 

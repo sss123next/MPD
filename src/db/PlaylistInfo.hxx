@@ -52,6 +52,10 @@ struct PlaylistInfo {
 
 	PlaylistInfo(const PlaylistInfo &other) = delete;
 	PlaylistInfo(PlaylistInfo &&) = default;
+	/* the deleted copy constructor above suppresses the implicit
+	   move assignment operator, but std::vector::erase() needs
+	   one */
+	PlaylistInfo &operator=(PlaylistInfo &&) = default;
 };
 
 #endif

@@ -5,8 +5,8 @@
 #define MPD_COMMAND_LIST_BUILDER_HXX
 
 #include <cassert>
-#include <list>
 #include <string>
+#include <vector>
 
 class CommandListBuilder {
 	/**
@@ -32,7 +32,7 @@ class CommandListBuilder {
 	/**
 	 * for when in list mode
 	 */
-	std::list<std::string> list;
+	std::vector<std::string> list;
 
 	/**
 	 * Memory consumed by the list.
@@ -80,7 +80,7 @@ public:
 	/**
 	 * Finishes the list and returns it.
 	 */
-	std::list<std::string> Commit() {
+	std::vector<std::string> Commit() {
 		assert(IsActive());
 
 		return std::move(list);

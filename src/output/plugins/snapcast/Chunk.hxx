@@ -8,7 +8,7 @@
 
 #include <chrono>
 #include <cstddef>
-#include <list>
+#include <deque>
 #include <memory>
 #include <queue>
 
@@ -27,7 +27,7 @@ struct SnapcastChunk {
 using SnapcastChunkPtr = std::shared_ptr<SnapcastChunk>;
 
 using SnapcastChunkQueue = std::queue<SnapcastChunkPtr,
-				      std::list<SnapcastChunkPtr>>;
+				      std::deque<SnapcastChunkPtr>>;
 
 inline void
 ClearQueue(SnapcastChunkQueue &q) noexcept

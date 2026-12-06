@@ -38,9 +38,9 @@
 
 #include <algorithm> // for std::ranges::count()
 #include <cassert>
-#include <list>
 #include <string>
 #include <utility>
+#include <vector>
 
 using std::string_view_literals::operator""sv;
 
@@ -788,10 +788,10 @@ public:
 	}
 };
 
-static std::list<ProxyEntity>
+static std::vector<ProxyEntity>
 ReceiveEntities(struct mpd_connection *connection) noexcept
 {
-	std::list<ProxyEntity> entities;
+	std::vector<ProxyEntity> entities;
 	struct mpd_entity *entity;
 	while ((entity = mpd_recv_entity(connection)) != nullptr)
 		entities.emplace_back(entity);
@@ -809,7 +809,7 @@ Visit(struct mpd_connection *connection, const char *uri,
 	if (!mpd_send_list_meta(connection, uri))
 		ThrowError(connection);
 
-	std::list<ProxyEntity> entities(ReceiveEntities(connection));
+	std::vector<ProxyEntity> entities(ReceiveEntities(connection));
 	CheckError(connection);
 
 	for (const auto &entity : entities) {

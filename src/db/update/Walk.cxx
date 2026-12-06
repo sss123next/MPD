@@ -126,9 +126,11 @@ UpdateWalk::PurgeDeletedFromDirectory(Directory &directory) noexcept
 		}
 	});
 
-	for (auto i = directory.playlists.begin(),
-		     end = directory.playlists.end();
-	     i != end;) {
+	/* #end must not be cached outside the loop: erasing an element
+	   from a std::vector moves the following ones, so the old
+	   past-the-end iterator would point beyond the new end */
+	for (auto i = directory.playlists.begin();
+	     i != directory.playlists.end();) {
 		if (!i->mark) {
 			const ScopeDatabaseLock protect;
 			i = directory.playlists.erase(i);

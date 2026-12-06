@@ -15,12 +15,12 @@
 
 inline CommandResult
 Client::ProcessCommandList(bool list_ok,
-			   std::list<std::string> &&list) noexcept
+			   std::vector<std::string> &&list) noexcept
 {
 	unsigned n = 0;
 
 	for (auto &&i : list) {
-		char *cmd = &*i.begin();
+		char *cmd = i.data();
 
 		FmtDebug(client_domain, "process command {:?}", cmd);
 		auto ret = command_process(*this, n++, cmd);

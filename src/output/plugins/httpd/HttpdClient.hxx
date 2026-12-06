@@ -8,7 +8,7 @@
 #include "util/IntrusiveList.hxx"
 
 #include <cstddef>
-#include <list>
+#include <deque>
 #include <queue>
 #include <string_view>
 
@@ -41,7 +41,7 @@ class HttpdClient final
 	/**
 	 * A queue of #Page objects to be sent to the client.
 	 */
-	std::queue<PagePtr, std::list<PagePtr>> pages;
+	std::queue<PagePtr, std::deque<PagePtr>> pages;
 
 	/**
 	 * The sum of all page sizes in #pages.

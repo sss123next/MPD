@@ -6,10 +6,10 @@
 
 #include "db/PlaylistInfo.hxx"
 
-#include <list>
 #include <string_view>
+#include <vector>
 
-class PlaylistVector : protected std::list<PlaylistInfo> {
+class PlaylistVector : protected std::vector<PlaylistInfo> {
 protected:
 	/**
 	 * Caller must lock the #db_mutex.
@@ -18,11 +18,11 @@ protected:
 	iterator find(std::string_view name) noexcept;
 
 public:
-	using std::list<PlaylistInfo>::empty;
-	using std::list<PlaylistInfo>::begin;
-	using std::list<PlaylistInfo>::end;
-	using std::list<PlaylistInfo>::push_back;
-	using std::list<PlaylistInfo>::erase;
+	using std::vector<PlaylistInfo>::empty;
+	using std::vector<PlaylistInfo>::begin;
+	using std::vector<PlaylistInfo>::end;
+	using std::vector<PlaylistInfo>::push_back;
+	using std::vector<PlaylistInfo>::erase;
 
 	/**
 	 * Caller must lock the #db_mutex.

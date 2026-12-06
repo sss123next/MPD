@@ -19,7 +19,7 @@
 #include "util/IntrusiveList.hxx"
 
 #include <queue>
-#include <list>
+#include <deque>
 #include <memory>
 #include <span>
 
@@ -95,7 +95,7 @@ private:
 	 * pass pages from the OutputThread to the IOThread.  It is
 	 * protected by #mutex, and removing signals #cond.
 	 */
-	std::queue<PagePtr, std::list<PagePtr>> pages;
+	std::queue<PagePtr, std::deque<PagePtr>> pages;
 
 	InjectEvent defer_broadcast;
 
