@@ -93,26 +93,6 @@ StringFindAny(const char *haystack, const char *accept) noexcept
 	return strpbrk(haystack, accept);
 }
 
-[[gnu::nonnull]]
-static inline void
-UnsafeCopyString(char *dest, const char *src) noexcept
-{
-	strcpy(dest, src);
-}
-
-[[gnu::returns_nonnull]] [[gnu::nonnull]]
-static inline char *
-UnsafeCopyStringP(char *dest, const char *src) noexcept
-{
-#if defined(_WIN32)
-	/* emulate stpcpy() */
-	UnsafeCopyString(dest, src);
-	return dest + StringLength(dest);
-#else
-	return stpcpy(dest, src);
-#endif
-}
-
 [[gnu::pure]] [[gnu::nonnull]]
 static inline int
 StringCompare(const char *a, const char *b) noexcept
