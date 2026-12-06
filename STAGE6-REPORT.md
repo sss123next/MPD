@@ -44,6 +44,8 @@ Each line was checked in the working tree, not from memory.
 | Q3 | `2b4549214` | `#include <string.h>`: 103 files → 2, both legitimate (`util/format.c` is C, `tag/GenParseName.cxx:43` is a string literal emitted into generated code) |
 | Q5 | `2b4549214` | no `sscanf` in `system/KernelVersion.cxx` (`ParseUnsigned` on `string_view`) |
 | C8 / Q4 | `a2b996c9d` | `std::unique_ptr<PreparedEncoder> (*init)(const ConfigBlock &)` — `EncoderPlugin.hxx:18`, `CreateConfiguredEncoder` — `Configured.hxx:22`, `PreparedEncoder::Open` → `std::unique_ptr<Encoder>` — `EncoderInterface.hxx:110`; no `return new` left in `src/encoder/`; the four callers hold `std::unique_ptr<Encoder>` |
+| Q6 | `189b2195a` | `UnsafeCopyString`/`UnsafeCopyStringP` deleted — the last `strcpy()` in `src/`, `grep -rn strcpy src/` now empty; landed as a stand-alone commit because `util/StringAPI.hxx` is included by nearly every TU (162/162 targets in `build/`, 157 TU recompiled in `build-full/`) |
+| C8 (output half) | `4a0fc25f3` | `std::unique_ptr<AudioOutput> (*init)(EventLoop &, const ConfigBlock &)` — `output/OutputPlugin.hxx:41`, `ao_plugin_init()` — same file `:62`; all 26 output factories return `std::unique_ptr<AudioOutput>(new …)`; the four hand-rolled `Timer *` members are `std::optional<Timer>` — `plugins/NullOutputPlugin.cxx:13`, `plugins/FifoOutputPlugin.cxx:31`, `plugins/httpd/HttpdInternal.hxx:84`, `plugins/snapcast/Internal.hxx:74` |
 
 ### Still open
 
@@ -52,7 +54,6 @@ Each line was checked in the working tree, not from memory.
 | P5 | single `Mutex mutex` — `event/Loop.hxx:78` |
 | P6 | `MAX_SIZE` eviction only, no per-item size cap — `RemoteTagCache.cxx:95` |
 | P12 | zero `thread_local` in `src/` |
-| Q6 | `strcpy(dest, src)` — `util/StringAPI.hxx:100`, `UnsafeCopyString()`; no caller left in `src/`, so it is dead code rather than a live hazard (see «Declined / not applied» for why it was not removed in this pass) |
 | Q10 | thread-safety contracts still under-documented |
 | Q11 | cross-call iterators over a local `std::set` — `CompositeStorage.cxx:25-26` |
 | P1 (rest) | 5 `std::list` sites left on purpose: `Instance.hxx:132` (`partitions`, referenced by clients), `event/ServerSocket.hxx:25` (`AddAddress()` returns a reference to an element), `db/update/Queue.hxx:43` + `InotifyQueue.hxx:17` (FIFO with `erase(i)` in the middle, size in the tens), `sticker/Database.{cxx,hxx}` + `CleanupService.cxx:63` (`list::splice`) |
@@ -64,8 +65,8 @@ Each line was checked in the working tree, not from memory.
 | P3 | The remaining `std::map` keys are not hot enough to pay for a hash map, and two of them carry their ordering into user-visible output: `db/Count.cxx:27` (`TagCountMap` is iterated to emit `count` results in sorted order), `storage/CompositeStorage.hxx:35` (children/mount order feeds `VisitMounts()` → `lsinfo`). `Permission.cxx:42` does one lookup per `password` command at connect time; `neighbor/UdisksNeighborPlugin.cxx:71-73` stores `ByUri::iterator` values and holds them across calls. |
 | P4 | `decoder/Thread.cxx:95` passes a URI to `decoder_plugin.decode_uri`, which every C decoder (ffmpeg, curl, mpg123 …) needs NUL-terminated — a `string_view` would be re-materialised into a C string anyway. `Thread.cxx:288` runs only for URIs carrying a `?gain=` fragment (once per decode of such a URI, not per frame). `filter/LoadChain.cxx:25` runs once per configured filter at chain-load time; removing the copy means threading `string_view` through `FilterFactory::MakeFilter` → `ConfigData::FindBlock` → `MakeBlock`/`AddBlockParam`, which take `const char *` in all directions. Cost of the change > cost of the one short allocation it removes. |
 | P9 | `autoconvert_filter_new()` does add one wrapper per filter, but a filter chain is built per *output open*, not per sample; the wrapper then costs one extra virtual call per audio buffer (tens of thousands of samples each). Fixing it means `PreparedAutoConvertFilter` must own the inner filter directly and `ChainFilters()` has to merge the two format names — a behavioural change in the filter graph for no measurable gain. |
-| Q6 (removal) | `UnsafeCopyString`/`UnsafeCopyStringP` have no callers left, so the last `strcpy()` in `src/` is dead. It was left in place because `util/StringAPI.hxx` is included by nearly every translation unit: deleting two inline functions rebuilds the whole tree (both the release and the sanitizer tree) to remove code that never runs. Delete it in a commit that does nothing else. |
-| C8 (rest) | `AudioOutputPlugin::create` / `OutputPlugin::init` still return raw `AudioOutput *` / `Output *` (`return new RecorderOutput(block)`, `OssOutputPlugin.cxx:196`, `timer = new Timer(…)` in httpd/snapcast). Same class of problem, ~20 plugin sites, a separate API migration. |
+| Q6 (removal) | **Applied later, in `189b2195a`.** At the time of this pass `UnsafeCopyString`/`UnsafeCopyStringP` had no callers left, so the last `strcpy()` in `src/` was dead; it was not removed inline because `util/StringAPI.hxx` is included by nearly every translation unit: deleting two inline functions rebuilds the whole tree (both the release and the sanitizer tree) to remove code that never runs. It was therefore landed in a commit that did nothing else, exactly as planned here. The wchar twins in `util/WStringAPI.hxx` (`wcscpy`/`wcpcpy`) were left alone: they sit behind `#ifdef _UNICODE`, which is never defined in this build, so they cannot be compiled or checked here. |
+| C8 (rest) | **Applied later, in `4a0fc25f3`.** `AudioOutputPlugin::init` and `ao_plugin_init()` returned raw `AudioOutput *`, with `return new X(block)` in 26 factories and `timer = new Timer(…)` in null/fifo/httpd/snapcast. Note the wording of this item (`AudioOutputPlugin::create` / `OutputPlugin::init`) describes one API in this tree — the `AudioOutputPlugin::init` field plus the `ao_plugin_init()` wrapper; there is no separate `OutputPlugin::init`. Two findings came out of doing it: output classes inherit `AudioOutput` **privately**, so `std::unique_ptr<X>` does not convert to `std::unique_ptr<AudioOutput>` and each factory must construct the base type in one expression (`return std::unique_ptr<AudioOutput>(new X(…))`); and the raw `Timer *` had been masking a const violation — `Delay()` is `const` because `AudioOutput` says so, yet it called `timer->Reset()`, which a smart pointer no longer permits (httpd and snapcast now mark the member `mutable`). |
 
 ### Raw `new[]` the audit missed
 
@@ -121,11 +122,14 @@ entries), scratch helpers in `build/` (not part of the sources):
 ## Defects found while verifying
 
 All surfaced during the runs above and none is caused by the Stage-6 changes;
-each is pre-existing in this fork.  **V2, V3 and V4 are fixed** in the follow-up
-pass described below; V1 is a `CMakeLists.txt` change and was left open on
-purpose (the CMake port is a separate work package).
+each is pre-existing in this fork.  **V1–V4 are fixed**: V2, V3 and V4 in the
+follow-up code pass described below, V1 in `e37494530` (it is a
+`CMakeLists.txt` change, which is why it was held back from the code pass, not
+because it was forgotten).  **V5 is open**, and unlike the others it did not
+surface in a run at all — it came out of auditing the feature macros once V1 had
+shown what to look for.
 
-### V1. `shout` is compiled, linked, and impossible to configure
+### V1. `shout` is compiled, linked, and impossible to configure — **fixed**
 
 `audio_output { type "shout" … }` aborts startup with
 `Failed to configure output in line N; No such audio output plugin: shout`.
@@ -144,11 +148,24 @@ The feature macro and the registration guard do not use the same name:
   snapcast — no shout — while `nm liboutput_plugins.a` still shows one
   `shout_output_plugin` definition (compiled, never registered).
 
-One-line fix: add the missing `if(ENABLE_SHOUT) set(HAVE_SHOUT 1) endif()` to
+The fix is that missing `if(ENABLE_SHOUT) set(HAVE_SHOUT 1) endif()` in
 `src/output/CMakeLists.txt`. The same file is the place to audit the other
-guards — the encoder-side macro plumbing (`mpd_find_package`,
-`CMakeLists.txt:388-400`) uses `ENABLE_<PKG>`, the output side uses a mix of
-`HAVE_*` and `ENABLE_*_OUTPUT`, which is how this slipped through.
+guards — the macro plumbing (`mpd_find_package`, `CMakeLists.txt:389-401`)
+defines `ENABLE_<PKG>`, the output side uses a mix of `HAVE_*` and
+`ENABLE_*_OUTPUT`, which is how this slipped through.
+
+`HAVE_OSX` was the same defect and no more visible: `OSXOutputPlugin.cxx` is
+added under `if(IS_DARWIN)` while its guard macro was defined nowhere, so on
+macOS the output would have been compiled and silently absent from the list. It
+cannot be exercised here (Linux); after the change `HAVE_OSX` is still `#undef`
+in these trees, and the edit there is the same single line.
+
+**Status: fixed** in `e37494530`. Statically: `Registry.cxx.o` gained
+`U shout_output_plugin` (before: no mention at all) and the generated
+`build-full/src/output/Features.h` has `#define HAVE_SHOUT`. At run time under
+ASAN with `audio_output { type "shout" … }`: start, `mpc outputs` lists it,
+`stats` = 0, `SIGTERM` → exit 0, no sanitizer report. The same config aborted
+startup before the change. All three trees build.
 
 Related gap in the same area: `src/output/plugins/ShineOutputPlugin.cxx` is
 referenced by **no** `CMakeLists.txt` (`grep -rn ShineOutputPlugin
@@ -156,13 +173,6 @@ referenced by **no** `CMakeLists.txt` (`grep -rn ShineOutputPlugin
 uses libshine), so that file does not take part in the build at all. It was
 therefore deliberately skipped when migrating `C8` — editing it would have been
 an unverifiable change.
-
-**Status: open.** The fix belongs to `src/output/CMakeLists.txt`, i.e. to the
-CMake port rather than to this code pass.  An audit of the neighbouring guards
-found no second case among the plugins that are actually compiled here:
-`ENABLE_AO`, `HAVE_OPENAL`, `ENABLE_SNDIO`, `HAVE_OSS`, `ENABLE_TINYALSA`,
-`ENABLE_SOLARIS_OUTPUT`, `ENABLE_WINMM`, `ENABLE_WASAPI` are all off in these
-trees, so `shout` is the only genuine mismatch.
 
 ### V2. `SimpleDatabase::LoadIfNeeded()` asserts when the DB failed to load in normal mode — **fixed**
 
@@ -293,6 +303,45 @@ whole tree on any path that reaches destruction with a loaded database, and
 `Close()` → `Unload()` never leaves `root` dangling, so there is no second free.
 Verified: both runs of `build/leakprobe.sh` now exit 0 with `detect_leaks=1` and
 produce no sanitizer log (previously exit 1 with the report above).
+
+### V5. Three more guard-macro mismatches — one of them live in these trees
+
+The sentence V1 used to end with — that `shout` is the only genuine mismatch —
+was scoped to the plugins compiled in these trees, and it was too narrow.  Every
+`#cmakedefine` in every `src/**/Features.h.cmake` (58 macros) has now been
+checked for a CMake-side assignment:
+
+```bash
+for f in $(find src -name Features.h.cmake); do
+  grep -oE '^[[:space:]]*#cmakedefine[[:space:]]+[A-Za-z0-9_]+' "$f"
+done | awk '{print $2}' | sort -u | while read -r g; do
+  grep -rqE "(set|option)\([[:space:]]*$g|add_compile_definitions\(.*\b$g\b" \
+    --include=CMakeLists.txt --include=*.cmake . || echo "MISSING: $g"
+done
+```
+
+Three are never assigned (`HAVE_SHOUT`/`HAVE_OSX` now are, and drop out of the
+report):
+
+| Guard macro | Option that should drive it | Verified state |
+|-------------|-----------------------------|----------------|
+| `ENABLE_LIBMIKMOD` | `option(ENABLE_MIKMOD …)` — `CMakeLists.txt:97` | **Live in `build-full/` and `build-asan/` as they stand** (`ENABLE_MIKMOD:BOOL=ON`). `mpd_find_package(MIKMOD libmikmod)` (`CMakeLists.txt:457`) succeeds, `MikmodDecoderPlugin.cxx` compiles and *defines* `mikmod_decoder_plugin` (`nm …/decoder_plugins.dir/MikmodDecoderPlugin.cxx.o` → `D mikmod_decoder_plugin`), but `build-full/src/decoder/Features.h:15` is `/* #undef ENABLE_LIBMIKMOD */` — the macro name carries `LIB`, and nothing sets it — so `DecoderList.cxx:82` drops the table entry and `nm -C build-full/src/mpd \| grep -c mikmod` is **0**, while the same binary does reference `modplug_decoder_plugin`. `flake.nix:208` passes `-DENABLE_MIKMOD=ON`, so the nix package build carries it too. Same one-line shape as V1, on the decoder side |
+| `ENABLE_BZ2` | `option(ENABLE_BZIP2 …)` — `CMakeLists.txt:80` | `archive/ArchiveList.cxx:20` guards the table entry with a name nothing sets, so with the option ON `Bzip2ArchivePlugin.cxx` would compile and link (`archive/plugins/CMakeLists.txt:8-10,19-21`) and still be unregistered. Not a one-liner: there is no detection behind the option at all — `bz2` is a bare link name, no `mpd_find_package(BZIP2 …)` call exists, and `bzlib.h` is absent from the dev shell (`gcc -E -include bzlib.h` fails), so the option cannot be turned on here to observe it |
+| `HAVE_TREMOR` | `option(ENABLE_TREMOR …)` — `CMakeLists.txt:106` | Never defined, so `VorbisDecoderPlugin.cxx` and `lib/xiph/VorbisComments.cxx` always take the libvorbis branch. `ENABLE_TREMOR=ON` would additionally link `${VORBISIDEC_LIBRARIES}` (`lib/xiph/CMakeLists.txt:46`) — a variable occurring exactly once in the tree and never populated. No tremor in `flake.nix`, so this one is recorded, not reproduced |
+
+What the audit deliberately does *not* report: `HAVE_NLOHMANN_JSON` and
+`HAVE_RESID_BUILDER` are assigned through `add_compile_definitions`
+(`CMakeLists.txt:607`, `src/lib/nlohmann_json/CMakeLists.txt:4`,
+`src/decoder/plugins/CMakeLists.txt:137`) rather than `set()`, which is why the
+pattern above accepts that form — a narrower grep calls them missing. For
+`HAVE_NLOHMANN_JSON` the `#cmakedefine` in `config.h.cmake:57` does still
+expand to `#undef`, because `add_compile_definitions` populates the compiler
+command line and not the CMake variable; the macro reaches the compiler either
+way, so it is not a defect.
+
+None of the three is fixed here: they are `CMakeLists.txt` changes (a separate
+work package), and `mikmod` additionally needs a decoder-side runtime check that
+this pass has not been asked to make.
 
 ### Things investigated and deliberately left alone
 
@@ -457,6 +506,32 @@ All 16 encoder plugin `init` functions return raw `new`-allocated pointers. Call
 registered in no `CMakeLists.txt` and does not take part in the build (see
 «V1» above).
 
+**Output half done in `4a0fc25f3`.** The same pattern on the output side:
+`AudioOutputPlugin::init` and `ao_plugin_init()` returned a bare `AudioOutput *`
+with 26 factories doing `return new X(…)`, and four plugins (null, fifo, httpd,
+snapcast) hand-rolled `timer = new Timer(…)` / `delete timer`. The boundary is
+`std::unique_ptr<AudioOutput>` now — `output/OutputPlugin.hxx:41,62`. Two
+findings shaped how the migration had to be written:
+
+- The output classes inherit `AudioOutput` **privately** (`class NullOutput
+  final : AudioOutput`), so `std::unique_ptr<X>` is *not* convertible to
+  `std::unique_ptr<AudioOutput>`: the conversion exists only inside the single
+  expression that also performs `X* → AudioOutput*`. Each factory therefore
+  builds the base type directly — `std::move` of a derived `unique_ptr` fails
+  with `could not convert «p» from «unique_ptr<D>» to «unique_ptr<Base>»`.
+- The raw `Timer *` had been hiding a const violation. `Delay()` is `const`
+  because `AudioOutput` declares it that way, yet it called `timer->Reset()` —
+  legal through a raw pointer, rejected as `passing 'const Timer' as 'this'
+  argument discards qualifiers` through a smart one. httpd and snapcast now mark
+  the member `mutable` (with a comment saying why); null and fifo do the same
+  work from their non-const branch.
+
+That commit is compiled in 11 of the 26 plugins — the ones enabled in these
+trees. `oss`, `openal` and `sndio` were additionally syntax-checked against the
+store headers; `ao`, `tinyalsa`, `osx`, `solaris`, `winmm`, `wasapi` and `sles`
+cannot be built here at all (no libao, tinyalsa, CoreAudio, Windows or Android
+SDK in the dev shell) and were verified by reading only.
+
 ---
 
 ## Performance Issues
@@ -605,12 +680,22 @@ switch (sscanf(u.release, "%u.%u.%u", &major, &minor, &patch)) {
 ```
 Uses `sscanf` on Linux version string. While functional, `std::from_chars` or C++ parsing would be more rigorous.
 
-### Q6. `StringAPI.hxx:100` — `strcpy` Wrapper
+### Q6. `StringAPI.hxx:100` — `strcpy` Wrapper — **fixed**
 
 ```cpp
 strcpy(dest, src);
 ```
 Wraps raw `strcpy` without size checking. Only used internally by `StringCopy`, but the risk of buffer overflow exists at every call site.
+
+Re-checked while fixing: the framing above is too alarming. `UnsafeCopyString`
+had **no** callers left anywhere in the tree once the code moved to
+`std::string`/`AllocatedString` — only `UnsafeCopyStringP` called it, on the
+Windows branch, and nothing called those two. So it was dead code, not a live
+overflow hazard. Both were deleted in `189b2195a`, which changed nothing else
+(the point of holding them back), and `grep -rn strcpy src/` is now empty. The
+`wchar_t` twins in `util/WStringAPI.hxx` are still there behind `#ifdef
+_UNICODE`, which this build never defines and which can only be checked under
+MSVC.
 
 ### Q7. Global Static Caches in `FfmpegDecoderPlugin`
 
@@ -662,7 +747,9 @@ Maintains iterators across function calls (stored as member). This is fragile �
 > per-item size cap in the remote tag cache, a concrete reason to want
 > thread-local state) rather than a mechanical sweep. Priority 3: C8/Q4 done in
 > `a2b996c9d`, Q1/Q3/Q5 in `2b4549214`, Q7 in `204812abe`; Q6 turned out to be
-> dead code; Q10/Q11 open. The effort column below is the original estimate and
+> dead code and was deleted in `189b2195a`; the output half of C8 — 26 plugin
+> factories and four hand-rolled `Timer` members — landed in `4a0fc25f3`. That
+> leaves Q10/Q11 open. The effort column below is the original estimate and
 > was not revisited — per-item state and the evidence for it live in
 > «Current Status» at the top of this file.
 

@@ -61,11 +61,15 @@
 - ✅ Code Quality (Priority 3): C8/Q4 — API энкодеров возвращает
   `std::unique_ptr<PreparedEncoder>`, `PreparedEncoder::Open()` →
   `std::unique_ptr<Encoder>` (`a2b996c9d`); Q1 (C-casts), Q3 (`#include
-  <string.h>`: 103 файла → 2), Q5 (`sscanf`), P7 (`sprintf`) — `2b4549214`
+  <string.h>`: 103 файла → 2), Q5 (`sscanf`), P7 (`sprintf`) — `2b4549214`;
+  вторая половина C8 — `AudioOutputPlugin::init` / `ao_plugin_init()` отдают
+  `std::unique_ptr<AudioOutput>`, 26 фабрик вывода плюс четыре таймера на
+  `std::optional` (`4a0fc25f3`); Q6 — мёртвая `strcpy`-обёртка
+  `UnsafeCopyString` удалена (`189b2195a`)
 - ⬜ Открыто: P5 (один мьютекс в `EventLoop`), P6 (нет лимита на размер
-  элемента в `RemoteTagCache`), P12 (`thread_local`), Q6 (мёртвый
-  `UnsafeCopyString`), Q10 (контракты потокобезопасности в комментариях),
-  Q11 (итераторы через вызовы в `CompositeStorage`)
+  элемента в `RemoteTagCache`), P12 (`thread_local`), Q10 (контракты
+  потокобезопасности в комментариях), Q11 (итераторы через вызовы в
+  `CompositeStorage`)
 - Статус каждого пункта аудита по файлам и строкам — в таблице
   «Current Status» отчёта STAGE6-REPORT.md
 - ✅ Проверка финального состояния: `build/` (166 целей), `build-full/`
@@ -78,24 +82,37 @@
   teardown» оказались меркой, снятой с живого остатка прошлого прогона —
   `pgrep` перечисляет по возрастанию pid, а PID 1 здесь зомби не подбирает)
 - 🐞 Проверка нашла четыре дефекта этого форка (подробно в STAGE6-REPORT.md,
-  раздел «Defects found while verifying»). Открыт один: **V1** — `shout`
-  собирается и линкуется, но не регистрируется (`ENABLE_SHOUT` против
+  раздел «Defects found while verifying»); все исправлены. **V1** — `shout`
+  собирался и линковался, но не регистрировался (`ENABLE_SHOUT` против
   guard-макроса `HAVE_SHOUT`, которого `src/output/CMakeLists.txt` не задаёт),
-  любая конфигурация с `type "shout"` обрывает запуск; это правка CMake, а её в
-  этом прогоне не трогаем. Исправлены три, все в `SimpleDatabase`: **V2** —
+  любая конфигурация с `type "shout"` обрывала запуск — `e37494530`, там же
+  `HAVE_OSX` (тот же дефект на macOS). Три в `SimpleDatabase`: **V2** —
   `assert(false)` в `LoadIfNeeded()` на «не low_memory и БД не загрузилась»
   (debug-сборка не стартовала вообще); **V3** — там же в `low_memory`
   неустранимое состояние после испорченного файла БД (каждая команда кидала
   `Database corrupted`); **V4** — 160 байт утечки на объект БД при завершении
   (`Unload()` пересоздаёт `root`, освобождать его стало некому)
+- 🐞 **V5** — аудит всех 58 guard-макросов (`#cmakedefine` во всех
+  `src/**/Features.h.cmake`) нашёл ещё три незакрытых рассогласования того же
+  класса, что V1. Живой: `ENABLE_MIKMOD` против `ENABLE_LIBMIKMOD` — в
+  `build-full/` и `build-asan/` стоит `ENABLE_MIKMOD=ON`, `MikmodDecoderPlugin.cxx`
+  собирается и определяет `mikmod_decoder_plugin`, а в `DecoderList` запись
+  сторожится макросом с `LIB` в имени, которого никто не задаёт, — в
+  `build-full/src/mpd` символ `mikmod_decoder_plugin` не встречается вообще (при
+  присутствующем `modplug_decoder_plugin`). Ещё два — `ENABLE_BZIP2` против
+  `ENABLE_BZ2` (там же отсутствует и само обнаружение: `bz2` линкуется голым
+  именем, `bzlib.h` в dev shell нет) и `HAVE_TREMOR` (`ENABLE_TREMOR` не
+  подвязан ни к чему, `${VORBISIDEC_LIBRARIES}` не заполняется нигде). Правки
+  CMake — в этом прогоне не делались
 
 ---
 **Прогресс:** Этапы 1, 2 и 4 завершены полностью. Этап 3 завершён для `src/`:
 обвязка (`test/`, `test/fuzzer/`, `systemd/`, `win32/`, `android/`) не
 перенесена, см. пункты ⬜ выше. Этап 5 закрыт, кроме ресурса exe (5.3.7).
 Этап 6 закрыт: критическое (C1–C7), Priority 2 целиком разобрана (P1/P2/P8/P10/P11
-исправлены, P3/P4/P9 отклонены по мотивам из отчёта), Priority 3 — C8/Q4, Q1, Q3,
-Q5, Q7 сделаны; открыты P5, P6, P12, Q6, Q10, Q11 (см. «Still open» в отчёте).
+исправлены, P3/P4/P9 отклонены по мотивам из отчёта), Priority 3 — C8 в обеих
+половинах (энкодеры `a2b996c9d`, вывод `4a0fc25f3`), Q1, Q3, Q5, Q6, Q7 сделаны;
+открыты P5, P6, P12, Q10, Q11 (см. «Still open» в отчёте).
 Проект собирается cmake+ninja на Linux с поддержкой
 Windows (юникодный вывод, имена тредов, GitHub CI); юнит-тесты в сборку не
 включены и не выполняются, Linux-сборка в CI отсутствует (единственный
@@ -208,16 +225,38 @@ file-backed + 2.6 МиБ куча.
     блок в 2 МиБ от `munmap`
 - ⬜ **Вытеснение при `KILL`/`FINISH`/`CLOSE`** — `ScheduleQueueEviction()`
     не вызывается из `src/client/Read.cxx` на этих исходах команды
-- ⬜ **`AudioOutputPlugin::create` / `OutputPlugin::init`** — отдают сырые
-    `AudioOutput *` / `Output *`; на стороне энкодеров такое уже исправлено
-    (`a2b996c9d`), здесь это ~20 мест в плагинах и отдельная миграция API
-- 🐞 **V1: вернуть `shout`** — одна строка в `src/output/CMakeLists.txt`:
+- ✅ ~~**`AudioOutputPlugin::create` / `OutputPlugin::init`** — отдают сырые
+    `AudioOutput *` / `Output *`~~ — сделано в `4a0fc25f3`: поле
+    `AudioOutputPlugin::init` и обёртка `ao_plugin_init()` отдают
+    `std::unique_ptr<AudioOutput>`, 26 фабрик переведены, четыре таймера
+    (null/fifo/httpd/snapcast) с ручного `new`/`delete` на `std::optional`.
+    Формулировка пункта описывает один API: отдельного `OutputPlugin::init` в
+    этом дереве нет. Наследование от `AudioOutput` закрытое, поэтому
+    `std::unique_ptr<X>` в `std::unique_ptr<AudioOutput>` не конвертируется и
+    каждая фабрика строит базовый тип сама. В сборку этого форка входят 11
+    плагинов вывода из 26 — остальные проверялись `-fsyntax-only` (oss, openal,
+    sndio) или чтением (ao, tinyalsa, osx, solaris, winmm, wasapi, sles)
+- ✅ ~~**V1: вернуть `shout`** — одна строка в `src/output/CMakeLists.txt`:
     `if(ENABLE_SHOUT) set(HAVE_SHOUT 1) endif()`; сейчас плагин собирается и
     линкуется, но не попадает в `audio_output_plugins[]`, и конфигурация с
-    `type "shout"` обрывает запуск («No such audio output plugin: shout»).
-    Заодно сверить остальные guard-макросы этого файла — часть называется
-    `ENABLE_*`, часть `HAVE_*`, и `output/plugins/ShineOutputPlugin.cxx` не
-    помянут ни в одном `CMakeLists.txt` (в сборке не участвует)
+    `type "shout"` обрывает запуск («No such audio output plugin: shout»)~~ —
+    исправлено в `e37494530`, там же `HAVE_OSX` (та же одна строка; на Linux не
+    проверяется — `IS_DARWIN` ложен). Остался `output/plugins/ShineOutputPlugin.cxx`:
+    он по-прежнему не помянут ни в одном `CMakeLists.txt` и в сборке не участвует
+- ⬜ **V5: три незакрытых guard-макроса** (тот же класс, что V1; аудит всех 58
+    `#cmakedefine` во всех `src/**/Features.h.cmake`): `ENABLE_MIKMOD` против
+    guard-макроса `ENABLE_LIBMIKMOD` — **живой**, в `build-full/` и `build-asan/`
+    стоит `ENABLE_MIKMOD=ON`, библиотека найдена (`mpd_find_package(MIKMOD
+    libmikmod)`, `CMakeLists.txt:457`), `MikmodDecoderPlugin.cxx` собирается,
+    а в реестр декодеров запись не попадает (`nm -C build-full/src/mpd |
+    grep -c mikmod` = 0, `modplug_decoder_plugin` при этом присутствует);
+    `nix build` тоже включает mikmod (`flake.nix:208`). Лечится той же одной
+    строкой и проверяется здесь же. `ENABLE_BZIP2` против `ENABLE_BZ2` — правка
+    не одна строка: обнаружения зависимости нет вовсе (`bz2` линкуется голым
+    именем, `bzlib.h` в dev shell отсутствует). `HAVE_TREMOR` — `ENABLE_TREMOR`
+    ни к чему не подвязан, `${VORBISIDEC_LIBRARIES}` (`lib/xiph/CMakeLists.txt:46`)
+    не заполняется нигде, tremor нет в `flake.nix` — не проверяемо, а не
+    «сломано»: зафиксировано как есть
 - ✅ ~~**V2: `SimpleDatabase::LoadIfNeeded()`** — `assert(false)` на «не
     low_memory и загрузка в `Open()` не удалась»~~ — исправлено в `ea88125c7`:
     `loaded = true` в `catch` внутри `Open()` (дерево там и правда корректное
