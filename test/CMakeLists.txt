@@ -383,6 +383,39 @@ target_link_libraries(test-db PRIVATE
 )
 add_test(NAME test-db COMMAND test-db)
 
+# ---- encoder: Ogg-страницы через маленький буфер чтения ----
+#
+# Meson-эталон (test/meson.build до 174a842fc:672-687) регистрировал
+# TestOggEncoder внутри двух вложенных условий: кодировщик вообще собран +
+# libogg найден, а отсутствие самого Opus-энкодера отстреливал рантаймовым
+# GTEST_SKIP().  В doctest 2.5.3 пропуска нет, поэтому решено гейтить совсем:
+# бинарник появляется только когда Opus в него войдёт, а REQUIRE(plugin)
+# ловит случай, когда гейт и список плагинов разошлись.
+#
+# Первое условие повторяет src/encoder/CMakeLists.txt:2-15: без кодирующего
+# output (httpd/recorder/shout, либо snapcast ради wave) тот файл выходит
+# досрочно и encoder_glue — INTERFACE-цель без EncoderList.cxx, то есть
+# encoder_plugin_get() не определена.  NEED_ENCODER/NEED_WAVE_ENCODER —
+# обычные переменные той директории и в test/ не видны, поэтому перечислены
+# те же самые опции; если список в src/encoder/CMakeLists.txt поедет, этот
+# поедет за ним.
+if((ENABLE_HTTPD OR ENABLE_RECORDER OR ENABLE_SHOUT OR ENABLE_SNAPCAST)
+   AND ENABLE_OPUS AND OPUS_FOUND AND OGG_FOUND)
+  add_executable(test-encoder doctest_main.cxx
+    encoder/TestOggEncoder.cxx
+  )
+  # encoder_glue закрывает всю кодировочную часть: он публично тянет
+  # encoder_plugins (src/encoder/CMakeLists.txt:45), а те — config/tag/
+  # pcm_basic/log (src/encoder/plugins/CMakeLists.txt:40, см. 95be5a03b) и
+  # ogg (:48).  config и tag названы и здесь, файлу тестирования они нужны
+  # напрямую (ConfigBlock, Tag/TagBuilder).
+  target_link_libraries(test-encoder PRIVATE
+    encoder_glue config tag
+    doctest::doctest trompeloeil::trompeloeil
+  )
+  add_test(NAME test-encoder COMMAND test-encoder)
+endif()
+
 # ---- decoder: декодер через подменённый DecoderClient ----
 #
 # Мезон-эталон (test/decoder/meson.build до 174a842fc) собирал один бинарник
