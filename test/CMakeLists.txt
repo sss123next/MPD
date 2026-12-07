@@ -397,6 +397,33 @@ if(ENABLE_SQLITE AND SQLITE_FOUND)
 endif()
 add_test(NAME test-sticker COMMAND test-sticker)
 
+# ---- storage: виртуальное дерево монтирований ----
+#
+# Мезон-эталон этого не собирал вовсе.  CompositeStorage — опора команд
+# "mount"/"unmount"/"listmounts" (src/command/StorageCommands.cxx) и всего,
+# что открывает путь внутри музыки (src/db/update/Service.cxx), а тестов у
+# него не было ни в какой конфигурации.
+#
+# Гейт не нужен: область собирается целиком и без опциональных зависимостей
+# (src/storage/CMakeLists.txt, а из плагинов один LocalStorage —
+# src/storage/plugins/CMakeLists.txt:2-4), и сами кейсы не трогают ни
+# файловую систему, ни сеть: все хранилища подставные, они лишь сообщают,
+# что их попросили сделать.  Пара кейсов в конце про реестр плагинов
+# (src/storage/Registry.cxx), которым тоже не нужна конфигурация; там
+# проверяются только те имена и префиксы, что есть в любой сборке.
+add_executable(test-storage doctest_main.cxx
+  storage/TestCompositeStorage.cxx
+)
+# storage_glue несёт storage_api и storage_plugins (LocalStorage), а через
+# них input_glue; вход отдельной строкой нужен input_api — в нём
+# InputStream.cxx, деструктор которого требует unique_ptr<InputStream>,
+# возвращаемый Storage::OpenFile().
+target_link_libraries(test-storage PRIVATE
+  storage_glue storage_api input_api
+  doctest::doctest trompeloeil::trompeloeil
+)
+add_test(NAME test-storage COMMAND test-storage)
+
 # ---- db: разбор и запись сохранённой simple-БД ----
 #
 # Ветка записи (db_save_internal → directory_save → song_save/tag_save)
