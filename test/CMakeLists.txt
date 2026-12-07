@@ -369,6 +369,17 @@ add_executable(test-decoder doctest_main.cxx
   decoder/DecoderUtil.cxx
   decoder/TestPcmDecoder.cxx
 )
+# Вторая половинка эталонного TestDecoderPlugins: meson добавлял
+# FfmpegFixture.cxx + TestFfmpegDecoder.cxx в тот же бинарник при
+# ffmpeg_dep.found() — здесь то же условие, но проверенное по-нашему
+# (опция И факт нахождения).  Без них бинарник всё равно не пустой: PCM-часть
+# собирается всегда, поэтому отдельный add_test для ffmpeg не нужен.
+if(ENABLE_FFMPEG AND FFMPEG_FOUND)
+  target_sources(test-decoder PRIVATE
+    decoder/FfmpegFixture.cxx
+    decoder/TestFfmpegDecoder.cxx
+  )
+endif()
 target_link_libraries(test-decoder PRIVATE
   decoder_glue input_glue archive_glue log
   doctest::doctest trompeloeil::trompeloeil
