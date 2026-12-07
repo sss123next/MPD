@@ -11,12 +11,13 @@ is one executable per area, and the sources of an area are selected by the
 same feature flags which guard the library itself, so an executable never
 claims to cover code which this configuration did not build.
 
-A configuration with every optional dependency switched off registers 21
-suites: ``test-argparser``, ``test-co``, ``test-config``, ``test-db``,
-``test-decoder``, ``test-fs``, ``test-icy``, ``test-input``, ``test-io``,
-``test-net``, ``test-pcm``, ``test-playlist``, ``test-playlist-plugins``,
-``test-queue``, ``test-song``, ``test-sticker``, ``test-storage``,
-``test-tag``, ``test-time``, ``test-uri`` and ``test-util``.  Five more are
+A configuration with every optional dependency switched off registers 23
+suites: ``test-argparser``, ``test-buffer``, ``test-co``, ``test-config``,
+``test-db``, ``test-decoder``, ``test-filter``, ``test-fs``, ``test-icy``,
+``test-input``, ``test-io``, ``test-net``, ``test-pcm``, ``test-playlist``,
+``test-playlist-plugins``, ``test-queue``, ``test-song``, ``test-sticker``,
+``test-storage``, ``test-tag``, ``test-time``, ``test-uri`` and
+``test-util``.  Five more are
 written in ``test/CMakeLists.txt`` but stay unregistered until their
 dependency is built: ``test-icu`` and ``test-sqlite`` need ICU and SQLite,
 ``test-encoder`` needs Opus, ``test-archive`` needs libbz2, and
@@ -49,9 +50,9 @@ Counting suites
    grep -c '^[[:space:]]*add_test(NAME' test/CMakeLists.txt
 
 The anchor is not decoration.  Without it the count includes the comment
-lines of that very file which quote the pattern (measured: 28 against 26
+lines of that very file which quote the pattern (measured: 34 against 28
 calls); anchored to the first column it loses the calls which sit inside
-``if()`` blocks (measured: 20 of the same 26).  Counting source files instead
+``if()`` blocks (measured: 22 of the same 28).  Counting source files instead
 of ``add_test`` calls would be worse still: files which the current
 configuration excludes would be counted as covered.
 
@@ -62,12 +63,12 @@ really registers is::
 
    ctest --test-dir build -N
 
-Measured across the configurations this tree is checked in: 21 with no
-optional dependencies, 23 with ``-DENABLE_ICU=ON -DENABLE_SQLITE=ON``, 22
-with ``-DENABLE_OPUS=ON`` (the encoder suite, which needs Opus) and 22 with
+Measured across the configurations this tree is checked in: 23 with no
+optional dependencies, 25 with ``-DENABLE_ICU=ON -DENABLE_SQLITE=ON``, 24
+with ``-DENABLE_OPUS=ON`` (the encoder suite, which needs Opus) and 24 with
 ``-DENABLE_BZIP2=ON`` (the archive suite, which needs libbz2).  A flag need
 not add a suite to change what is covered: ``-DENABLE_FFMPEG=ON`` registers
-the same 21, because its cases join the sources of the existing
+the same 23, because its cases join the sources of the existing
 ``test-decoder`` rather than forming a suite of their own.
 
 The case count of a *registered* suite moves with the flags too, because the
