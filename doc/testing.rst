@@ -16,11 +16,12 @@ suites: ``test-argparser``, ``test-co``, ``test-config``, ``test-db``,
 ``test-decoder``, ``test-fs``, ``test-icy``, ``test-input``, ``test-io``,
 ``test-net``, ``test-pcm``, ``test-playlist``, ``test-playlist-plugins``,
 ``test-queue``, ``test-song``, ``test-tag``, ``test-time``, ``test-uri`` and
-``test-util``.  Four more are written in ``test/CMakeLists.txt`` but stay
+``test-util``.  Five more are written in ``test/CMakeLists.txt`` but stay
 unregistered until their dependency is built: ``test-icu`` and
-``test-sqlite`` need ICU and SQLite, ``test-encoder`` needs Opus, and
-``test-live`` appears only when ``MPD_TEST_MPD`` was already set when
-:program:`cmake` ran (see `Live suites`_).
+``test-sqlite`` need ICU and SQLite, ``test-encoder`` needs Opus,
+``test-archive`` needs libbz2, and ``test-live`` appears only when
+``MPD_TEST_MPD`` was already set when :program:`cmake` ran (see `Live
+suites`_).
 
 ``test/`` is configured only with ``-DBUILD_TESTING=ON``; without that option
 the directory is absent from the build system entirely.
@@ -48,9 +49,9 @@ Counting suites
    grep -c '^[[:space:]]*add_test(NAME' test/CMakeLists.txt
 
 The anchor is not decoration.  Without it the count includes the comment
-lines of that very file which quote the pattern (measured: 25 against 23
+lines of that very file which quote the pattern (measured: 26 against 24
 calls); anchored to the first column it loses the calls which sit inside
-``if()`` blocks (measured: 18 of the same 23).  Counting source files instead
+``if()`` blocks (measured: 18 of the same 24).  Counting source files instead
 of ``add_test`` calls would be worse still: files which the current
 configuration excludes would be counted as covered.
 
@@ -143,6 +144,11 @@ produces a wrong verdict:
   archive which needs it: ``undefined reference`` in the test, while the
   ``mpd`` executable links fine because it wraps its libraries in
   ``--start-group``.
+* A cycle between two of our own archives is declared rather than patched:
+  naming the edge in both ``target_link_libraries`` lines (``archive_glue``
+  and ``input_glue`` name each other) lets CMake emit the link group itself.
+  Hand-writing ``-Wl,--start-group`` into a test target would link too, and
+  would be the wrong fix -- it hides the cycle instead of stating it.
 * Two ``const char *`` are compared **by address** unless
   ``DOCTEST_CONFIG_TREAT_CHAR_STAR_AS_STRING`` is defined.  Compare
   ``std::string`` or ``std::string_view`` values.
