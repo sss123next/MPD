@@ -7,11 +7,20 @@ Introduction
 The test suite uses `doctest <https://github.com/doctest/doctest>`__ for
 assertions and trompeloeil for mocks, both taken from the build environment
 rather than vendored into the tree.  Like the Meson suite it replaced, there
-is one executable per area (``test-net``, ``test-uri``, ``test-util``,
-``test-time``, ``test-config``, ``test-input``, ``test-icy``, ``test-live``),
-and the sources of an area are selected by the same feature flags which guard
-the library itself, so an executable never claims to cover code which this
-configuration did not build.
+is one executable per area, and the sources of an area are selected by the
+same feature flags which guard the library itself, so an executable never
+claims to cover code which this configuration did not build.
+
+A configuration with every optional dependency switched off registers 19
+suites: ``test-argparser``, ``test-co``, ``test-config``, ``test-db``,
+``test-decoder``, ``test-fs``, ``test-icy``, ``test-input``, ``test-io``,
+``test-net``, ``test-pcm``, ``test-playlist``, ``test-playlist-plugins``,
+``test-queue``, ``test-song``, ``test-tag``, ``test-time``, ``test-uri`` and
+``test-util``.  Four more are written in ``test/CMakeLists.txt`` but stay
+unregistered until their dependency is built: ``test-icu`` and
+``test-sqlite`` need ICU and SQLite, ``test-encoder`` needs Opus, and
+``test-live`` appears only when ``MPD_TEST_MPD`` was already set when
+:program:`cmake` ran (see `Live suites`_).
 
 ``test/`` is configured only with ``-DBUILD_TESTING=ON``; without that option
 the directory is absent from the build system entirely.
@@ -39,17 +48,29 @@ Counting suites
    grep -c '^[[:space:]]*add_test(NAME' test/CMakeLists.txt
 
 The anchor is not decoration.  Without it the count includes the comment
-lines of that very file which quote the pattern (measured: 8 instead of 6);
-anchored to the first column it loses the one call which sits inside an
-``if()`` block (measured: 4).  Counting source files instead of ``add_test``
-calls would be worse still: files which the current configuration excludes
-would be counted as covered.
+lines of that very file which quote the pattern (measured: 25 against 23
+calls); anchored to the first column it loses the calls which sit inside
+``if()`` blocks (measured: 18 of the same 23).  Counting source files instead
+of ``add_test`` calls would be worse still: files which the current
+configuration excludes would be counted as covered.
 
-The number of *registered* tests can be lower, because a suite whose cases
-all skip itself is not registered (see `Live suites`_).  What the current
-configuration really registers is::
+The number of *registered* tests is always lower, because a suite whose
+dependency was not configured is not registered at all, and neither is one
+whose cases all skip (see `Live suites`_).  What the current configuration
+really registers is::
 
    ctest --test-dir build -N
+
+Measured across the configurations this tree is checked in: 19 with no
+optional dependencies, 21 with ``-DENABLE_ICU=ON -DENABLE_SQLITE=ON``, 20
+with ``-DENABLE_OPUS=ON`` (the encoder suite, which needs Opus).
+
+The case count of a *registered* suite moves with the flags too, because the
+sources inside a suite are gated the same way.  Measured: ``test-decoder``
+reports 2 cases and 16 assertions in a default configuration and 6 cases and
+52 assertions with ``-DENABLE_FFMPEG=ON``.  An expectation of the form "suite
+X has N cases" is meaningful only together with the configuration it was
+measured in.
 
 Running one suite or one case
 *****************************
@@ -63,9 +84,9 @@ Both mistakes below exit with status 0, so read the summary line of the run
 rather than trusting its exit code:
 
 * ``-tc name``, a space where the ``=`` belongs, is not a filter at all,
-  and the whole executable runs (measured: 21 cases run where one was
+  and the whole executable runs (measured: 30 cases run where one was
   intended);
-* ``-tc=typo`` selects nothing: the report says ``0 passed | 21 skipped`` and
+* ``-tc=typo`` selects nothing: the report says ``0 passed | 30 skipped`` and
   the exit code stays 0.
 
 Live suites
