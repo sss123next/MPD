@@ -352,6 +352,51 @@ if(ENABLE_SQLITE AND SQLITE_FOUND)
   add_test(NAME test-sqlite COMMAND test-sqlite)
 endif()
 
+# ---- sticker: whitelist тегов и разбор sticker-фильтров ----
+#
+# Мезон-эталон этого не собирал вовсе.  Продакшн-исходники области лежат в
+# MPD_SOURCES (src/CMakeLists.txt:149-157) и попадают только в исполняемый mpd
+# (ibid.:290,292), ни в одну статическую библиотеку — поэтому AllowedTags.cxx и
+# TagSticker.cxx компилируются в цель теста напрямую, по той же причине, по
+# которой так же сделан test-db.
+#
+# Гейт нужен только второй половине.  AllowedTags.cxx зависит исключительно на
+# заголовки (tag/Mask.hxx — все методы inline), а TagSticker.cxx:5 тянет
+# sticker/Database.hxx, который включает <sqlite3.h>
+# (src/sticker/Database.hxx:9) — то есть ровно то условие, при котором
+# продакшен вообще собирает эти файлы (src/CMakeLists.txt:149).  Делить область
+# на две цели не стали: иначе проверка «stickertypes»-поверхности пропала бы из
+# конфигурации без SQLite, где она дешевле всего и запускается чаще.  Список
+# растёт list(APPEND), как в test-net выше.
+set(MPD_TEST_STICKER_SOURCES
+  sticker/TestAllowedTags.cxx
+  ../src/sticker/AllowedTags.cxx
+)
+if(ENABLE_SQLITE AND SQLITE_FOUND)
+  list(APPEND MPD_TEST_STICKER_SOURCES
+    sticker/TestTagSticker.cxx
+    ../src/sticker/TagSticker.cxx
+  )
+endif()
+
+add_executable(test-sticker doctest_main.cxx ${MPD_TEST_STICKER_SOURCES})
+# MakeTag.hxx лежит в корне test/ и подключается по имени — см. такую же
+# строку у test-song ниже.
+target_include_directories(test-sticker PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+# song тянет time (ParseTimeStamp в src/song/Filter.cxx:110 зовёт
+# ParseISO8601, а ToExpression у modified-since/added-since — FormatISO8601),
+# tag — icu.  Те же две зависимости и по той же причине добавлены к test-db.
+target_link_libraries(test-sticker PRIVATE
+  song tag db_api icu time util fmt::fmt
+  doctest::doctest trompeloeil::trompeloeil
+)
+if(ENABLE_SQLITE AND SQLITE_FOUND)
+  # цель sqlite нужна путём к <sqlite3.h>; в конфигурации без SQLite её нет
+  # (src/lib/sqlite/CMakeLists.txt:1 смотрит только на ENABLE_SQLITE)
+  target_link_libraries(test-sticker PRIVATE sqlite)
+endif()
+add_test(NAME test-sticker COMMAND test-sticker)
+
 # ---- db: разбор и запись сохранённой simple-БД ----
 #
 # Ветка записи (db_save_internal → directory_save → song_save/tag_save)
