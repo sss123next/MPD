@@ -437,14 +437,6 @@ file-backed + 2.6 МиБ куча.
     `DetachedSong`, а не заготовка, иначе тест проверял бы собственные моки
 - Дыры сборки, вскрытые переносом тестов.  Предсуществующие — тесты их только
   обнаружили:
-  * `test-playlist-plugins` не линкуется при `-DENABLE_OPUS=ON`:
-    `undefined reference to vtable for InputStreamReader` из
-    `OpusDecoderPlugin.cxx.o`.  `Reader.cxx` живёт в `input_glue`, а
-    `decoder_plugins` не объявляет её своими публичными зависимостями, и в
-    строке линковки `libinput_glue.a` стоит левее `libdecoder_plugins.a`.
-    Воспроизведено на чистом дереве (правка спрятана через `git stash`); при
-    Opus-декодере, выключенном по умолчанию, файл не компилируется, поэтому
-    обычный конфиг дыру не видит
   * `config.h.cmake:42` (`#cmakedefine HAVE_LIBAVUTIL`) мертва: переменную
     нигде не `set`, и в конфигурации с ffmpeg `config.h` отвечает
     `/* #undef HAVE_LIBAVUTIL */` (замерено в `/tmp/mpdff`).  Код

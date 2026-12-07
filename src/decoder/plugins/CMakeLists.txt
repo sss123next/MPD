@@ -145,8 +145,18 @@ endif()
 add_library(decoder_plugins STATIC ${DECODER_PLUGIN_SOURCES})
 target_include_directories(decoder_plugins PUBLIC ${INC_BASE} ${INC_BUILD})
 target_include_directories(decoder_plugins SYSTEM PUBLIC ${OPUS_INCLUDE_DIRS})
+# input_glue is a real dependency, not decoration: OpusDecoderPlugin.cxx:484 and
+# VorbisDecoderPlugin.cxx:373 construct InputStreamReader, whose vtable is
+# emitted into libinput_glue.a from src/input/CMakeLists.txt:39.  The meson
+# reference never named it because meson resolves the whole closure inside a
+# link group; CMake emits a static library's PUBLIC deps after the archive
+# itself, so a consumer that names input_glue itself (the playlist-plugins test
+# does) gets it placed to the left of the archive which needs it and links with
+# "undefined reference to vtable for InputStreamReader".  src/mpd never noticed
+# because its libraries are wrapped in --start-group.
 target_link_libraries(decoder_plugins PUBLIC
   ${DECODER_PLUGIN_DEPS}
+  input_glue
   log
   decoder_api
   pcm
