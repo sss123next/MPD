@@ -37,7 +37,16 @@ endif()
 
 add_library(encoder_plugins STATIC ${ENCODER_PLUGIN_SOURCES})
 target_include_directories(encoder_plugins PUBLIC ${INC_BASE} ${INC_BUILD})
+# config and tag are real dependencies, not decoration: every plugin reads its
+# settings through ConfigBlock::GetBlockValue() and names its comments through
+# tag_item_names.  The meson reference listed config_dep and tag_dep here too;
+# without them src/mpd still linked only because libconfig.a and libtag.a
+# happen to appear again further to the right, while a consumer that names
+# them itself gets them placed before the archive that needs them (the encoder
+# test did) -- an undefined reference out of thin air.
 target_link_libraries(encoder_plugins PUBLIC
+  config
+  tag
   pcm_basic
   log
 )
