@@ -352,7 +352,14 @@ if(ENABLE_SQLITE AND SQLITE_FOUND)
   add_test(NAME test-sqlite COMMAND test-sqlite)
 endif()
 
-# ---- db: разбор сохранённой simple-БД ----
+# ---- db: разбор и запись сохранённой simple-БД ----
+#
+# Ветка записи (db_save_internal → directory_save → song_save/tag_save)
+# отдельных зависимостей не потребовала: db_save_internal и directory_save
+# сидят в db_plugins (src/db/plugins/CMakeLists.txt:9-11), а song_save и
+# tag_save уже перечислены ниже ради разбора.  Отсюда и симметрия двух
+# файлов: у формата две половины, и до TestDatabaseSave.cxx тестировалась
+# только одна.
 #
 # Мезон-эталон (test/meson.build до 174a842fc:307-323) собирал TestDatabaseLoad
 # из самого файла плюс PlaylistVector.cxx / SongSave.cxx / TagSave.cxx, с
@@ -374,6 +381,7 @@ endif()
 # ENABLE_*=OFF.
 add_executable(test-db doctest_main.cxx
   db/TestDatabaseLoad.cxx
+  db/TestDatabaseSave.cxx
   ../src/db/PlaylistVector.cxx
   ../src/SongSave.cxx
   ../src/TagSave.cxx
