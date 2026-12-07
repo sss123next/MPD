@@ -452,6 +452,48 @@ target_link_libraries(test-decoder PRIVATE
 )
 add_test(NAME test-decoder COMMAND test-decoder)
 
+# ---- archive: распаковка внутри пути ----
+#
+# Meson-эталон (test/meson.build до 174a842fc) регистрировал здесь shell-скрипт
+# test_archive_bzip2.sh: он паковал meson.build собственного репозитория утилитой
+# bzip2 и сравнивал вывод ./test/run_input с оригиналом.  Ни одна из трёх опор не
+# пережила переезд: meson.build удалён вместе с meson, run_input — ручной
+# отладочный инструмент (event-поток, свой парсер командной строки, автозагрузка
+# конфига), эту цель наш набор не строит, а meson подключал скрипт только после
+# успешного find_program('bzip2').  Поэтому сьют написан заново, а не перенесён:
+# сжатые байты лежат фикстурой в самом файле, а чтение идёт через тот же
+# InputStream, через который сервер читает пользователя.
+#
+# Гейт один и он достаточен: mpd_find_library() (CMakeLists.txt:633-647) гасит
+# ENABLE_BZIP2, если libbz2 не найдена, то есть ON означает «плагин собран».  Он
+# же влечёт ENABLE_ARCHIVE (src/archive/CMakeLists.txt:14), а значит archive_glue
+# — настоящая STATIC-цель с ArchiveInputPlugin.cxx (:38), а не INTERFACE-пустышка
+# (:33); с пустой archive_glue бинарник собрался бы, но проверять было бы нечего,
+# поэтому при выключенном bzip2 сьют не регистрируется вовсе.
+if(ENABLE_BZIP2)
+  add_executable(test-archive doctest_main.cxx
+    archive/TestBzip2Archive.cxx
+  )
+  # Порядок архивов здесь важнее состава: archive_glue и input_glue зовут друг
+  # друга (ArchiveInputPlugin.cxx открывает файл через OpenLocalInputStream, а
+  # реестр input_glue держит ссылку на archive_input_plugin) — mpd от этого
+  # спасает --start-group (src/CMakeLists.txt:305), здесь же архивы названы так,
+  # чтобы каждая отсылка стояла левее определяющего её архива: archive_glue,
+  # затем archive_api с реестром (ArchiveList.cxx), затем archive_plugins с
+  # bz2_archive_plugin, и только потом input_glue со всем своим PUBLIC-замыканием
+  # (src/input/CMakeLists.txt:59).  config и event названы напрямую: фикстура
+  # держит ConfigData и EventThread.  tag сюда приходит публично с input_basic
+  # (src/input/CMakeLists.txt:35) — правкой той строки этот сьют и заставил её
+  # сделать: AsyncInputStream.cxx зовёт Tag::Clear(), а тест, который сам тег
+  # не трогает, иначе линкуется против уже просмотренного libtag.a.
+  target_link_libraries(test-archive PRIVATE
+    archive_glue archive_api archive_plugins
+    input_glue config event thread fs util log
+    doctest::doctest trompeloeil::trompeloeil
+  )
+  add_test(NAME test-archive COMMAND test-archive)
+endif()
+
 # ---- pcm: формат и обработка PCM ----
 #
 # Мезон-эталон (test/meson.build до 174a842fc, запись test_pcm) собирал все
@@ -670,11 +712,11 @@ endif()
 # add_test здесь условный, и это не случайность: без MPD_TEST_MPD сьют
 # пропускает каждый кейс, а ctest показал бы «Passed» на пустом прогоне.
 # Незарегистрированный тест так не соврёт.  Счётчик по этой мере честный:
-# grep -c '^[[:space:]]*add_test(NAME' даёт 23 вызова, а в конфигурации по
+# grep -c '^[[:space:]]*add_test(NAME' даёт 24 вызова, а в конфигурации по
 # умолчанию регистрируется 19 из них (мерялось: «100% tests passed out of
-# 19»).  Остальные четыре ждут своей зависимости: test-icu и test-sqlite —
-# ICU вместе с SQLite (тогда 21), test-encoder — Opus (20), test-live —
-# MPD_TEST_MPD, выставленная ещё до запуска cmake.
+# 19»).  Остальные пять ждут своей зависимости: test-icu и test-sqlite —
+# ICU вместе с SQLite (тогда 21), test-encoder — Opus (20), test-archive —
+# libbz2 (тоже 20), test-live — MPD_TEST_MPD, выставленная ещё до запуска cmake.
 #
 # Значение окружения читается на этапе конфигурации, поэтому в ctest сьют
 # попадает только если MPD_TEST_MPD была задана ещё до cmake.  Запускать его
