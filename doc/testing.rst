@@ -64,7 +64,11 @@ really registers is::
 
 Measured across the configurations this tree is checked in: 19 with no
 optional dependencies, 21 with ``-DENABLE_ICU=ON -DENABLE_SQLITE=ON``, 20
-with ``-DENABLE_OPUS=ON`` (the encoder suite, which needs Opus).
+with ``-DENABLE_OPUS=ON`` (the encoder suite, which needs Opus) and 20 with
+``-DENABLE_BZIP2=ON`` (the archive suite, which needs libbz2).  A flag need
+not add a suite to change what is covered: ``-DENABLE_FFMPEG=ON`` registers
+the same 19, because its cases join the sources of the existing
+``test-decoder`` rather than forming a suite of their own.
 
 The case count of a *registered* suite moves with the flags too, because the
 sources inside a suite are gated the same way.  Measured: ``test-decoder``
