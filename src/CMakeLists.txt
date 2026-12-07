@@ -270,7 +270,17 @@ target_include_directories(log PUBLIC ${INC_BASE} ${INC_BUILD})
 # одного символа formatter).  Раньше его добавлял только финальный mpd, где
 # fmt_helpers стоит в линковке перед liblog.a, поэтому любой другой
 # потребитель log падал на undefined reference — как уже было с config.
-target_link_libraries(log PUBLIC fmt::fmt fmt_helpers)
+#
+# util — то же правило, но для другого символа: GetFullMessage() определена в
+# src/util/Exception.cxx, а зовут её и Log.cxx, и fmt_helpers
+# (ExceptionFormatter.cxx).  Пока libutil.a случайно стоял в линковке левее, дыра
+# не показывала себя; в конфигурации с -DENABLE_BZIP2=ON у test-decoder liblog.a и
+# libfmt_helpers.a оказываются в самом хвосте строки (их приносит закрытием xiph),
+# libutil.a — на несколько позиций левее, и линковка падает на undefined
+# reference (мерялось на HEAD: в этой конфигурации test-decoder не собирался ещё
+# до правок test/).  Объявлен util и у самого fmt_helpers — см.
+# src/lib/fmt/CMakeLists.txt.
+target_link_libraries(log PUBLIC fmt::fmt fmt_helpers util)
 mpd_add_compile_flags(log)
 
 # ---- The MPD executable ----
