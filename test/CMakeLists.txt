@@ -858,3 +858,42 @@ target_link_libraries(test-live PRIVATE
 if(DEFINED ENV{MPD_TEST_MPD})
   add_test(NAME test-live COMMAND test-live)
 endif()
+
+# ---- output ----
+#
+# Мезон-эталон (test/output/meson.build до 174a842f^) строил TestOutput из
+# TestFilterChain c зависимостью output_glue.  Мы тестируем другой слой —
+# согласование формата и конфигурацию выхода, — и output_glue для этого не
+# годится: это одна статическая библиотека, где рядом с Filtered.cxx и
+# Init.cxx лежат Thread.cxx, Source.cxx, Control.cxx и MultipleOutputs.cxx,
+# то есть весь плеер с его потоком и decoder-замыканием.  Поэтому нужные
+# файлы компилируются напрямую, а остальное закрывается явными целями.
+#
+# Закрытие линковки снято измерением: порядок библиотек внутри --start-group
+# не важен, но fmt_helpers и log обязаны быть внутри группы — CMake дописывает
+# свои LIBRARIES после --end-group, и вне группы они не перекрываются.
+#
+# Область не зависит от опций: реестр плагинов, null-выход, программный
+# микшер и конвертирующие фильтры собираются всегда, поэтому сьют
+# регистрируется без гейта.
+add_executable(test-output doctest_main.cxx
+  ../src/output/Domain.cxx
+  ../src/ReplayGainMode.cxx
+  ../src/output/Filtered.cxx
+  ../src/output/Init.cxx
+  output/TestFilteredOutput.cxx
+  output/TestOutputConfig.cxx
+)
+target_link_libraries(test-output PRIVATE
+  -Wl,--start-group
+  output_registry output_plugins output_api
+  encoder_glue encoder_plugins
+  mixer_glue mixer_api mixer_plugins
+  filter_glue filter_api filter_plugins
+  net io io_fs io_linux fs fs_glue fs_path system uring event thread protocol
+  pcm pcm_basic config tag time song uri icu util fmt_helpers log
+  -Wl,--end-group
+  fmt::fmt
+  doctest::doctest trompeloeil::trompeloeil
+)
+add_test(NAME test-output COMMAND test-output)
