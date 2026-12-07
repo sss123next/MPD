@@ -606,6 +606,50 @@ target_link_libraries(test-pcm PRIVATE
 )
 add_test(NAME test-pcm COMMAND test-pcm)
 
+# ---- filter: цепочки фильтров и плагины поверх PCM ----
+#
+# До этой пачки область не покрывал ничего: grep -rl "filter/" test/ давал
+# read_mixer.cxx и run_filter.cxx, а их ни один target не перечисляет
+# (run_filter.cxx — адхок-обёртка, доставшаяся от мезона как инструмент).
+#
+# filter_glue (Registry/Factory/LoadOne/LoadChain, src/filter/CMakeLists.txt)
+# и filter_plugins (src/filter/plugins/CMakeLists.txt) публично тянут fmt, log,
+# pcm и config; опциональной зависимости гейтятся только ffmpeg и hdcd
+# (HAVE_LIBAVFILTER), а сьюту они не нужны — в реестре всегда есть
+# null/route/normalize, а convert/volume/normalize/two/autodetect собираются
+# безусловно.  Поэтому ENABLE_*-гейта нет и сьют живёт во всех конфигурациях.
+add_executable(test-filter doctest_main.cxx
+  filter/TestFilterChain.cxx
+  filter/TestFilterRegistry.cxx
+  filter/TestRouteFilter.cxx
+  filter/TestPcmFilters.cxx
+)
+target_link_libraries(test-filter PRIVATE
+  filter_glue filter_plugins pcm config
+  doctest::doctest trompeloeil::trompeloeil
+)
+add_test(NAME test-filter COMMAND test-filter)
+
+# ---- buffer: пул чанков аудио-тракта ----
+#
+# MusicBuffer.cxx (src/CMakeLists.txt:56), MusicChunk.cxx (:58) и
+# MusicChunkPtr.cxx (:59) — часть MPD_SOURCES, отдельной библиотеки под них
+# нет, поэтому они компилируются в target напрямую, как уже делают test-sticker
+# (../src/sticker/...) и test-db (../src/SongSave.cxx).  Память чанков даёт
+# memory (HugeAllocator.cxx), разметку страниц — system (PageAllocator.cxx),
+# деструктор MusicChunkInfo тянет Tag, AudioFormat — pcm.
+add_executable(test-buffer doctest_main.cxx
+  ../src/MusicBuffer.cxx
+  ../src/MusicChunk.cxx
+  ../src/MusicChunkPtr.cxx
+  buffer/TestMusicBuffer.cxx
+)
+target_link_libraries(test-buffer PRIVATE
+  memory system tag pcm
+  doctest::doctest trompeloeil::trompeloeil
+)
+add_test(NAME test-buffer COMMAND test-buffer)
+
 # ---- song: строковые фильтры и фильтры по тегам ----
 #
 # Мезон-эталон (test/meson.build до 174a842fc, запись TestSongFilter) собирал
