@@ -453,7 +453,7 @@ file-backed + 2.6 МиБ куча.
     список `tag:` в шапке и строгий round-trip: записанное читается с
     `ignore_config_mismatches=false`, так что шапка обязана совпасть с этой
     сборкой — иначе mpd выбросит собственный кэш при следующем старте.  Ловит
-    и ловушку формата: у grammar нет места для `Directory::directory_tags`,
+    и ловушку формата: у формата нет места для `Directory::directory_tags`,
     поэтому `Save()` обязан вызывать `RestoreCommonTagsRecursive()` до записи
     (`SimpleDatabasePlugin.cxx:550`) и `ExtractCommonTagsRecursive()` после
     (:596); без первого теряется общий тег каждого каталога — то есть
