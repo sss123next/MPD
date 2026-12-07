@@ -351,6 +351,38 @@ if(ENABLE_SQLITE AND SQLITE_FOUND)
   add_test(NAME test-sqlite COMMAND test-sqlite)
 endif()
 
+# ---- db: разбор сохранённой simple-БД ----
+#
+# Мезон-эталон (test/meson.build до 174a842fc:307-323) собирал TestDatabaseLoad
+# из самого файла плюс PlaylistVector.cxx / SongSave.cxx / TagSave.cxx, с
+# fmt/pcm_basic/song/db_plugins.  Те же три файла перечислены и здесь, и по
+# той же причине: nm по /tmp/mpdt/src/**/*.a показывает, что
+# PlaylistVector::UpdateOrInsert, song_save и TagSave::Save не определены ни в
+# одной статической библиотеке — все три файла входят только в исполняемый mpd
+# (src/CMakeLists.txt:76,90,95).  Разбивать цель демона ради теста не стали.
+#
+# Поверх эталонных зависимостей добавлены fs, time и icu: db_plugins зовёт
+# GetFSCharset() (libfs.a), song — ParseISO8601/FormatISO8601 (libtime.a) и
+# IcuCollate/IcuCompare (libicu.a); в эталоне они приходили транзитивно через
+# db_plugins_dep и song_dep, здесь публично не объявлены (см. комментарий у
+# test-song ниже: при HAVE_ICU=OFF вызовы выключены препроцессором, но архив в
+# линковке обязан быть).
+#
+# Гейта нет: simple-плагин собирается безусловно
+# (src/db/plugins/CMakeLists.txt:3-13), db_load_internal есть и при всех
+# ENABLE_*=OFF.
+add_executable(test-db doctest_main.cxx
+  db/TestDatabaseLoad.cxx
+  ../src/db/PlaylistVector.cxx
+  ../src/SongSave.cxx
+  ../src/TagSave.cxx
+)
+target_link_libraries(test-db PRIVATE
+  db_plugins db_api song tag io fs time icu pcm_basic util fmt::fmt
+  doctest::doctest trompeloeil::trompeloeil
+)
+add_test(NAME test-db COMMAND test-db)
+
 # ---- decoder: декодер через подменённый DecoderClient ----
 #
 # Мезон-эталон (test/decoder/meson.build до 174a842fc) собирал один бинарник
