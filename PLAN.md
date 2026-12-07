@@ -37,7 +37,16 @@
   плагинов хранилищ, живой протокол поверх сокета, фильтры аудиотракта
   (цепочка, реестр, routes, convert/volume/normalize) и пул чанков,
   конфигурация аудио-выхода вместе с реестром его плагинов и согласованием
-  формата (устройство в этом сьюте — фиктивное).
+  формата (устройство в этом сьюте — фиктивное).  В `src/output` не покрыт
+  один `State.cxx` (сохранение и чтение `audio_device_state:`): обе его
+  функции принимают `MultipleOutputs`, а это уже плеер, а не область.  Мерка
+  снята `nm -u` с объектов `output_glue`: `MultipleOutputs.cxx` требует
+  `MusicPipe::Push/Clear/Shift`, `MusicChunkInfo::CheckFormat` и половины
+  `AudioOutputControl`, `Control.cxx` — `AudioOutputSource`, `Thread::Join`,
+  `SharedPipeConsumer`, `Mixer::LockOpen`, а `OutputCommand.cxx` дотягивает до
+  `PlayerControl::LockUpdateAudio` и `Instance::FindOwningPartition`.  Тащить
+  в юнит-тест тред вывода и очередь чанков ради разборки одной строки —
+  неверное соотношение; то же самое по силам только `test-live`.
   Вызовов `add_test` 29, а регистрируются 24 в конфигурации без опциональных
   зависимостей (мерялось: «100% tests passed out of 24»), 26 при
   `-DENABLE_ICU=ON -DENABLE_SQLITE=ON`, 25 при `-DENABLE_OPUS=ON` и 25 при
