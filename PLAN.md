@@ -77,9 +77,9 @@
   (`IsDigitASCII(src.front())` вместо `IsDigit(src)`) даёт на `no-eol.cue`
   `AddressSanitizer: heap-buffer-overflow` и rc=1; откатано.
 - ⬜ `systemd/CMakeLists.txt` — не создан: `-DENABLE_SYSTEMD=ON` падает на
-  `add_subdirectory(systemd)` (`CMakeLists.txt:770`), юниты не устанавливаются
+  `add_subdirectory(systemd)` (`CMakeLists.txt:866`), юниты не устанавливаются
 - ⬜ `win32/CMakeLists.txt` — не создан; пустые блоки с комментарием
-  «Will be done in win32/» остались в `CMakeLists.txt:730` и
+  «Will be done in win32/» остались в `CMakeLists.txt:826` и
   `src/CMakeLists.txt:257` — ресурс с иконкой и версией exe не генерируется
 - ⬜ Верификация `ninja -C build test` из этого плана невозможна
 
@@ -95,7 +95,7 @@
 - ✅ 5.3: Clock.cxx добавлен, аудит остального (OK)
 - ✅ 5.4: SetThreadDescription (имена тредов на Windows)
 - ⬜ 5.3.7: ресурс exe (иконка/версия) не генерируется — `win32/` без
-  `CMakeLists.txt`, `CMakeLists.txt:611-614` пустая заготовка
+  `CMakeLists.txt`, `CMakeLists.txt:824-827` пустая заготовка
 
 ## Этап 6: Аудит кода и оптимизация ✅ (закрыт: критическое + Priority 2/3)
 - ✅ Проведён анализ (STAGE6-REPORT.md)
