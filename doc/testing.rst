@@ -11,13 +11,14 @@ is one executable per area, and the sources of an area are selected by the
 same feature flags which guard the library itself, so an executable never
 claims to cover code which this configuration did not build.
 
-A configuration with every optional dependency switched off registers 25
+A configuration with every optional dependency switched off registers 26
 suites: ``test-argparser``, ``test-buffer``, ``test-co``, ``test-config``,
 ``test-db``, ``test-decoder``, ``test-filter``, ``test-fs``, ``test-icy``,
-``test-input``, ``test-io``, ``test-net``, ``test-output``, ``test-pcm``,
-``test-playlist``, ``test-playlist-plugins``, ``test-protocol``,
-``test-queue``, ``test-song``, ``test-sticker``, ``test-storage``,
-``test-tag``, ``test-time``, ``test-uri`` and ``test-util``.  Five more are
+``test-input``, ``test-io``, ``test-memory``, ``test-net``, ``test-output``,
+``test-pcm``, ``test-playlist``, ``test-playlist-plugins``,
+``test-protocol``, ``test-queue``, ``test-song``, ``test-sticker``,
+``test-storage``, ``test-tag``, ``test-time``, ``test-uri`` and
+``test-util``.  Five more are
 written in ``test/CMakeLists.txt`` but stay
 unregistered until their dependency is built: ``test-icu`` and ``test-sqlite``
 need ICU and SQLite, ``test-encoder`` needs Opus, ``test-archive`` needs
@@ -50,9 +51,9 @@ Counting suites
    grep -c '^[[:space:]]*add_test(NAME' test/CMakeLists.txt
 
 The anchor is not decoration.  Without it the count includes the comment
-lines of that very file which quote the pattern (measured: 32 against 30
+lines of that very file which quote the pattern (measured: 33 against 31
 calls); anchored to the first column it loses the calls which sit inside
-``if()`` blocks (measured: 24 of the same 30).  Counting source files instead
+``if()`` blocks (measured: 25 of the same 31).  Counting source files instead
 of ``add_test`` calls would be worse still: files which the current
 configuration excludes would be counted as covered.
 
@@ -63,12 +64,12 @@ really registers is::
 
    ctest --test-dir build -N
 
-Measured across the configurations this tree is checked in: 25 with no
-optional dependencies, 27 with ``-DENABLE_ICU=ON -DENABLE_SQLITE=ON``, 26
-with ``-DENABLE_OPUS=ON`` (the encoder suite, which needs Opus) and 26 with
+Measured across the configurations this tree is checked in: 26 with no
+optional dependencies, 28 with ``-DENABLE_ICU=ON -DENABLE_SQLITE=ON``, 27
+with ``-DENABLE_OPUS=ON`` (the encoder suite, which needs Opus) and 27 with
 ``-DENABLE_BZIP2=ON`` (the archive suite, which needs libbz2).  A flag need
 not add a suite to change what is covered: ``-DENABLE_FFMPEG=ON`` registers
-the same 25, because its cases join the sources of the existing
+the same 26, because its cases join the sources of the existing
 ``test-decoder`` rather than forming a suite of their own.
 
 The case count of a *registered* suite moves with the flags too, because the
@@ -192,6 +193,15 @@ produces a wrong verdict:
 * ``std::get_nested_exception()`` is not available in the libstdc++ of the
   development shell; rethrow nested exceptions with
   ``std::rethrow_if_nested()``.
+* A member of a class template is compiled only where it is instantiated, so
+  a broken one can live in the tree indefinitely: ``HugeArray`` compares its
+  ``std::span`` member with ``nullptr`` in ``operator==`` and
+  ``operator!=``, and its move constructor assigns ``nullptr`` to that
+  member, and C++20 has neither comparison nor such an assignment.  The
+  ``mpd`` executable builds because nothing instantiates them.  A test which
+  names one finds out on the spot - then the finding belongs to the commit
+  message and to ``PLAN.md``, not to a ``static_assert`` which would not
+  compile either.
 * ``std::chrono`` units do not convert in brace initialisation: a
   ``microseconds`` built from a nanosecond count compiles and holds a wrong
   duration, while ``duration_cast`` truncates towards zero.  Convert
