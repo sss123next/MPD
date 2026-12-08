@@ -71,16 +71,11 @@ class SimpleDatabase : public Database {
 	/**
 	 * If true, the database was loaded into memory.
 	 *
-	 * Not atomic and not under a mutex of its own: every path which reads
-	 * or writes it (#LoadIfNeeded(), the idle unload timer, #Open(),
-	 * #Close()) runs on the thread which runs the #EventLoop of this
-	 * instance — see the note in #LoadIfNeeded() for who that includes and
-	 * for the measurement behind it.  The update thread is deliberately
-	 * not one of them: it reaches the tree through #GetRoot() without
-	 * loading, which is why #LoadIfNeeded() must not discard that tree
-	 * while #updating is set.
+	 * Atomic because the update thread sets it after #Walk() populates the
+	 * tree, while the main thread reads it in #LoadIfNeeded() and
+	 * #Unload().
 	 */
-	mutable bool loaded = false;
+	mutable std::atomic<bool> loaded{false};
 
 	/**
 	 * The idle timeout in seconds after which the database is
@@ -193,7 +188,20 @@ public:
 	 * Is the database loaded into memory?
 	 */
 	bool IsLoaded() const noexcept {
-		return loaded;
+		return loaded.load(std::memory_order_acquire);
+	}
+
+	/**
+	 * Mark the database as loaded.  Called after the tree has
+	 * been populated (e.g. by #Walk() during an update) so that
+	 * #LoadIfNeeded() does not re-read the file on top of an
+	 * already-populated tree.
+	 *
+	 * May be called from any thread that holds #db_mutex or from
+	 * the thread which runs this instance's #EventLoop.
+	 */
+	void MarkLoaded() noexcept {
+		loaded.store(true, std::memory_order_release);
 	}
 
 	/**

@@ -116,6 +116,11 @@ UpdateService::Task() noexcept
 	modified = walk->Walk(next.db->GetRoot(), next.path_utf8.c_str(),
 			      next.discard);
 
+	/* the tree has been populated by Walk; mark as loaded so
+	   that LoadIfNeeded() does not re-read the file on top of
+	   it */
+	next.db->MarkLoaded();
+
 	if (modified || !next.db->FileExists()) {
 		try {
 			next.db->Save();

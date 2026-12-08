@@ -243,7 +243,14 @@ SimpleDatabase::Open()
 void
 SimpleDatabase::LoadIfNeeded() const
 {
-	if (loaded)
+	if (loaded.load(std::memory_order_acquire))
+		return;
+
+	/* If an update is in progress, the tree is being populated
+	   by #Walk(); don't read the file on top of it.  The caller
+	   will access the partially-populated tree, which is the
+	   same as what happens during any concurrent update. */
+	if (updating.load(std::memory_order_relaxed))
 		return;
 
 	/* Only low_memory mode defers loading.  In normal mode Open() either
@@ -312,14 +319,14 @@ SimpleDatabase::LoadIfNeeded() const
 		}
 	}
 
-	self.loaded = true;
+	self.loaded.store(true, std::memory_order_release);
 	self.TouchAccess();
 }
 
 void
 SimpleDatabase::Unload() noexcept
 {
-	if (!loaded)
+	if (!loaded.load(std::memory_order_acquire))
 		return;
 
 	delete root;
@@ -328,7 +335,7 @@ SimpleDatabase::Unload() noexcept
 	   changed, and resetting it to ::min() would make
 	   FileExists() return false, causing a subsequent
 	   update to overwrite the file with an empty tree. */
-	loaded = false;
+	loaded.store(false, std::memory_order_release);
 
 	LogDebug(simple_db_domain, "unloaded database from memory");
 
@@ -541,6 +548,11 @@ SimpleDatabase::Save()
 		   loaded before saving; during an update the
 		   tree is already populated by Walk() */
 		LoadIfNeeded();
+	else
+		/* the tree was populated by Walk(); mark as
+		   loaded so #LoadIfNeeded() won't re-read the
+		   file on top of it */
+		loaded.store(true, std::memory_order_release);
 	{
 		const ScopeDatabaseLock protect;
 
