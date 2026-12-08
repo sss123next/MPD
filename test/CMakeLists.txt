@@ -278,6 +278,32 @@ target_link_libraries(test-protocol PRIVATE
 )
 add_test(NAME test-protocol COMMAND test-protocol)
 
+# ---- memory: страничный аллокатор, пул срезов, разреженный кэш ----
+#
+# Мезон-эталон этой области не накрывал: каталога test/memory в нём не было
+# (git ls-tree -r --name-only 174a842f^ -- test/memory пустой).  Всё написано
+# заново по исходникам src/memory.
+#
+# Таргет `memory` (src/memory/CMakeLists.txt) — единственный способ получить
+# определения HugeAllocator.cxx и SparseBuffer.cxx: в MPD_SOURCES их нет, а
+# продублировать их списком исходников значило бы определить дважды рядом с
+# архивом.  system нужен потому, что assert'ы HugeAllocator.cxx зовут
+# PageAllocator (в этой сборке NDEBUG нет, они живые), util — ради
+# RoundUpToPowerOfTwo и Error, fmt — ради определений VFmt*, которые иначе
+# тянет только финальный mpd (см. комментарий у test-config выше).
+add_executable(test-memory doctest_main.cxx
+  memory/TestSparseMap.cxx
+  memory/TestHugeAllocator.cxx
+  memory/TestHugeArray.cxx
+  memory/TestSliceBuffer.cxx
+  memory/TestSparseBuffer.cxx
+)
+target_link_libraries(test-memory PRIVATE
+  memory system util fmt::fmt
+  doctest::doctest trompeloeil::trompeloeil
+)
+add_test(NAME test-memory COMMAND test-memory)
+
 # ---- io: буферизованное чтение ----
 #
 # Мезон-эталон (test/io/meson.build до 174a842f^): TestIo из
