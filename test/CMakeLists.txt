@@ -242,10 +242,11 @@ add_test(NAME test-tag COMMAND test-tag)
 # этого файла не содержит (src/protocol/CMakeLists.txt — только Verify.cxx и
 # FixString.cxx), поэтому он и здесь в списке исходников.
 #
-# Имя не test-protocol: его занимает живой сьют ниже, а слить их нельзя — тот
-# бинарник намеренно не линкует ни одну библиотеку MPD.
+# Имя сьюта — по файлу, а не по области: test-protocol свободен (живой сьют
+# ниже называется test-live) и отдан второму сьюту этой области, рядом.
 add_executable(test-argparser doctest_main.cxx
   protocol/TestArgParser.cxx
+  protocol/TestArgErrorTexts.cxx
   ${CMAKE_SOURCE_DIR}/src/protocol/ArgParser.cxx
 )
 target_link_libraries(test-argparser PRIVATE
@@ -253,6 +254,29 @@ target_link_libraries(test-argparser PRIVATE
   doctest::doctest trompeloeil::trompeloeil
 )
 add_test(NAME test-argparser COMMAND test-argparser)
+
+# ---- protocol: RangeArg, проверка и починка строк, idle-флаги ----
+#
+# Мезон-эталон из этой области не накрывал ничего: TestProtocol знал единственный
+# файл, TestArgParser.cxx (см. выше).  Поэтому здесь всё написано заново —
+# арифметика RangeArg.hxx, Verify.cxx, FixString.cxx и IdleFlags.cxx.  Сам
+# ArgParser.cxx сюда не просится: его закрывает test-argparser выше.
+#
+# IdleFlags.cxx, как и ArgParser.cxx, лежит в MPD_SOURCES (src/CMakeLists.txt),
+# а не в библиотеке protocol (та — только Verify.cxx и FixString.cxx), поэтому
+# он в списке исходников, а не в линковке.
+add_executable(test-protocol doctest_main.cxx
+  protocol/TestRangeArg.cxx
+  protocol/TestFixString.cxx
+  protocol/TestVerify.cxx
+  protocol/TestIdleFlags.cxx
+  ${CMAKE_SOURCE_DIR}/src/protocol/IdleFlags.cxx
+)
+target_link_libraries(test-protocol PRIVATE
+  protocol fs_path util fmt::fmt
+  doctest::doctest trompeloeil::trompeloeil
+)
+add_test(NAME test-protocol COMMAND test-protocol)
 
 # ---- io: буферизованное чтение ----
 #
