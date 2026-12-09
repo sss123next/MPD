@@ -357,7 +357,7 @@ MainConfigured(const CommandLineOptions &options,
 	initialize_decoder_and_player(instance,
 				      raw_config, partition_config);
 
-	listen_global_init(raw_config, *instance.partitions.front().listener);
+	listen_global_init(*instance.partitions.front().listener);
 
 	ConfigureFS(raw_config);
 	AtScopeExit() { DeinitFS(); };

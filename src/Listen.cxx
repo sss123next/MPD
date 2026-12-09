@@ -5,9 +5,7 @@
 #include "Listen.hxx"
 #include "Log.hxx"
 #include "client/Listener.hxx"
-#include "config/Param.hxx"
-#include "config/Data.hxx"
-#include "config/Option.hxx"
+#include "config/Registry.hxx"
 #include "config/Net.hxx"
 #include "lib/fmt/ExceptionFormatter.hxx"
 #include "lib/fmt/PathFormatter.hxx"
@@ -104,23 +102,22 @@ ListenXdgRuntimeDir(ClientListener &listener) noexcept
 }
 
 void
-listen_global_init(const ConfigData &config, ClientListener &listener)
+listen_global_init(ClientListener &listener)
 {
-	int port = config.GetPositive(ConfigOption::PORT, DEFAULT_PORT);
+	const auto port = ConfigRegistry::Instance().GetPositive("port", DEFAULT_PORT);
 
 #ifdef ENABLE_SYSTEMD_DAEMON
 	if (listen_systemd_activation(listener))
 		return;
 #endif
 
-	for (const auto &param : config.GetParamList(ConfigOption::BIND_TO_ADDRESS)) {
+	for (const auto &value : ConfigRegistry::Instance().GetStringList("bind_to_address")) {
 		try {
-			ServerSocketAddGeneric(listener, param.value.c_str(),
+			ServerSocketAddGeneric(listener, value.c_str(),
 					       port);
 		} catch (...) {
-			std::throw_with_nested(FmtRuntimeError("Failed to listen on {} (line {})",
-							       param.value,
-							       param.line));
+			std::throw_with_nested(FmtRuntimeError("Failed to listen on {}",
+							       value));
 		}
 	}
 

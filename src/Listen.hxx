@@ -3,8 +3,7 @@
 
 #pragma once
 
-struct ConfigData;
 class ClientListener;
 
 void
-listen_global_init(const ConfigData &config, ClientListener &listener);
+listen_global_init(ClientListener &listener);
