@@ -11,6 +11,7 @@
 #include "lib/fmt/RuntimeError.hxx"
 #include "config/Data.hxx"
 #include "config/Block.hxx"
+#include "config/Registry.hxx"
 #include "plugins/AudiofileDecoderPlugin.hxx"
 #include "plugins/PcmDecoderPlugin.hxx"
 #include "plugins/DsdiffDecoderPlugin.hxx"
@@ -140,25 +141,37 @@ decoder_plugin_from_name(const char *name) noexcept
 void
 decoder_plugin_init_all(const ConfigData &config)
 {
-	ConfigBlock empty;
-
 	for (unsigned i = 0; decoder_plugins[i] != nullptr; ++i) {
 		const DecoderPlugin &plugin = *decoder_plugins[i];
 		const auto *param =
 			config.FindBlock(ConfigBlockOption::DECODER, "plugin",
 					 plugin.name);
 
-		if (param == nullptr)
-			param = &empty;
-		else if (!param->GetBlockValue("enabled", true))
+		if (param == nullptr) {
+			try {
+				if (plugin.Init(BlockView()))
+					decoder_plugins_enabled[i] = true;
+			} catch (const PluginUnavailable &e) {
+				FmtError(decoder_domain,
+					 "Decoder plugin {:?} is unavailable: {}",
+					 plugin.name, std::current_exception());
+			} catch (...) {
+				std::throw_with_nested(FmtRuntimeError("Failed to initialize decoder plugin {:?}",
+								       plugin.name));
+			}
+			continue;
+		}
+
+		param->SetUsed();
+
+		auto block = ConfigRegistry::Instance().MakeBlockView("decoder", *param);
+
+		if (!block.GetBool("enabled", true))
 			/* the plugin is disabled in mpd.conf */
 			continue;
 
-		if (param != nullptr)
-			param->SetUsed();
-
 		try {
-			if (plugin.Init(*param))
+			if (plugin.Init(block))
 				decoder_plugins_enabled[i] = true;
 		} catch (const PluginUnavailable &e) {
 			FmtError(decoder_domain,

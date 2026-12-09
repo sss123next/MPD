@@ -14,6 +14,7 @@
 
 #include <cassert>
 #include "config/PluginParams.hxx"
+#include "config/Registry.hxx"
 
 static constexpr Domain openmpt_domain("openmpt");
 
@@ -33,18 +34,18 @@ static std::string_view openmpt_emulate_amiga_type;
 #endif
 
 static bool
-openmpt_decoder_init(const ConfigBlock &block)
+openmpt_decoder_init(BlockView block)
 {
-	openmpt_repeat_count = block.GetBlockValue("repeat_count", 0);
-	openmpt_stereo_separation = block.GetBlockValue("stereo_separation", 100);
-	openmpt_interpolation_filter = block.GetBlockValue("interpolation_filter", 0);
-	openmpt_override_mptm_interp_filter = block.GetBlockValue("override_mptm_interp_filter", false);
-	openmpt_volume_ramping = block.GetBlockValue("volume_ramping", -1);
-	openmpt_sync_samples = block.GetBlockValue("sync_samples", true);
-	openmpt_at_end = block.GetBlockValue("at_end", "fadeout");
-	openmpt_emulate_amiga = block.GetBlockValue("emulate_amiga", true);
+	openmpt_repeat_count = block.GetInt("repeat_count", 0);
+	openmpt_stereo_separation = block.GetInt("stereo_separation", 100);
+	openmpt_interpolation_filter = block.GetInt("interpolation_filter", 0);
+	openmpt_override_mptm_interp_filter = block.GetBool("override_mptm_interp_filter", false);
+	openmpt_volume_ramping = block.GetInt("volume_ramping", -1);
+	openmpt_sync_samples = block.GetBool("sync_samples", true);
+	openmpt_at_end = block.GetValue("at_end", "fadeout");
+	openmpt_emulate_amiga = block.GetBool("emulate_amiga", true);
 #if OPENMPT_API_VERSION_AT_LEAST(0,5,0)
-	openmpt_emulate_amiga_type = block.GetBlockValue("emulate_amiga_type", "auto");
+	openmpt_emulate_amiga_type = block.GetValue("emulate_amiga_type", "auto");
 #endif
 
 	return true;

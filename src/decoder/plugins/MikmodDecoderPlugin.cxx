@@ -17,6 +17,7 @@
 
 #include <cassert>
 #include "config/PluginParams.hxx"
+#include "config/Registry.hxx"
 
 static constexpr Domain mikmod_domain("mikmod");
 
@@ -90,12 +91,12 @@ static bool mikmod_loop;
 static unsigned mikmod_sample_rate;
 
 static bool
-mikmod_decoder_init(const ConfigBlock &block)
+mikmod_decoder_init(BlockView block)
 {
 	static char params[] = "";
 
-	mikmod_loop = block.GetBlockValue("loop", false);
-	mikmod_sample_rate = block.GetPositiveValue("sample_rate", 44100U);
+	mikmod_loop = block.GetBool("loop", false);
+	mikmod_sample_rate = block.GetPositive("sample_rate", 44100U);
 	if (!audio_valid_sample_rate(mikmod_sample_rate))
 		throw FmtRuntimeError("Invalid sample rate in line {}: {}",
 				      block.line, mikmod_sample_rate);

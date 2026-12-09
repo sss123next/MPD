@@ -19,7 +19,7 @@
 static constexpr Domain sndfile_domain("sndfile");
 
 static bool
-sndfile_init([[maybe_unused]] const ConfigBlock &block)
+sndfile_init([[maybe_unused]] BlockView block)
 {
        LogDebug(sndfile_domain, sf_version_string());
        return true;

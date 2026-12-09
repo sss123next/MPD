@@ -13,18 +13,19 @@
 #include <adplug/emuopl.h>
 
 #include <cassert>
+#include "config/Registry.hxx"
 
 static constexpr Domain adplug_domain("adplug");
 
 static unsigned sample_rate;
 
 static bool
-adplug_init(const ConfigBlock &block)
+adplug_init(BlockView block)
 {
 	FmtDebug(adplug_domain, "adplug {}",
 		 CAdPlug::get_version());
 
-	sample_rate = block.GetPositiveValue("sample_rate", 48000U);
+	sample_rate = block.GetPositive("sample_rate", 48000U);
 	CheckSampleRate(sample_rate);
 
 	return true;

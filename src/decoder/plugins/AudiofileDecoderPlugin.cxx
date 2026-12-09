@@ -29,7 +29,7 @@ audiofile_error_func(long, const char *msg) noexcept
 }
 
 static bool
-audiofile_init(const ConfigBlock &)
+audiofile_init(BlockView)
 {
 	afSetErrorHandler(audiofile_error_func);
 	return true;

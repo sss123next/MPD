@@ -20,6 +20,7 @@
 
 #include <cassert>
 #include "config/PluginParams.hxx"
+#include "config/Registry.hxx"
 
 static constexpr Domain modplug_domain("modplug");
 
@@ -29,9 +30,9 @@ static int modplug_loop_count;
 static unsigned char modplug_resampling_mode;
 
 static bool
-modplug_decoder_init(const ConfigBlock &block)
+modplug_decoder_init(BlockView block)
 {
-	const char* modplug_resampling_mode_value = block.GetBlockValue("resampling_mode", "fir");
+	const char* modplug_resampling_mode_value = block.GetValue("resampling_mode", "fir");
 	if (strcmp(modplug_resampling_mode_value, "nearest") == 0) {
 		modplug_resampling_mode = MODPLUG_RESAMPLE_NEAREST;
 	} else if (strcmp(modplug_resampling_mode_value, "linear") == 0) {
@@ -45,10 +46,10 @@ modplug_decoder_init(const ConfigBlock &block)
 				      block.line, modplug_resampling_mode_value);
 	}
 
-	modplug_loop_count = block.GetBlockValue("loop_count", 0);
+	modplug_loop_count = block.GetInt("loop_count", 0);
 	if (modplug_loop_count < -1)
 		throw FmtRuntimeError("Invalid loop count in line {}: {}",
-				      block.line, modplug_loop_count);
+				      block.GetLineNumber(), modplug_loop_count);
 
 	return true;
 }

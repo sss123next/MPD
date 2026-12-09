@@ -42,6 +42,7 @@
 #include <limits>
 #include <memory>
 #include "config/PluginParams.hxx"
+#include "config/Registry.hxx"
 
 #define SUBTUNE_PREFIX "tune_"
 
@@ -67,7 +68,7 @@ struct SidplayGlobal {
 
 	std::unique_ptr<uint8_t[]> kernal, basic;
 
-	explicit SidplayGlobal(const ConfigBlock &block);
+	explicit SidplayGlobal(BlockView block);
 };
 
 static SidplayGlobal *sidplay_global;
@@ -97,22 +98,22 @@ sidplay_load_songlength_db(const Path path)
 }
 
 inline
-SidplayGlobal::SidplayGlobal(const ConfigBlock &block)
+SidplayGlobal::SidplayGlobal(BlockView block)
 {
 	/* read the songlengths database file */
 	const auto database_path = block.GetPath("songlength_database");
 	if (!database_path.IsNull())
 		songlength_database = sidplay_load_songlength_db(database_path);
 
-	default_songlength = block.GetPositiveValue("default_songlength", 0U);
+	default_songlength = block.GetPositive("default_songlength", 0U);
 
-	default_genre = block.GetBlockValue("default_genre", "");
+	default_genre = block.GetValue("default_genre", "");
 
 	all_files_are_containers =
-		block.GetBlockValue("all_files_are_containers", true);
+		block.GetBool("all_files_are_containers", true);
 
 #if LIBSIDPLAYFP_VERSION_MAJ < 3
-	filter_setting = block.GetBlockValue("filter", true);
+	filter_setting = block.GetBool("filter", true);
 #endif
 
 	/* read kernal rom dump file */
@@ -133,7 +134,7 @@ SidplayGlobal::SidplayGlobal(const ConfigBlock &block)
 }
 
 static bool
-sidplay_init(const ConfigBlock &block)
+sidplay_init(BlockView block)
 {
 	sidplay_global = new SidplayGlobal(block);
 	return true;

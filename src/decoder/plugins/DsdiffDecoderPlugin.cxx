@@ -23,6 +23,7 @@
 #include "tag/Handler.hxx"
 #include "DsdLib.hxx"
 #include "config/PluginParams.hxx"
+#include "config/Registry.hxx"
 
 using std::string_view_literals::operator""sv;
 
@@ -79,9 +80,9 @@ struct DsdiffMetaData {
 static bool lsbitfirst;
 
 static bool
-dsdiff_init(const ConfigBlock &block)
+dsdiff_init(BlockView block)
 {
-	lsbitfirst = block.GetBlockValue("lsbitfirst", false);
+	lsbitfirst = block.GetBool("lsbitfirst", false);
 	return true;
 }
 

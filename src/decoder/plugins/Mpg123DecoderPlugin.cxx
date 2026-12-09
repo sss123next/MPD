@@ -33,6 +33,7 @@
 
 #include <stdio.h>
 #include "config/PluginParams.hxx"
+#include "config/Registry.hxx"
 
 using std::string_view_literals::operator""sv;
 
@@ -46,11 +47,11 @@ static constexpr Domain mpg123_domain("mpg123");
 static bool full_scan;
 
 static bool
-mpd_mpg123_init(const ConfigBlock &block)
+mpd_mpg123_init(BlockView block)
 {
 	mpg123_init();
 
-	full_scan = block.GetBlockValue("full_scan", false);
+	full_scan = block.GetBool("full_scan", false);
 
 	return true;
 }

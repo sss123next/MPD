@@ -325,7 +325,7 @@ flac_decode(DecoderClient &client, InputStream &input_stream)
 }
 
 static bool
-oggflac_init([[maybe_unused]] const ConfigBlock &block) noexcept
+oggflac_init([[maybe_unused]] BlockView block) noexcept
 {
 	return !!FLAC_API_SUPPORTS_OGG_FLAC;
 }

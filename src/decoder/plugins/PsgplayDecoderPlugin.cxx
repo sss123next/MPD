@@ -28,6 +28,7 @@ extern "C" {
 #include <fmt/format.h>
 
 #include <algorithm> // for std::min()
+#include "config/Registry.hxx"
 
 #define SUBTUNE_PREFIX "tune_"
 
@@ -49,21 +50,21 @@ struct PsgplayGlobal {
 	unsigned default_songlength;
 	std::string default_genre;
 
-	explicit PsgplayGlobal(const ConfigBlock &block);
+	explicit PsgplayGlobal(BlockView block);
 };
 
 static PsgplayGlobal *psgplay_global;
 
 inline
-PsgplayGlobal::PsgplayGlobal(const ConfigBlock &block)
+PsgplayGlobal::PsgplayGlobal(BlockView block)
 {
-	default_songlength = block.GetPositiveValue("default_songlength", 0U);
+	default_songlength = block.GetPositive("default_songlength", 0U);
 
-	default_genre = block.GetBlockValue("default_genre", "");
+	default_genre = block.GetValue("default_genre", "");
 }
 
 static bool
-psgplay_init(const ConfigBlock &block)
+psgplay_init(BlockView block)
 {
 	psgplay_global = new PsgplayGlobal(block);
 	return true;

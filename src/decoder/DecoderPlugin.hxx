@@ -10,7 +10,8 @@
 #include <string_view>
 #include <unordered_set>
 
-struct ConfigBlock;
+#include "config/Registry.hxx"
+
 struct ConfigBlockParam;
 class InputStream;
 class TagHandler;
@@ -24,12 +25,12 @@ struct DecoderPlugin {
 	/**
 	 * Initialize the decoder plugin.  Optional method.
 	 *
-	 * @param param a configuration block for this plugin, or nullptr
-	 * if none is configured
+	 * @param block a configuration block for this plugin, validated
+	 * through the registry
 	 * @return true if the plugin was initialized successfully,
 	 * false if the plugin is not available
 	 */
-	bool (*init)(const ConfigBlock &block) = nullptr;
+	bool (*init)(BlockView block) = nullptr;
 
 	/**
 	 * Deinitialize a decoder plugin which was initialized
@@ -140,7 +141,7 @@ struct DecoderPlugin {
 		 scan_file(_scan_file),
 		 scan_stream(_scan_stream) {}
 
-	constexpr auto WithInit(bool (*_init)(const ConfigBlock &block),
+	constexpr auto WithInit(bool (*_init)(BlockView block),
 				void (*_finish)() noexcept = nullptr) const noexcept {
 		auto copy = *this;
 		copy.init = _init;
@@ -193,7 +194,7 @@ struct DecoderPlugin {
 	 * @return true if the plugin was initialized successfully, false if
 	 * the plugin is not available
 	 */
-	bool Init(const ConfigBlock &block) const {
+	bool Init(BlockView block) const {
 		return init != nullptr
 			? init(block)
 			: true;

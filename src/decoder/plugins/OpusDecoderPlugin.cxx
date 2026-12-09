@@ -49,7 +49,7 @@ IsOpusTags(const ogg_packet &packet) noexcept
 }
 
 static bool
-mpd_opus_init([[maybe_unused]] const ConfigBlock &block)
+mpd_opus_init([[maybe_unused]] BlockView block)
 {
 	LogDebug(opus_domain, opus_get_version_string());
 

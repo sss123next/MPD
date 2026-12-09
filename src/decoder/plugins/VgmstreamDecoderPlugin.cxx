@@ -27,6 +27,7 @@ extern "C" {
 
 #include <cassert>
 #include "config/PluginParams.hxx"
+#include "config/Registry.hxx"
 
 #define SUBSONG_PREFIX "song_"
 
@@ -40,7 +41,7 @@ static constexpr Domain vgmstream_domain("vgmstream");
 static libvgmstream_config_t vgmstream_config = {};
 
 static bool
-VgmstreamInit(const ConfigBlock &block)
+VgmstreamInit(BlockView block)
 {
 	const uint32_t version = libvgmstream_get_version();
 	unsigned major = version >> 24;
@@ -48,16 +49,16 @@ VgmstreamInit(const ConfigBlock &block)
 	unsigned patch = version & 0xFFFF;
 	FmtDebug(vgmstream_domain, "vgmstream {}.{}.{}", major, minor, patch);
 
-	vgmstream_config.ignore_loop = block.GetBlockValue("ignore_loop", false);
-	vgmstream_config.force_loop = block.GetBlockValue("force_loop", false);
+	vgmstream_config.ignore_loop = block.GetBool("ignore_loop", false);
+	vgmstream_config.force_loop = block.GetBool("force_loop", false);
 	vgmstream_config.really_force_loop =
-		block.GetBlockValue("really_force_loop", false);
-	vgmstream_config.ignore_fade = block.GetBlockValue("ignore_fade", false);
+		block.GetBool("really_force_loop", false);
+	vgmstream_config.ignore_fade = block.GetBool("ignore_fade", false);
 
 	// same defaults as plugins shipped with vgmstream
-	vgmstream_config.loop_count = block.GetBlockValue("loop_count", 2.0);
-	vgmstream_config.fade_time = block.GetBlockValue("fade_time", 10.0);
-	vgmstream_config.fade_delay = block.GetBlockValue("fade_delay", 0.0);
+	vgmstream_config.loop_count = block.GetDouble("loop_count", 2.0);
+	vgmstream_config.fade_time = block.GetDouble("fade_time", 10.0);
+	vgmstream_config.fade_delay = block.GetDouble("fade_delay", 0.0);
 
 	return true;
 }

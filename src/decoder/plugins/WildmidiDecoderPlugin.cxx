@@ -21,12 +21,13 @@
 
 extern "C" {
 #include <wildmidi_lib.h>
+#include "config/Registry.hxx"
 }
 
 static constexpr AudioFormat wildmidi_audio_format{48000, SampleFormat::S16, 2};
 
 static bool
-wildmidi_init(const ConfigBlock &block)
+wildmidi_init(BlockView block)
 {
 	const AllocatedPath path =
 		block.GetPath("config_file",

@@ -26,6 +26,7 @@
 #include <cassert>
 
 #include <stdlib.h>
+#include "config/Registry.hxx"
 
 #define SUBTUNE_PREFIX "tune_"
 
@@ -54,17 +55,21 @@ static int gme_accuracy;
 static unsigned gme_default_fade;
 
 static bool
-gme_plugin_init([[maybe_unused]] const ConfigBlock &block)
+gme_plugin_init([[maybe_unused]] BlockView block)
 {
-	auto accuracy = block.GetBlockParam("accuracy");
-	gme_accuracy = accuracy != nullptr
-		? (int)accuracy->GetBoolValue()
-		: -1;
+	const char *acc = block.GetValue("accuracy");
+	if (acc != nullptr) {
+		try {
+			gme_accuracy = ParseBool(acc) ? 1 : 0;
+		} catch (...) {
+			std::throw_with_nested(FmtRuntimeError("Error in setting 'accuracy' on line {}",
+							       block.GetLineNumber()));
+		}
+	} else {
+		gme_accuracy = -1;
+	}
 
-	auto fade = block.GetBlockParam("default_fade");
-	gme_default_fade = fade != nullptr
-		? fade->GetUnsignedValue() * 1000
-		: 8000;
+	gme_default_fade = block.GetPositive("default_fade", 8) * 1000;
 
 	return true;
 }

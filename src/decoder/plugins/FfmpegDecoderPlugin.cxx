@@ -48,6 +48,7 @@ extern "C" {
 
 #include <cstring>
 #include "config/PluginParams.hxx"
+#include "config/Registry.hxx"
 
 using std::string_view_literals::operator""sv;
 
@@ -100,7 +101,7 @@ FfmpegOpenInput(AVIOContext *pb,
 }
 
 static bool
-ffmpeg_init(const ConfigBlock &block)
+ffmpeg_init(BlockView block)
 {
 	FfmpegInit();
 
@@ -110,7 +111,7 @@ ffmpeg_init(const ConfigBlock &block)
 	};
 
 	for (const char *name : option_names) {
-		const char *value = block.GetBlockValue(name);
+		const char *value = block.GetValue(name);
 		if (value != nullptr)
 			av_dict_set(&avformat_options, name, value, 0);
 	}

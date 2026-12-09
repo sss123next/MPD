@@ -23,6 +23,7 @@
 
 #include <stdlib.h> // for strtod(), strtol()
 #include "config/PluginParams.hxx"
+#include "config/Registry.hxx"
 
 static constexpr Domain fluidsynth_domain("fluidsynth");
 
@@ -222,16 +223,16 @@ fluidsynth_mpd_log_function(int level,
 }
 
 static bool
-fluidsynth_init(const ConfigBlock &block)
+fluidsynth_init(BlockView block)
 {
-	sample_rate = block.GetPositiveValue("sample_rate", 48000U);
+	sample_rate = block.GetPositive("sample_rate", 48000U);
 	CheckSampleRate(sample_rate);
 
-	soundfont_path = block.GetBlockValue("soundfont",
+	soundfont_path = block.GetValue("soundfont",
 					     "/usr/share/sounds/sf2/FluidR3_GM.sf2");
 
 	char *endptr;
-	const char *svalue = block.GetBlockValue("gain");
+	const char *svalue = block.GetValue("gain");
 	if (svalue != nullptr) {
 		gain = strtod(svalue, &endptr);
 		if (svalue == endptr || *endptr != 0) {
@@ -244,12 +245,12 @@ fluidsynth_init(const ConfigBlock &block)
 	fluid_set_log_function(LAST_LOG_LEVEL,
 			       fluidsynth_mpd_log_function, nullptr);
 
-	if (const auto *param = block.GetBlockParam("settings")) {
+	if (const char *settings_value = block.GetValue("settings")) {
 		try {
-			fluidsynth_settings = ParseFluidsynthSettings(param->value);
+			fluidsynth_settings = ParseFluidsynthSettings(settings_value);
 		} catch (...) {
 			std::throw_with_nested(FmtRuntimeError("Error in line {}",
-							       param->line));
+							       block.GetLineNumber()));
 		}
 	}
 
