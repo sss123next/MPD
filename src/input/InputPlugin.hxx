@@ -22,13 +22,6 @@ struct InputPlugin {
 	const char *name;
 
 	/**
-	 * Optional: a nullptr-terminated array of parameter
-	 * descriptors for the ConfigBlock keys this plugin
-	 * recognises.
-	 */
-	const ConfigBlockParam *block_params = nullptr;
-
-	/**
 	 * A nullptr-terminated list of URI prefixes handled by this
 	 * plugin.  This is usually a string in the form "scheme://".
 	 */
@@ -74,6 +67,13 @@ struct InputPlugin {
 	 */
 	std::unique_ptr<RemoteTagScanner> (*scan_tags)(std::string_view uri,
 						       RemoteTagHandler &handler) = nullptr;
+
+	/**
+	 * Optional: a nullptr-terminated array of parameter
+	 * descriptors for the ConfigBlock keys this plugin
+	 * recognises.  Used by --example-config.
+	 */
+	const ConfigBlockParam *block_params = nullptr;
 
 	[[gnu::pure]]
 	bool SupportsUri(std::string_view uri) const noexcept;

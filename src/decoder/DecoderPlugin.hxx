@@ -22,13 +22,6 @@ struct DecoderPlugin {
 	const char *name;
 
 	/**
-	 * Optional: a nullptr-terminated array of parameter
-	 * descriptors for the ConfigBlock keys this plugin
-	 * recognises.
-	 */
-	const ConfigBlockParam *block_params = nullptr;
-
-	/**
 	 * Initialize the decoder plugin.  Optional method.
 	 *
 	 * @param param a configuration block for this plugin, or nullptr
@@ -109,6 +102,13 @@ struct DecoderPlugin {
 	/* last element in these arrays must always be a nullptr: */
 	const char *const*suffixes = nullptr;
 	const char *const*mime_types = nullptr;
+
+	/**
+	 * Optional: a nullptr-terminated array of parameter
+	 * descriptors for the ConfigBlock keys this plugin
+	 * recognises.  Used by --example-config.
+	 */
+	const ConfigBlockParam *block_params = nullptr;
 
 	constexpr DecoderPlugin(const char *_name,
 				void (*_file_decode)(DecoderClient &client,
