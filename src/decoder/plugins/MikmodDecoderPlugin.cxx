@@ -16,6 +16,7 @@
 #include <mikmod.h>
 
 #include <cassert>
+#include "config/PluginParams.hxx"
 
 static constexpr Domain mikmod_domain("mikmod");
 
@@ -200,4 +201,4 @@ constexpr DecoderPlugin mikmod_decoder_plugin =
 	DecoderPlugin("mikmod",
 		      mikmod_decoder_file_decode, mikmod_decoder_scan_file)
 	.WithInit(mikmod_decoder_init, mikmod_decoder_finish)
-	.WithSuffixes(mikmod_decoder_suffixes);
+	.WithBlockParams(decoder_params_mikmod);

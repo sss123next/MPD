@@ -180,6 +180,12 @@ struct DecoderPlugin {
 		return copy;
 	}
 
+	constexpr auto WithBlockParams(const ConfigBlockParam *_block_params) const noexcept {
+		auto copy = *this;
+		copy.block_params = _block_params;
+		return copy;
+	}
+
 	/**
 	 * Initialize a decoder plugin.
 	 *

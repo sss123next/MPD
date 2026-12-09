@@ -41,6 +41,7 @@
 #include <array>
 #include <limits>
 #include <memory>
+#include "config/PluginParams.hxx"
 
 #define SUBTUNE_PREFIX "tune_"
 
@@ -579,4 +580,4 @@ constexpr DecoderPlugin sidplay_decoder_plugin =
 	DecoderPlugin("sidplay", sidplay_file_decode, sidplay_scan_file)
 	.WithInit(sidplay_init, sidplay_finish)
 	.WithContainer(sidplay_container_scan)
-	.WithSuffixes(sidplay_suffixes);
+	.WithBlockParams(decoder_params_sidplay);

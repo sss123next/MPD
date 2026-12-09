@@ -25,6 +25,7 @@
 
 #include <unistd.h> /* for usleep() */
 #include <stdlib.h>
+#include "config/PluginParams.hxx"
 
 static constexpr unsigned MAX_PORTS = 16;
 
@@ -727,4 +728,5 @@ const struct AudioOutputPlugin jack_output_plugin = {
 	mpd_jack_test_default_device,
 	mpd_jack_init,
 	nullptr,
+	audio_output_params_jack,
 };

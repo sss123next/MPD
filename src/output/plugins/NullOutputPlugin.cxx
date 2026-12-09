@@ -6,6 +6,7 @@
 #include "../Timer.hxx"
 
 #include <optional>
+#include "config/PluginParams.hxx"
 
 class NullOutput final  : AudioOutput {
 	const bool sync;
@@ -60,4 +61,5 @@ const struct AudioOutputPlugin null_output_plugin = {
 	nullptr,
 	&NullOutput::Create,
 	nullptr,
+	audio_output_params_null,
 };

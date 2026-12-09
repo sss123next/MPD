@@ -35,6 +35,7 @@
 #include <atomic>
 #include <string>
 #include <forward_list>
+#include "config/PluginParams.hxx"
 
 static const char default_device[] = "default";
 
@@ -1326,4 +1327,5 @@ constexpr struct AudioOutputPlugin alsa_output_plugin = {
 	alsa_test_default_device,
 	&AlsaOutput::Create,
 	&alsa_mixer_plugin,
+	audio_output_params_alsa,
 };

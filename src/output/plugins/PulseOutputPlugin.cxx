@@ -26,6 +26,7 @@
 
 #ifdef _WIN32
 #include <processenv.h>
+#include "config/PluginParams.hxx"
 #endif
 
 #define MPD_PULSE_NAME "Music Player Daemon"
@@ -931,4 +932,5 @@ constexpr struct AudioOutputPlugin pulse_output_plugin = {
 	pulse_output_test_default_device,
 	PulseOutput::Create,
 	&pulse_mixer_plugin,
+	audio_output_params_pulse,
 };

@@ -1,27 +1,27 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Copyright The Music Player Daemon Project
 
-#ifndef MPD_CONFIG_EXAMPLE_PARAMS_HXX
-#define MPD_CONFIG_EXAMPLE_PARAMS_HXX
+#ifndef MPD_CONFIG_PLUGIN_PARAMS_HXX
+#define MPD_CONFIG_PLUGIN_PARAMS_HXX
 
 #include "Templates.hxx"
 
 /**
- * Central registry of block-parameter descriptors for the
- * --example-config output.
+ * Central registry of block-parameter descriptors for all plugins.
  *
- * Each plugin type is identified by its block-type name and its
- * plugin-name, followed by the list of parameters it accepts inside
- * the block.
+ * Each array is `inline constexpr` so it can be referenced from
+ * multiple translation units (C++17 inline semantics).
  *
- * The arrays are terminated by a sentinel entry with name == nullptr.
+ * Arrays are nullptr-terminated (last entry has name == nullptr).
+ * A plugin's .cxx sets `.block_params = params_for_xxx` to make
+ * its parameters discoverable by the ConfigRegistry.
  */
 
 /* ------------------------------------------------------------------ */
 /*  audio_output plugins                                               */
 /* ------------------------------------------------------------------ */
 
-static constexpr ConfigBlockParam audio_output_params_alsa[] = {
+inline constexpr ConfigBlockParam audio_output_params_alsa[] = {
 	{ "device", ConfigType::STRING,
 	  "ALSA device (e.g. hw:0,0, default, or plug:dmix)",
 	  "" },
@@ -64,7 +64,7 @@ static constexpr ConfigBlockParam audio_output_params_alsa[] = {
 	{ nullptr, ConfigType::STRING, nullptr, nullptr },
 };
 
-static constexpr ConfigBlockParam audio_output_params_pulse[] = {
+inline constexpr ConfigBlockParam audio_output_params_pulse[] = {
 	{ "server", ConfigType::STRING,
 	  "PulseAudio server address",
 	  "" },
@@ -83,7 +83,7 @@ static constexpr ConfigBlockParam audio_output_params_pulse[] = {
 	{ nullptr, ConfigType::STRING, nullptr, nullptr },
 };
 
-static constexpr ConfigBlockParam audio_output_params_httpd[] = {
+inline constexpr ConfigBlockParam audio_output_params_httpd[] = {
 	{ "encoder", ConfigType::STRING,
 	  "Encoder: vorbis, lame, wave, opus, flac",
 	  "" },
@@ -111,7 +111,7 @@ static constexpr ConfigBlockParam audio_output_params_httpd[] = {
 	{ nullptr, ConfigType::STRING, nullptr, nullptr },
 };
 
-static constexpr ConfigBlockParam audio_output_params_fifo[] = {
+inline constexpr ConfigBlockParam audio_output_params_fifo[] = {
 	{ "path", ConfigType::PATH,
 	  "FIFO path (e.g. /tmp/mpd.fifo)",
 	  "" },
@@ -124,7 +124,7 @@ static constexpr ConfigBlockParam audio_output_params_fifo[] = {
 	{ nullptr, ConfigType::STRING, nullptr, nullptr },
 };
 
-static constexpr ConfigBlockParam audio_output_params_pipe[] = {
+inline constexpr ConfigBlockParam audio_output_params_pipe[] = {
 	{ "command", ConfigType::STRING,
 	  "Shell command to pipe PCM data to",
 	  "" },
@@ -137,7 +137,7 @@ static constexpr ConfigBlockParam audio_output_params_pipe[] = {
 	{ nullptr, ConfigType::STRING, nullptr, nullptr },
 };
 
-static constexpr ConfigBlockParam audio_output_params_null[] = {
+inline constexpr ConfigBlockParam audio_output_params_null[] = {
 	{ "format", ConfigType::STRING,
 	  "Audio format (sample_rate:bits:channels)",
 	  "" },
@@ -147,7 +147,7 @@ static constexpr ConfigBlockParam audio_output_params_null[] = {
 	{ nullptr, ConfigType::STRING, nullptr, nullptr },
 };
 
-static constexpr ConfigBlockParam audio_output_params_shout[] = {
+inline constexpr ConfigBlockParam audio_output_params_shout[] = {
 	{ "encoder", ConfigType::STRING,
 	  "Encoder: vorbis, lame, opus, flac",
 	  "" },
@@ -199,7 +199,7 @@ static constexpr ConfigBlockParam audio_output_params_shout[] = {
 	{ nullptr, ConfigType::STRING, nullptr, nullptr },
 };
 
-static constexpr ConfigBlockParam audio_output_params_recorder[] = {
+inline constexpr ConfigBlockParam audio_output_params_recorder[] = {
 	{ "encoder", ConfigType::STRING,
 	  "Encoder: vorbis, lame, wave, opus, flac",
 	  "" },
@@ -221,7 +221,7 @@ static constexpr ConfigBlockParam audio_output_params_recorder[] = {
 	{ nullptr, ConfigType::STRING, nullptr, nullptr },
 };
 
-static constexpr ConfigBlockParam audio_output_params_oss[] = {
+inline constexpr ConfigBlockParam audio_output_params_oss[] = {
 	{ "device", ConfigType::STRING,
 	  "OSS device (e.g. /dev/dsp)",
 	  "/dev/dsp" },
@@ -240,7 +240,7 @@ static constexpr ConfigBlockParam audio_output_params_oss[] = {
 	{ nullptr, ConfigType::STRING, nullptr, nullptr },
 };
 
-static constexpr ConfigBlockParam audio_output_params_jack[] = {
+inline constexpr ConfigBlockParam audio_output_params_jack[] = {
 	{ "ports", ConfigType::STRING,
 	  "JACK port names (comma-separated)",
 	  "left,right" },
@@ -256,7 +256,7 @@ static constexpr ConfigBlockParam audio_output_params_jack[] = {
 	{ nullptr, ConfigType::STRING, nullptr, nullptr },
 };
 
-static constexpr ConfigBlockParam audio_output_params_pipewire[] = {
+inline constexpr ConfigBlockParam audio_output_params_pipewire[] = {
 	{ "media_role", ConfigType::STRING,
 	  "PipeWire media role property",
 	  "" },
@@ -275,7 +275,7 @@ static constexpr ConfigBlockParam audio_output_params_pipewire[] = {
 	{ nullptr, ConfigType::STRING, nullptr, nullptr },
 };
 
-static constexpr ConfigBlockParam audio_output_params_sndio[] = {
+inline constexpr ConfigBlockParam audio_output_params_sndio[] = {
 	{ "device", ConfigType::STRING,
 	  "sndio device name",
 	  "" },
@@ -288,7 +288,7 @@ static constexpr ConfigBlockParam audio_output_params_sndio[] = {
 	{ nullptr, ConfigType::STRING, nullptr, nullptr },
 };
 
-static constexpr ConfigBlockParam audio_output_params_openal[] = {
+inline constexpr ConfigBlockParam audio_output_params_openal[] = {
 	{ "device", ConfigType::STRING,
 	  "OpenAL device name",
 	  "" },
@@ -301,7 +301,7 @@ static constexpr ConfigBlockParam audio_output_params_openal[] = {
 	{ nullptr, ConfigType::STRING, nullptr, nullptr },
 };
 
-static constexpr ConfigBlockParam audio_output_params_osx[] = {
+inline constexpr ConfigBlockParam audio_output_params_osx[] = {
 	{ "device", ConfigType::STRING,
 	  "OS X audio device name",
 	  "" },
@@ -321,11 +321,11 @@ static constexpr ConfigBlockParam audio_output_params_osx[] = {
 /*  decoder plugins                                                    */
 /* ------------------------------------------------------------------ */
 
-static constexpr ConfigBlockParam decoder_params_ffmpeg[] = {
+inline constexpr ConfigBlockParam decoder_params_ffmpeg[] = {
 	{ nullptr, ConfigType::STRING, nullptr, nullptr },
 };
 
-static constexpr ConfigBlockParam decoder_params_fluidsynth[] = {
+inline constexpr ConfigBlockParam decoder_params_fluidsynth[] = {
 	{ "soundfont", ConfigType::PATH,
 	  "SoundFont file to load",
 	  "" },
@@ -335,7 +335,7 @@ static constexpr ConfigBlockParam decoder_params_fluidsynth[] = {
 	{ nullptr, ConfigType::STRING, nullptr, nullptr },
 };
 
-static constexpr ConfigBlockParam decoder_params_openmpt[] = {
+inline constexpr ConfigBlockParam decoder_params_openmpt[] = {
 	{ "repeat_count", ConfigType::UNSIGNED,
 	  "Module repeat count (-1 = infinite)",
 	  "0" },
@@ -363,7 +363,7 @@ static constexpr ConfigBlockParam decoder_params_openmpt[] = {
 	{ nullptr, ConfigType::STRING, nullptr, nullptr },
 };
 
-static constexpr ConfigBlockParam decoder_params_modplug[] = {
+inline constexpr ConfigBlockParam decoder_params_modplug[] = {
 	{ "resampling_mode", ConfigType::STRING,
 	  "Resampling mode: fir, spline, linear, nearest",
 	  "fir" },
@@ -373,14 +373,14 @@ static constexpr ConfigBlockParam decoder_params_modplug[] = {
 	{ nullptr, ConfigType::STRING, nullptr, nullptr },
 };
 
-static constexpr ConfigBlockParam decoder_params_mikmod[] = {
+inline constexpr ConfigBlockParam decoder_params_mikmod[] = {
 	{ "loop", ConfigType::BOOL,
 	  "Enable module looping",
 	  "no" },
 	{ nullptr, ConfigType::STRING, nullptr, nullptr },
 };
 
-static constexpr ConfigBlockParam decoder_params_sidplay[] = {
+inline constexpr ConfigBlockParam decoder_params_sidplay[] = {
 	{ "default_genre", ConfigType::STRING,
 	  "Default genre for SID tunes",
 	  "" },
@@ -393,7 +393,7 @@ static constexpr ConfigBlockParam decoder_params_sidplay[] = {
 	{ nullptr, ConfigType::STRING, nullptr, nullptr },
 };
 
-static constexpr ConfigBlockParam decoder_params_vgmstream[] = {
+inline constexpr ConfigBlockParam decoder_params_vgmstream[] = {
 	{ "ignore_loop", ConfigType::BOOL,
 	  "Ignore loop points and play once",
 	  "no" },
@@ -418,14 +418,14 @@ static constexpr ConfigBlockParam decoder_params_vgmstream[] = {
 	{ nullptr, ConfigType::STRING, nullptr, nullptr },
 };
 
-static constexpr ConfigBlockParam decoder_params_mpg123[] = {
+inline constexpr ConfigBlockParam decoder_params_mpg123[] = {
 	{ "full_scan", ConfigType::BOOL,
 	  "Perform full scan of the file (slower but more accurate)",
 	  "no" },
 	{ nullptr, ConfigType::STRING, nullptr, nullptr },
 };
 
-static constexpr ConfigBlockParam decoder_params_dsdiff[] = {
+inline constexpr ConfigBlockParam decoder_params_dsdiff[] = {
 	{ "lsbitfirst", ConfigType::BOOL,
 	  "DSD data is LSB first instead of MSB first",
 	  "no" },
@@ -436,7 +436,7 @@ static constexpr ConfigBlockParam decoder_params_dsdiff[] = {
 /*  input plugins                                                      */
 /* ------------------------------------------------------------------ */
 
-static constexpr ConfigBlockParam input_params_curl[] = {
+inline constexpr ConfigBlockParam input_params_curl[] = {
 	{ "proxy", ConfigType::STRING,
 	  "HTTP proxy URL (e.g. http://proxy:8080)",
 	  "" },
@@ -479,7 +479,7 @@ static constexpr ConfigBlockParam input_params_curl[] = {
 	{ nullptr, ConfigType::STRING, nullptr, nullptr },
 };
 
-static constexpr ConfigBlockParam input_params_qobuz[] = {
+inline constexpr ConfigBlockParam input_params_qobuz[] = {
 	{ "base_url", ConfigType::STRING,
 	  "Qobuz API base URL",
 	  "" },
@@ -507,7 +507,7 @@ static constexpr ConfigBlockParam input_params_qobuz[] = {
 	{ nullptr, ConfigType::STRING, nullptr, nullptr },
 };
 
-static constexpr ConfigBlockParam input_params_cdio_paranoia[] = {
+inline constexpr ConfigBlockParam input_params_cdio_paranoia[] = {
 	{ "default_byte_order", ConfigType::STRING,
 	  "Default byte order for CD audio: little_endian, big_endian",
 	  "" },
@@ -515,49 +515,6 @@ static constexpr ConfigBlockParam input_params_cdio_paranoia[] = {
 	  "CD-ROM read speed",
 	  "0" },
 	{ nullptr, ConfigType::STRING, nullptr, nullptr },
-};
-
-/* ------------------------------------------------------------------ */
-/*  Mapping from plugin name to its block params                       */
-/* ------------------------------------------------------------------ */
-
-struct ExampleBlockParamMap {
-	const char *block_type;   /**< e.g. "audio_output" */
-	const char *plugin_name;  /**< e.g. "alsa" */
-	const ConfigBlockParam *params;
-};
-
-static constexpr ExampleBlockParamMap example_block_params[] = {
-	/* audio_output */
-	{ "audio_output", "alsa",    audio_output_params_alsa },
-	{ "audio_output", "pulse",   audio_output_params_pulse },
-	{ "audio_output", "httpd",   audio_output_params_httpd },
-	{ "audio_output", "fifo",    audio_output_params_fifo },
-	{ "audio_output", "pipe",    audio_output_params_pipe },
-	{ "audio_output", "null",    audio_output_params_null },
-	{ "audio_output", "shout",   audio_output_params_shout },
-	{ "audio_output", "recorder",audio_output_params_recorder },
-	{ "audio_output", "oss",     audio_output_params_oss },
-	{ "audio_output", "jack",    audio_output_params_jack },
-	{ "audio_output", "pipewire",audio_output_params_pipewire },
-	{ "audio_output", "sndio",   audio_output_params_sndio },
-	{ "audio_output", "openal",  audio_output_params_openal },
-	{ "audio_output", "osx",     audio_output_params_osx },
-	/* decoder */
-	{ "decoder", "ffmpeg",       decoder_params_ffmpeg },
-	{ "decoder", "fluidsynth",   decoder_params_fluidsynth },
-	{ "decoder", "openmpt",      decoder_params_openmpt },
-	{ "decoder", "modplug",      decoder_params_modplug },
-	{ "decoder", "mikmod",       decoder_params_mikmod },
-	{ "decoder", "sidplay",      decoder_params_sidplay },
-	{ "decoder", "vgmstream",    decoder_params_vgmstream },
-	{ "decoder", "mpg123",       decoder_params_mpg123 },
-	{ "decoder", "dsdiff",       decoder_params_dsdiff },
-	/* input */
-	{ "input", "curl",           input_params_curl },
-	{ "input", "qobuz",          input_params_qobuz },
-	{ "input", "cdio_paranoia",  input_params_cdio_paranoia },
-	{ nullptr, nullptr, nullptr },
 };
 
 #endif

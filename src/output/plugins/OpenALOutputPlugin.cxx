@@ -13,6 +13,7 @@
 #else
 #include <OpenAL/al.h>
 #include <OpenAL/alc.h>
+#include "config/PluginParams.hxx"
 /* on macOS, OpenAL is deprecated, but since the user asked to enable
    this plugin, let's ignore the compiler warnings */
 #pragma GCC diagnostic ignored "-Wdeprecated-declarations"
@@ -209,4 +210,5 @@ const struct AudioOutputPlugin openal_output_plugin = {
 	nullptr,
 	OpenALOutput::Create,
 	nullptr,
+	audio_output_params_openal,
 };

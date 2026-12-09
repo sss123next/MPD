@@ -19,6 +19,7 @@
 #include <libmodplug/modplug.h>
 
 #include <cassert>
+#include "config/PluginParams.hxx"
 
 static constexpr Domain modplug_domain("modplug");
 
@@ -142,4 +143,4 @@ static constexpr const char *mod_suffixes[] = {
 constexpr DecoderPlugin modplug_decoder_plugin =
 	DecoderPlugin("modplug", mod_decode, modplug_scan_stream)
 	.WithInit(modplug_decoder_init)
-	.WithSuffixes(mod_suffixes);
+	.WithBlockParams(decoder_params_modplug);

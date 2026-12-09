@@ -46,6 +46,7 @@
 #include <numeric>
 #include <stdexcept>
 #include <string>
+#include "config/PluginParams.hxx"
 
 static constexpr Domain pipewire_output_domain("pipewire_output");
 
@@ -1071,6 +1072,7 @@ const struct AudioOutputPlugin pipewire_output_plugin = {
 	nullptr,
 	&PipeWireOutput::Create,
 	&pipewire_mixer_plugin,
+	audio_output_params_pipewire,
 };
 
 void

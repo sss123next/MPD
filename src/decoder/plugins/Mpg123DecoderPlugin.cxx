@@ -32,6 +32,7 @@
 #include <mpg123.h>
 
 #include <stdio.h>
+#include "config/PluginParams.hxx"
 
 using std::string_view_literals::operator""sv;
 
@@ -598,4 +599,4 @@ constexpr DecoderPlugin mpg123_decoder_plugin =
 		      mpd_mpg123_stream_decode, mpd_mpg123_scan_stream,
 		      mpd_mpg123_file_decode, mpd_mpg123_scan_file)
 	.WithInit(mpd_mpg123_init, mpd_mpg123_finish)
-	.WithSuffixes(mpg123_suffixes);
+	.WithBlockParams(decoder_params_mpg123);

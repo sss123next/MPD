@@ -25,6 +25,7 @@
 #include <unistd.h>
 
 #include <sys/soundcard.h>
+#include "config/PluginParams.hxx"
 
 /* We got bug reports from FreeBSD users who said that the two 24 bit
    formats generate white noise on FreeBSD, but 32 bit works.  This is
@@ -741,4 +742,5 @@ constexpr struct AudioOutputPlugin oss_output_plugin = {
 	oss_output_test_default_device,
 	OssOutput::Create,
 	&oss_mixer_plugin,
+	audio_output_params_oss,
 };

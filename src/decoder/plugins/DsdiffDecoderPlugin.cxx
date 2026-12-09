@@ -22,6 +22,7 @@
 #include "util/SpanCast.hxx"
 #include "tag/Handler.hxx"
 #include "DsdLib.hxx"
+#include "config/PluginParams.hxx"
 
 using std::string_view_literals::operator""sv;
 
@@ -518,4 +519,4 @@ constexpr DecoderPlugin dsdiff_decoder_plugin =
 	DecoderPlugin("dsdiff", dsdiff_stream_decode, dsdiff_scan_stream)
 	.WithInit(dsdiff_init)
 	.WithSuffixes(dsdiff_suffixes)
-	.WithMimeTypes(dsdiff_mime_types);
+	.WithBlockParams(decoder_params_dsdiff);

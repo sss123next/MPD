@@ -26,6 +26,7 @@
 #include <cstdint>
 
 #include <cdio/cd_types.h>
+#include "config/PluginParams.hxx"
 
 using std::string_view_literals::operator""sv;
 
@@ -365,4 +366,5 @@ const InputPlugin input_plugin_cdio_paranoia = {
 	nullptr,
 	input_cdio_open,
 	nullptr
+	input_params_cdio_paranoia,
 };

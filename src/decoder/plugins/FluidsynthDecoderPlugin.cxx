@@ -22,6 +22,7 @@
 #include <vector>
 
 #include <stdlib.h> // for strtod(), strtol()
+#include "config/PluginParams.hxx"
 
 static constexpr Domain fluidsynth_domain("fluidsynth");
 
@@ -382,4 +383,4 @@ constexpr DecoderPlugin fluidsynth_decoder_plugin =
 	DecoderPlugin("fluidsynth",
 		      fluidsynth_file_decode, fluidsynth_scan_file)
 	.WithInit(fluidsynth_init, fluidsynth_finish)
-	.WithSuffixes(fluidsynth_suffixes);
+	.WithBlockParams(decoder_params_fluidsynth);

@@ -9,6 +9,7 @@
 #include <stdexcept>
 
 #include <stdio.h>
+#include "config/PluginParams.hxx"
 
 class PipeOutput final : AudioOutput {
 	const std::string cmd;
@@ -63,4 +64,5 @@ const struct AudioOutputPlugin pipe_output_plugin = {
 	nullptr,
 	&PipeOutput::Create,
 	nullptr,
+	audio_output_params_pipe,
 };

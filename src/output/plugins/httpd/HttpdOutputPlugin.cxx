@@ -22,6 +22,7 @@
 #include <stdexcept>
 
 #include <cstring>
+#include "config/PluginParams.hxx"
 
 const Domain httpd_output_domain("httpd_output");
 
@@ -458,4 +459,5 @@ const struct AudioOutputPlugin httpd_output_plugin = {
 	nullptr,
 	&HttpdOutput::Create,
 	nullptr,
+audio_output_params_httpd,
 };

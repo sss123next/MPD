@@ -8,7 +8,7 @@
 #include "Parser.hxx"
 #include "Templates.hxx"
 #include "Option.hxx"
-#include "ExampleParams.hxx"
+#include "PluginParams.hxx"
 #include "fs/AllocatedPath.hxx"
 
 #include <algorithm>
@@ -616,7 +616,52 @@ ConfigRegistry::DumpExampleConfig(FILE *fp) const noexcept
 	}
 }
 
-// ---- Initialisation: register built-in templates ----
+// ---- Initialisation: register built-in templates and plugin params ----
+
+/**
+ * Static mapping from (block_type, plugin_name) → ConfigBlockParam[],
+ * sourced from PluginParams.hxx.  Kept in sync with the actual
+ * .block_params fields on the plugin structs.
+ *
+ * This table is used by the registry initialisation so that block
+ * params are discoverable even before any plugin code runs.
+ */
+static constexpr struct PluginParamEntry {
+	const char *block_type;
+	const char *plugin_name;
+	const ConfigBlockParam *params;
+} plugin_param_entries[] = {
+	/* audio_output */
+	{ "audio_output", "alsa",    audio_output_params_alsa },
+	{ "audio_output", "pulse",   audio_output_params_pulse },
+	{ "audio_output", "httpd",   audio_output_params_httpd },
+	{ "audio_output", "fifo",    audio_output_params_fifo },
+	{ "audio_output", "pipe",    audio_output_params_pipe },
+	{ "audio_output", "null",    audio_output_params_null },
+	{ "audio_output", "shout",   audio_output_params_shout },
+	{ "audio_output", "recorder",audio_output_params_recorder },
+	{ "audio_output", "oss",     audio_output_params_oss },
+	{ "audio_output", "jack",    audio_output_params_jack },
+	{ "audio_output", "pipewire",audio_output_params_pipewire },
+	{ "audio_output", "sndio",   audio_output_params_sndio },
+	{ "audio_output", "openal",  audio_output_params_openal },
+	{ "audio_output", "osx",     audio_output_params_osx },
+	/* decoder */
+	{ "decoder", "ffmpeg",       decoder_params_ffmpeg },
+	{ "decoder", "fluidsynth",   decoder_params_fluidsynth },
+	{ "decoder", "openmpt",      decoder_params_openmpt },
+	{ "decoder", "modplug",      decoder_params_modplug },
+	{ "decoder", "mikmod",       decoder_params_mikmod },
+	{ "decoder", "sidplay",      decoder_params_sidplay },
+	{ "decoder", "vgmstream",    decoder_params_vgmstream },
+	{ "decoder", "mpg123",       decoder_params_mpg123 },
+	{ "decoder", "dsdiff",       decoder_params_dsdiff },
+	/* input */
+	{ "input", "curl",           input_params_curl },
+	{ "input", "qobuz",          input_params_qobuz },
+	{ "input", "cdio_paranoia",  input_params_cdio_paranoia },
+	{ nullptr, nullptr, nullptr },
+};
 
 struct ConfigRegistryInit {
 	ConfigRegistryInit() noexcept {
@@ -635,12 +680,12 @@ struct ConfigRegistryInit {
 			r.RegisterBlock(t.name, t.description, t.repeatable);
 		}
 
-		/* register per-plugin block params from ExampleParams */
-		for (const auto *map = example_block_params;
-		     map->block_type != nullptr; ++map) {
-			r.RegisterBlockParam(map->block_type,
-					     map->plugin_name,
-					     map->params);
+		/* register per-plugin block params */
+		for (const auto *entry = plugin_param_entries;
+		     entry->block_type != nullptr; ++entry) {
+			r.RegisterBlockParam(entry->block_type,
+					     entry->plugin_name,
+					     entry->params);
 		}
 	}
 };

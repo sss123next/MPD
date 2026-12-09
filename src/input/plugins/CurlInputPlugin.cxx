@@ -44,6 +44,7 @@
 #include <cstring>
 
 #include <curl/curl.h>
+#include "config/PluginParams.hxx"
 
 using std::string_view_literals::operator""sv;
 
@@ -649,4 +650,5 @@ const struct InputPlugin input_plugin_curl = {
 	input_curl_finish,
 	input_curl_open,
 	input_curl_protocols
+	input_params_curl,
 };

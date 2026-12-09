@@ -47,6 +47,7 @@ extern "C" {
 #endif
 
 #include <cstring>
+#include "config/PluginParams.hxx"
 
 using std::string_view_literals::operator""sv;
 
@@ -944,4 +945,4 @@ constexpr DecoderPlugin ffmpeg_decoder_plugin =
 	.WithInit(ffmpeg_init, ffmpeg_finish)
 	.WithProtocols(ffmpeg_protocols, ffmpeg_uri_decode)
 	.WithSuffixes(ffmpeg_suffixes)
-	.WithMimeTypes(ffmpeg_mime_types);
+	.WithBlockParams(decoder_params_ffmpeg);

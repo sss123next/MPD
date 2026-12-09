@@ -13,6 +13,7 @@
 #include <libopenmpt/libopenmpt.hpp>
 
 #include <cassert>
+#include "config/PluginParams.hxx"
 
 static constexpr Domain openmpt_domain("openmpt");
 
@@ -155,4 +156,4 @@ static constexpr const char *mod_suffixes[] = {
 constexpr DecoderPlugin openmpt_decoder_plugin =
 	DecoderPlugin("openmpt", mod_decode, openmpt_scan_stream)
 	.WithInit(openmpt_decoder_init)
-	.WithSuffixes(mod_suffixes);
+	.WithBlockParams(decoder_params_openmpt);

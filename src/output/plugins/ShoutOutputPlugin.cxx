@@ -19,6 +19,7 @@
 #include <cassert>
 #include <memory>
 #include <stdexcept>
+#include "config/PluginParams.hxx"
 
 class ShoutConfig {
 	const char *const host;
@@ -466,4 +467,5 @@ const struct AudioOutputPlugin shout_output_plugin = {
 	nullptr,
 	&ShoutOutput::Create,
 	nullptr,
+	audio_output_params_shout,
 };

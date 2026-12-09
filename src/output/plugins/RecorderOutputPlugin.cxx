@@ -20,6 +20,7 @@
 #include <stdexcept>
 
 #include <stdlib.h>
+#include "config/PluginParams.hxx"
 
 static constexpr Domain recorder_domain("recorder");
 
@@ -326,4 +327,5 @@ const struct AudioOutputPlugin recorder_output_plugin = {
 	nullptr,
 	&RecorderOutput::Create,
 	nullptr,
+	audio_output_params_recorder,
 };

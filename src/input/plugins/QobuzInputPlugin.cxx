@@ -10,6 +10,7 @@
 #include "input/ProxyInputStream.hxx"
 #include "input/FailingInputStream.hxx"
 #include "input/InputPlugin.hxx"
+#include "config/PluginParams.hxx"
 #include "config/Block.hxx"
 #include "lib/crypto/MD5.hxx"
 #include "thread/Mutex.hxx"
@@ -211,4 +212,5 @@ const InputPlugin qobuz_input_plugin = {
 	OpenQobuzInput,
 	nullptr,
 	ScanQobuzTags,
+	input_params_qobuz,
 };

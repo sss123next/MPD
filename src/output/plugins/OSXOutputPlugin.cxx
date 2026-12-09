@@ -34,6 +34,7 @@
 #include <memory>
 #include <span>
 #include <thread>
+#include "config/PluginParams.hxx"
 
 #if (__MAC_OS_X_VERSION_MAX_ALLOWED < 120000)
 /* the "Main" identifiers were introduced in the macOS 12 SDK,
@@ -1065,4 +1066,5 @@ const struct AudioOutputPlugin osx_output_plugin = {
 	osx_output_test_default_device,
 	&OSXOutput::Create,
 	&osx_mixer_plugin,
+	audio_output_params_osx,
 };

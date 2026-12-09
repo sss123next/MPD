@@ -26,6 +26,7 @@ extern "C" {
 }
 
 #include <cassert>
+#include "config/PluginParams.hxx"
 
 #define SUBSONG_PREFIX "song_"
 
@@ -342,4 +343,4 @@ constexpr DecoderPlugin vgmstream_decoder_plugin =
 	DecoderPlugin("vgmstream", VgmstreamFileDecode, VgmstreamScanFile)
 		.WithInit(VgmstreamInit)
 		.WithContainer(VgmstreamContainerScan)
-		.WithSuffixes(VgmstreamSuffixes);
+		.WithBlockParams(decoder_params_vgmstream);

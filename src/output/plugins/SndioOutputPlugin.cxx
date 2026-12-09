@@ -10,6 +10,7 @@
 #include <sndio.h>
 
 #include <stdexcept>
+#include "config/PluginParams.hxx"
 
 #ifndef SIO_DEVANY
 /* this macro is missing in libroar-dev 1.0~beta2-3 (Debian Wheezy) */
@@ -176,4 +177,5 @@ constexpr struct AudioOutputPlugin sndio_output_plugin = {
 	sndio_test_default_device,
 	SndioOutput::Create,
 	&sndio_mixer_plugin,
+	audio_output_params_sndio,
 };

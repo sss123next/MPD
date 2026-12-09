@@ -21,6 +21,7 @@
 
 #include <sys/stat.h>
 #include <unistd.h>
+#include "config/PluginParams.hxx"
 
 class FifoOutput final : AudioOutput {
 	const AllocatedPath path;
@@ -208,4 +209,5 @@ const struct AudioOutputPlugin fifo_output_plugin = {
 	nullptr,
 	&FifoOutput::Create,
 	nullptr,
+	audio_output_params_fifo,
 };
