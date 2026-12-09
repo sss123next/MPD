@@ -29,6 +29,7 @@
 #include "io/uring/Features.h"
 #include "cmdline/OptionDef.hxx"
 #include "cmdline/OptionParser.hxx"
+#include "config/Registry.hxx"
 #include "util/Domain.hxx"
 #include "Version.h"
 
@@ -86,6 +87,7 @@ enum Option {
 	OPTION_VERSION,
 	OPTION_HELP,
 	OPTION_HELP2,
+	OPTION_EXAMPLE_CONFIG,
 };
 
 static constexpr OptionDef option_defs[] = {
@@ -100,6 +102,7 @@ static constexpr OptionDef option_defs[] = {
 	{"version", 'V', "print version number"},
 	{"help", 'h', "show help options"},
 	{nullptr, '?', nullptr}, // hidden, standard alias for --help
+	{"example-config", "print a complete example configuration file"},
 };
 
 static constexpr Domain cmdline_domain("cmdline");
@@ -365,6 +368,10 @@ ParseCommandLine(int argc, char **argv, CommandLineOptions &options,
 		case OPTION_HELP:
 		case OPTION_HELP2:
 			help();
+
+		case OPTION_EXAMPLE_CONFIG:
+			ConfigRegistry::Instance().DumpExampleConfig(stdout);
+			std::exit(EXIT_SUCCESS);
 		}
 	}
 

@@ -10,6 +10,7 @@ add_library(config STATIC
   Templates.cxx
   Domain.cxx
   Net.cxx
+  Registry.cxx
 )
 target_include_directories(config PUBLIC ${INC_BASE} ${INC_BUILD})
 # fmt_helpers — цель с определениями VFmtRuntimeError и VFmtSystemError

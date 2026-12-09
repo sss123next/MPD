@@ -10,6 +10,24 @@
 #pragma GCC diagnostic ignored "-Wshadow"
 #endif
 
+enum class ConfigType {
+	STRING,
+	PATH,
+	BOOL,
+	UNSIGNED,
+	POSITIVE,
+	SIZE,
+	DURATION,
+	BLOCK,
+};
+
+/**
+ * Returns a human-readable string representation of the ConfigType.
+ */
+[[gnu::pure]]
+const char *
+ToString(ConfigType type) noexcept;
+
 enum class ConfigOption {
 	MUSIC_DIR,
 	PLAYLIST_DIR,
