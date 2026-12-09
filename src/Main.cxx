@@ -46,6 +46,8 @@
 #include "config/PartitionConfig.hxx"
 #include "util/ScopeExit.hxx"
 
+#include "unix/Daemon.hxx"
+
 #ifdef __linux__
 #include "io/linux/ProcStatus.hxx"
 #endif
@@ -315,6 +317,9 @@ MainConfigured(const CommandLineOptions &options,
 	CheckUserGroup(raw_config);
 #endif
 
+	auto pid_file = raw_config.GetPath(ConfigOption::PID_FILE);
+	DaemonInit(std::move(pid_file));
+
 	TagLoadConfig(raw_config);
 
 	log_init(raw_config, options.verbose, options.log_stderr);
@@ -353,6 +358,9 @@ MainConfigured(const CommandLineOptions &options,
 
 	ConfigureFS(raw_config);
 	AtScopeExit() { DeinitFS(); };
+
+	DaemonBegin(options.daemon);
+	AtScopeExit() { DaemonFinish(); };
 
 	glue_mapper_init(instance, raw_config);
 
@@ -405,6 +413,8 @@ MainConfigured(const CommandLineOptions &options,
 						       instance.io_thread.GetEventLoop());
 
 	const ScopePlaylistPluginsInit playlist_plugins_init(raw_config);
+
+	DaemonCommit();
 
 #ifdef ENABLE_DBUS
 	instance.inhibit_idle = raw_config.GetBool(ConfigOption::INHIBIT_IDLE, false);

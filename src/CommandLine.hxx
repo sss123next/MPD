@@ -7,6 +7,7 @@
 struct ConfigData;
 
 struct CommandLineOptions {
+	bool daemon = false;
 	bool log_stderr = false;
 	bool verbose = false;
 };

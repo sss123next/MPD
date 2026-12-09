@@ -116,6 +116,7 @@ endif()
 if(NOT IS_ANDROID)
   list(APPEND MPD_SOURCES
     CommandLine.cxx
+    unix/Daemon.cxx
     unix/SignalHandlers.cxx
   )
 else()
