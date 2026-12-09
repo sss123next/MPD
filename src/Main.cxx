@@ -118,10 +118,10 @@ Instance *global_instance;
 #ifndef _WIN32
 
 static void
-CheckUserGroup(const ConfigData &config)
+CheckUserGroup()
 {
-	if ((config.GetParam(ConfigOption::USER) != nullptr ||
-	     config.GetParam(ConfigOption::GROUP) != nullptr) &&
+	if ((ConfigRegistry::Instance().GetString("user") != nullptr ||
+	     ConfigRegistry::Instance().GetString("group") != nullptr) &&
 	    geteuid() == 0)
 		throw std::runtime_error{"The settings \"user\" and \"group\" have been removed; "
 					 "please launch MPD as an unprivileged user"};
@@ -130,9 +130,9 @@ CheckUserGroup(const ConfigData &config)
 #endif
 
 static void
-glue_mapper_init(Instance &instance, const ConfigData &config)
+glue_mapper_init(Instance &instance)
 {
-	auto playlist_directory = config.GetPath(ConfigOption::PLAYLIST_DIR);
+	auto playlist_directory = ConfigRegistry::Instance().GetPath("playlist_directory");
 
 #ifdef ANDROID
 	/* if there is no explicit configuration, store playlists in
@@ -230,9 +230,9 @@ InitDatabaseAndStorage(Instance &instance, const ConfigData &config)
  * Configure and initialize the sticker subsystem.
  */
 static std::unique_ptr<StickerDatabase>
-LoadStickerDatabase(const ConfigData &config)
+LoadStickerDatabase()
 {
-	auto sticker_file = config.GetPath(ConfigOption::STICKER_FILE);
+	auto sticker_file = ConfigRegistry::Instance().GetPath("sticker_file");
 	if (sticker_file.IsNull())
 		return nullptr;
 
@@ -317,10 +317,10 @@ MainConfigured(const CommandLineOptions &options,
 	const PartitionConfig partition_config;
 
 #ifndef _WIN32
-	CheckUserGroup(raw_config);
+	CheckUserGroup();
 #endif
 
-	auto pid_file = raw_config.GetPath(ConfigOption::PID_FILE);
+	auto pid_file = ConfigRegistry::Instance().GetPath("pid_file");
 	DaemonInit(std::move(pid_file));
 
 	TagLoadConfig(raw_config);
@@ -345,7 +345,7 @@ MainConfigured(const CommandLineOptions &options,
 #endif
 
 	const unsigned max_clients =
-		raw_config.GetPositive(ConfigOption::MAX_CONN, 100);
+		ConfigRegistry::Instance().GetPositive("max_connections", 100);
 	instance.client_list = std::make_unique<ClientList>(max_clients);
 
 	const auto *input_cache_config = raw_config.GetBlock(ConfigBlockOption::INPUT_CACHE);
@@ -365,7 +365,7 @@ MainConfigured(const CommandLineOptions &options,
 	DaemonBegin(options.daemon);
 	AtScopeExit() { DaemonFinish(); };
 
-	glue_mapper_init(instance, raw_config);
+	glue_mapper_init(instance);
 
 	initPermissions();
 	spl_global_init();
@@ -387,7 +387,7 @@ MainConfigured(const CommandLineOptions &options,
 #endif
 
 #ifdef ENABLE_SQLITE
-	instance.sticker_database = LoadStickerDatabase(raw_config);
+	instance.sticker_database = LoadStickerDatabase();
 #endif
 
 	command_init();
@@ -420,7 +420,7 @@ MainConfigured(const CommandLineOptions &options,
 	DaemonCommit();
 
 #ifdef ENABLE_DBUS
-	instance.inhibit_idle = raw_config.GetBool(ConfigOption::INHIBIT_IDLE, false);
+	instance.inhibit_idle = ConfigRegistry::Instance().GetBool("inhibit_idle", false);
 #endif
 
 #ifndef ANDROID
@@ -482,7 +482,7 @@ MainConfigured(const CommandLineOptions &options,
 	glue_state_file_init(instance);
 
 #ifdef ENABLE_DATABASE
-	if (raw_config.GetBool(ConfigOption::AUTO_UPDATE, false)) {
+	if (ConfigRegistry::Instance().GetBool("auto_update", false)) {
 #ifdef ENABLE_INOTIFY
 		if (instance.storage != nullptr &&
 		    instance.update != nullptr) {
@@ -491,8 +491,8 @@ MainConfigured(const CommandLineOptions &options,
 					mpd_inotify_init(instance.event_loop,
 							 *instance.storage,
 							 *instance.update,
-							 raw_config.GetUnsigned(ConfigOption::AUTO_UPDATE_DEPTH,
-										INT_MAX));
+							 ConfigRegistry::Instance().GetUnsigned("auto_update_depth",
+												INT_MAX));
 			} catch (...) {
 				LogError(std::current_exception());
 			}
