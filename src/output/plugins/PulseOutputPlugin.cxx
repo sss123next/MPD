@@ -25,9 +25,10 @@
 
 #include <stdlib.h>
 
+#include "config/PluginParams.hxx"
+
 #ifdef _WIN32
 #include <processenv.h>
-#include "config/PluginParams.hxx"
 #endif
 
 #define MPD_PULSE_NAME "Music Player Daemon"
@@ -911,8 +912,7 @@ PulseOutput::Pause()
 inline bool
 PulseOutput::TestDefaultDevice()
 try {
-	const ConfigBlock empty;
-	PulseOutput po(empty);
+	PulseOutput po(BlockView());
 	po.Enable();
 	AtScopeExit(&po) { po.Disable(); };
 	po.WaitConnection();

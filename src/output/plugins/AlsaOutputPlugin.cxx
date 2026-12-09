@@ -438,14 +438,14 @@ AlsaOutput::AlsaOutput(EventLoop &_loop, BlockView block)
 	 defer_invalidate_sockets(_loop, BIND_THIS_METHOD(InvalidateSockets)),
 	 silence_timer(_loop, BIND_THIS_METHOD(OnSilenceTimer)),
 	 device(block.GetValue("device", "")),
-	 buffer_time(block.GetPositiveValue("buffer_time",
-					    MPD_ALSA_BUFFER_TIME_US)),
-	 period_time(block.GetPositiveValue("period_time", 0U)),
+	 buffer_time(block.GetPositive("buffer_time",
+				    MPD_ALSA_BUFFER_TIME_US)),
+	 period_time(block.GetPositive("period_time", 0U)),
 	 mode(GetAlsaOpenMode(block)),
 #ifdef ENABLE_DSD
-	 dop_setting(block.GetValue("dop", false) ||
+	 dop_setting(block.GetBool("dop", false) ||
 		     /* legacy name from MPD 0.18 and older: */
-		     block.GetValue("dsd_usb", false)),
+		     block.GetBool("dsd_usb", false)),
 	 stop_dsd_silence(block.GetValue("stop_dsd_silence", false)),
 #endif
 	close_on_pause(block.GetValue("close_on_pause", true))

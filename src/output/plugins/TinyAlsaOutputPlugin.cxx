@@ -153,11 +153,11 @@ private:
 
 TinyAlsaOutput::TinyAlsaOutput(BlockView block)
 	:AudioOutput(0),
-	 card(block.GetValue("card", 0U)),
-	 device(block.GetValue("device", 0U)),
-	 buffer_time(block.GetPositiveValue("buffer_time",
-					    DEFAULT_BUFFER_TIME_US)),
-	 period_time(block.GetValue("period_time", 0U))
+	 card(block.GetUnsigned("card", 0U)),
+	 device(block.GetUnsigned("device", 0U)),
+	 buffer_time(block.GetPositive("buffer_time",
+				    DEFAULT_BUFFER_TIME_US)),
+	 period_time(block.GetUnsigned("period_time", 0U))
 {
 }
 

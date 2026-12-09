@@ -684,12 +684,12 @@ WasapiOutput::Create(EventLoop &,BlockView block)
 
 WasapiOutput::WasapiOutput(BlockView block)
 	:AudioOutput(FLAG_ENABLE_DISABLE | FLAG_PAUSE),
-	 is_exclusive(block.GetBlockValue("exclusive", false)),
-	 enumerate_devices(block.GetBlockValue("enumerate", false)),
+	 is_exclusive(block.GetBool("exclusive", false)),
+	 enumerate_devices(block.GetBool("enumerate", false)),
 #ifdef ENABLE_DSD
-	 dop_setting(block.GetBlockValue("dop", false)),
+	 dop_setting(block.GetBool("dop", false)),
 #endif
-	 device_config(block.GetBlockValue("device", ""))
+	 device_config(block.GetValue("device", ""))
 {
 }
 

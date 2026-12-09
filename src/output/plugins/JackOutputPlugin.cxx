@@ -211,7 +211,7 @@ JackOutput::JackOutput(BlockView block)
 	if (server_name != nullptr)
 		options = jack_options_t(options | JackServerName);
 
-	if (!block.GetValue("autostart", false))
+	if (!block.GetBool("autostart", false))
 		options = jack_options_t(options | JackNoStartServer);
 
 	/* configure the source ports */
@@ -228,7 +228,7 @@ JackOutput::JackOutput(BlockView block)
 		if (value != nullptr)
 			FmtWarning(jack_output_domain,
 				   "deprecated option 'ports' in line {}",
-				   block.line);
+				   block.GetLineNumber());
 	}
 
 	if (value != nullptr) {
@@ -238,7 +238,7 @@ JackOutput::JackOutput(BlockView block)
 		num_destination_ports = 0;
 	}
 
-	auto_destination_ports = block.GetValue("auto_destination_ports", true);
+	auto_destination_ports = block.GetBool("auto_destination_ports", true);
 
 	if (num_destination_ports > 0 &&
 	    num_destination_ports != num_source_ports)
@@ -246,9 +246,9 @@ JackOutput::JackOutput(BlockView block)
 			   "number of source ports ({}) mismatches the "
 			   "number of destination ports ({}) in line {}",
 			   num_source_ports, num_destination_ports,
-			   block.line);
+			   block.GetLineNumber());
 
-	ringbuffer_size = block.GetPositiveValue("ringbuffer_size", 32_KiB);
+	ringbuffer_size = block.GetPositive("ringbuffer_size", 32_KiB);
 }
 
 inline jack_nframes_t

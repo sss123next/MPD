@@ -91,7 +91,7 @@ class SlesOutput final : AudioOutput  {
 	explicit SlesOutput([[maybe_unused]]BlockView block)
 		:AudioOutput(FLAG_PAUSE)
 #ifdef ANDROID
-		, audio_focus_enabled(block.GetBlockValue("audio_focus", true))
+		, audio_focus_enabled(block.GetBool("audio_focus", true))
 #endif
 	{}
 

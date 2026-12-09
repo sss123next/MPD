@@ -98,7 +98,7 @@ MakeAoError()
 
 AoOutput::AoOutput(BlockView block)
 	:AudioOutput(0),
-	 write_size(block.GetPositiveValue("write_size", 1024U))
+	 write_size(block.GetPositive("write_size", 1024U))
 {
 	const char *value = block.GetValue("driver", "default");
 	if (StringIsEqual(value, "default"))
