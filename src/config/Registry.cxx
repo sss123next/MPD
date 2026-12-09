@@ -680,6 +680,19 @@ struct ConfigRegistryInit {
 			r.RegisterBlock(t.name, t.description, t.repeatable);
 		}
 
+		/* core block params (non-plugin blocks) */
+		{
+			static constexpr ConfigBlockParam input_cache_params[] = {
+				{ "size", ConfigType::SIZE,
+				  "Maximum size of the input cache",
+				  "256M" },
+				{ nullptr, ConfigType::STRING,
+				  nullptr, nullptr },
+			};
+			r.RegisterBlockParam("input_cache", "",
+					     input_cache_params);
+		}
+
 		/* per-plugin block params are registered at runtime
 		   by each subsystem before ConfigRegistry::Load() */
 	}

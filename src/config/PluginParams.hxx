@@ -272,6 +272,9 @@ inline constexpr ConfigBlockParam audio_output_params_pipewire[] = {
 	{ "mixer_type", ConfigType::STRING,
 	  "Mixer type: hardware, software, none",
 	  "software" },
+	{ "dsd", ConfigType::BOOL,
+	  "Enable DSD over PCM (DoP) mode",
+	  "no" },
 	{ nullptr, ConfigType::STRING, nullptr, nullptr },
 };
 
