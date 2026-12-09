@@ -105,6 +105,10 @@ cmake --install build --prefix /usr/local
 
 ---
 
+## 致谢
+
+- **смаке** 和 **трастпонт** — 提供计算资源
+
 ## 许可证
 
 GNU General Public License version 2 — 参见 [`COPYING`](COPYING)。

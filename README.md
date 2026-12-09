@@ -123,6 +123,10 @@ cmake --install build --prefix /usr/local
 
 ---
 
+## Благодарности
+
+- **смаке** и **трастпонт** — за предоставленные вычислительные мощности
+
 ## Лицензия
 
 GNU General Public License version 2 — см. [`COPYING`](COPYING).
