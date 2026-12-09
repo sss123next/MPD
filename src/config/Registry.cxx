@@ -559,7 +559,7 @@ ConfigRegistry::DumpBlockOption(FILE *fp, std::string_view name,
 	if (rb.repeatable)
 		type_str += " (repeatable)";
 
-	fmt::print(fp, "# {}: {}\n", type_str, rb.description);
+	fmt::print(fp, "# {}: {} — {}\n", type_str, name, rb.description);
 
 	/* iterate plugins registered for this block type */
 	bool any_plugin = false;
