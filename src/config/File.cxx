@@ -5,6 +5,7 @@
 #include "Data.hxx"
 #include "Param.hxx"
 #include "Block.hxx"
+#include "Registry.hxx"
 #include "Templates.hxx"
 #include "lib/fmt/PathFormatter.hxx"
 #include "lib/fmt/RuntimeError.hxx"
@@ -60,8 +61,74 @@ config_read_name_value(ConfigBlock &block, char *input, unsigned line)
 	block.AddBlockParam(name, value, line);
 }
 
+/**
+ * Validate block params against the registry.
+ * Called after the entire block has been parsed.
+ */
+static void
+ValidateBlockParams(const ConfigBlock &block,
+		    const char *block_type_name) noexcept
+{
+	const auto &registry = ConfigRegistry::Instance();
+
+	/* try to determine the plugin name from the block's params */
+	std::string_view plugin_name;
+	for (const auto &key : {"type", "plugin", "name"}) {
+		const char *val = block.GetBlockValue(key);
+		if (val != nullptr) {
+			plugin_name = val;
+			break;
+		}
+	}
+
+	/* get valid params for this block type+plugin */
+	auto valid_params = registry.FindBlockPluginParams(block_type_name,
+							   plugin_name);
+
+	/* if no plugin-specific params found, try the generic block-level
+	   lookup (no plugin filter) */
+	if (valid_params.empty() && !plugin_name.empty()) {
+		/* maybe a block with a "type" key that doesn't have
+		   plugin-specific params registered; use base block
+		   params only */
+		valid_params = registry.FindBlockPluginParams(block_type_name,
+							      "");
+	}
+
+	for (const auto &bp : block.block_params) {
+		if (bp.used)
+			continue;
+
+		/* check if this param is registered */
+		bool found = false;
+
+		/* check plugin-specific params */
+		for (const auto &rp : valid_params) {
+			if (bp.name == rp.name) {
+				found = true;
+				break;
+			}
+		}
+
+		if (!found && !plugin_name.empty()) {
+			/* also check if the param is a "well-known" key
+			   that applies to all block types */
+			if (bp.name == "type" || bp.name == "plugin" ||
+			    bp.name == "name" || bp.name == "enabled")
+				found = true;
+		}
+
+		if (!found) {
+			FmtWarning(config_file_domain,
+				   "option {:?} on line {} was not recognized "
+				   "for block type {:?}",
+				   bp.name, bp.line, block_type_name);
+		}
+	}
+}
+
 static ConfigBlock
-config_read_block(BufferedReader &reader)
+config_read_block(BufferedReader &reader, const char *block_type_name)
 {
 	ConfigBlock block(reader.GetLineNumber());
 
@@ -75,13 +142,13 @@ config_read_block(BufferedReader &reader)
 			continue;
 
 		if (*line == '}') {
-			/* end of this block; return from the function
-			   (and from this "while" loop) */
-
+			/* end of this block; validate before
+			   returning */
 			line = StripLeft(line + 1);
 			if (*line != 0 && *line != CONF_COMMENT)
 				throw std::runtime_error("Unknown tokens after '}'");
 
+			ValidateBlockParams(block, block_type_name);
 			return block;
 		}
 
@@ -121,7 +188,7 @@ ReadConfigBlock(ConfigData &config_data, BufferedReader &reader,
 	if (*line != 0 && *line != CONF_COMMENT)
 		throw std::runtime_error("Unknown tokens after '{'");
 
-	config_data.AddBlock(o, config_read_block(reader));
+	config_data.AddBlock(o, config_read_block(reader, name));
 }
 
 static void

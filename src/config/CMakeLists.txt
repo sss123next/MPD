@@ -1,6 +1,5 @@
 add_library(config STATIC
   Path.cxx
-  Check.cxx
   Data.cxx
   Block.cxx
   Param.cxx

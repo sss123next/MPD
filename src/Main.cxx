@@ -36,7 +36,7 @@
 #include "thread/Slack.hxx"
 #include "net/Init.hxx"
 #include "lib/icu/Init.hxx"
-#include "config/Check.hxx"
+
 #include "config/Data.hxx"
 #include "config/Param.hxx"
 #include "config/Defaults.hxx"
@@ -500,8 +500,6 @@ MainConfigured(const CommandLineOptions &options,
 #endif
 	}
 #endif
-
-	Check(raw_config);
 
 	/* enable all audio outputs (if not already done by
 	   playlist_state_restore() */
