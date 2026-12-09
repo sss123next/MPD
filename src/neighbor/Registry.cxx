@@ -40,7 +40,7 @@ RegisterNeighborPluginParams() noexcept
 	for (auto i = neighbor_plugins; *i != nullptr; ++i) {
 		const auto &plugin = **i;
 		ConfigRegistry::Instance().RegisterBlockParam(
-			"neighbor", plugin.name,
+			"neighbors", plugin.name,
 			plugin.block_params);
 	}
 }

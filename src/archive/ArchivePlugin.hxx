@@ -6,6 +6,7 @@
 
 #include <memory>
 
+struct ConfigBlockParam;
 class ArchiveFile;
 class Path;
 
@@ -38,6 +39,13 @@ struct ArchivePlugin {
 	 * last element in these arrays must always be a nullptr
 	 */
 	const char *const*suffixes;
+
+	/**
+	 * Optional: a nullptr-terminated array of parameter
+	 * descriptors for the ConfigBlock keys this plugin
+	 * recognises.  Used by --example-config and param validation.
+	 */
+	const ConfigBlockParam *block_params = nullptr;
 };
 
 std::unique_ptr<ArchiveFile>

@@ -6,6 +6,7 @@
 #include "archive/Features.h"
 #include "config/Data.hxx"
 #include "config/Block.hxx"
+#include "config/Registry.hxx"
 #include "util/FilteredContainer.hxx"
 #include "util/StringUtil.hxx"
 #include "plugins/Bzip2ArchivePlugin.hxx"
@@ -92,6 +93,17 @@ archive_plugin_deinit_all() noexcept
 		const auto &plugin = *archive_plugins[i];
 		if (archive_plugins_enabled[i] && plugin.finish != nullptr)
 			plugin.finish();
+	}
+}
+
+void
+RegisterArchivePluginParams() noexcept
+{
+	for (unsigned i = 0; archive_plugins[i] != nullptr; ++i) {
+		const auto &plugin = *archive_plugins[i];
+		ConfigRegistry::Instance().RegisterBlockParam(
+			"archive_plugin", plugin.name,
+			plugin.block_params);
 	}
 }
 

@@ -564,16 +564,23 @@ ConfigRegistry::DumpBlockOption(FILE *fp, std::string_view name,
 	/* iterate plugins registered for this block type */
 	bool any_plugin = false;
 	for (const auto &[plugin_name, plugin_params] : rb.plugins) {
-		if (plugin_params.empty())
-			continue;
-
 		if (!any_plugin) {
 			any_plugin = true;
 		} else {
 			fmt::print(fp, "##\n");
 		}
 
-		fmt::print(fp, "##\t# --- {} ---\n", plugin_name);
+		/* skip the plugin section header when the name is
+		   empty — used for non-plugin core blocks such as
+		   partition, input_cache, resampler */
+		if (!plugin_name.empty())
+			fmt::print(fp, "##\t# --- {} ---\n", plugin_name);
+
+		if (plugin_params.empty()) {
+			/* plugin with no registered params — skip
+			   to next plugin */
+			continue;
+		}
 
 		for (const auto &p : plugin_params) {
 			const bool required = !p.HasDefault();

@@ -586,6 +586,7 @@ AndroidMain(JNIEnv *env)
 #endif
 	RegisterPlaylistPluginParams();
 	RegisterFilterPluginParams();
+	RegisterArchivePluginParams();
 
 	LoadConfigFile(env, raw_config);
 
@@ -611,6 +612,7 @@ MainOrThrow(int argc, char *argv[])
 #endif
 	RegisterPlaylistPluginParams();
 	RegisterFilterPluginParams();
+	RegisterArchivePluginParams();
 
 	ParseCommandLine(argc, argv, options, raw_config);
 

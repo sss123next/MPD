@@ -45,3 +45,10 @@ public:
 		archive_plugin_deinit_all();
 	}
 };
+
+/**
+ * Register the .block_params of all archive plugins with the
+ * ConfigRegistry.  Must be called before ConfigRegistry::Load().
+ */
+void
+RegisterArchivePluginParams() noexcept;
