@@ -4,6 +4,7 @@
 #include "GmeDecoderPlugin.hxx"
 #include "../DecoderAPI.hxx"
 #include "config/Block.hxx"
+#include "config/Templates.hxx"
 #include "pcm/CheckAudioFormat.hxx"
 #include "song/DetachedSong.hxx"
 #include "tag/Handler.hxx"
@@ -28,6 +29,18 @@
 #include <stdlib.h>
 #include "config/Parser.hxx"
 #include "config/Registry.hxx"
+
+/* --- param descriptors for this plugin --- */
+  inline constexpr ConfigBlockParam decoder_params_gme[] = {
+    	{ "accuracy", ConfigType::STRING,
+    	  "Accuracy vs. speed preference (yes=accurate, no=fast)",
+    	  "" },
+    	{ "default_fade", ConfigType::POSITIVE,
+    	  "Default fade-out time in seconds",
+    	  "8" },
+    	{ nullptr, ConfigType::STRING, nullptr, nullptr },
+    };
+
 
 #define SUBTUNE_PREFIX "tune_"
 
@@ -351,4 +364,5 @@ constexpr DecoderPlugin gme_decoder_plugin =
 	DecoderPlugin("gme", gme_file_decode, gme_scan_file)
 	.WithInit(gme_plugin_init)
 	.WithContainer(gme_container_scan)
-	.WithSuffixes(gme_suffixes);
+	.WithSuffixes(gme_suffixes)
+	.WithBlockParams(decoder_params_gme);

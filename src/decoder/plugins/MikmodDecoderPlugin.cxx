@@ -22,6 +22,9 @@
     	{ "loop", ConfigType::BOOL,
     	  "Enable module looping",
     	  "no" },
+    	{ "sample_rate", ConfigType::POSITIVE,
+    	  "Output sample rate in Hz",
+    	  "44100" },
     	{ nullptr, ConfigType::STRING, nullptr, nullptr },
     };
     

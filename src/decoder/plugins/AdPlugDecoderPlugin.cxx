@@ -5,6 +5,7 @@
 #include "tag/Handler.hxx"
 #include "../DecoderAPI.hxx"
 #include "pcm/CheckAudioFormat.hxx"
+#include "config/Templates.hxx"
 #include "fs/Path.hxx"
 #include "util/Domain.hxx"
 #include "Log.hxx"
@@ -18,6 +19,15 @@
 static constexpr Domain adplug_domain("adplug");
 
 static unsigned sample_rate;
+
+/* --- param descriptors for this plugin --- */
+  inline constexpr ConfigBlockParam decoder_params_adplug[] = {
+    	{ "sample_rate", ConfigType::POSITIVE,
+    	  "Output sample rate in Hz",
+    	  "48000" },
+    	{ nullptr, ConfigType::STRING, nullptr, nullptr },
+    };
+
 
 static bool
 adplug_init(BlockView block)
@@ -111,4 +121,5 @@ static constexpr const char *adplug_suffixes[] = {
 constexpr DecoderPlugin adplug_decoder_plugin =
 	DecoderPlugin("adplug", adplug_file_decode, adplug_scan_file)
 	.WithInit(adplug_init)
-	.WithSuffixes(adplug_suffixes);
+	.WithSuffixes(adplug_suffixes)
+	.WithBlockParams(decoder_params_adplug);

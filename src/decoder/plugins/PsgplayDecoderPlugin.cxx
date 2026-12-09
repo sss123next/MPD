@@ -4,6 +4,7 @@
 #include "PsgplayDecoderPlugin.hxx"
 #include "decoder/Features.h"
 #include "../DecoderAPI.hxx"
+#include "config/Templates.hxx"
 #include "tag/Handler.hxx"
 #include "tag/Builder.hxx"
 #include "song/DetachedSong.hxx"
@@ -29,6 +30,18 @@ extern "C" {
 
 #include <algorithm> // for std::min()
 #include "config/Registry.hxx"
+
+/* --- param descriptors for this plugin --- */
+  inline constexpr ConfigBlockParam decoder_params_psgplay[] = {
+    	{ "default_genre", ConfigType::STRING,
+    	  "Default genre for PSG tunes",
+    	  "" },
+    	{ "default_songlength", ConfigType::POSITIVE,
+    	  "Default song length in seconds (0 = unknown)",
+    	  "0" },
+    	{ nullptr, ConfigType::STRING, nullptr, nullptr },
+    };
+
 
 #define SUBTUNE_PREFIX "tune_"
 
@@ -356,4 +369,5 @@ constexpr DecoderPlugin psgplay_decoder_plugin =
 	DecoderPlugin("psgplay", psgplay_file_decode, psgplay_scan_file)
 	.WithInit(psgplay_init, psgplay_finish)
 	.WithContainer(psgplay_container_scan)
-	.WithSuffixes(psgplay_suffixes);
+	.WithSuffixes(psgplay_suffixes)
+	.WithBlockParams(decoder_params_psgplay);

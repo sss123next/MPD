@@ -50,6 +50,12 @@ extern "C" {
 #include "config/Templates.hxx"
 /* --- param descriptors for this plugin --- */
   inline constexpr ConfigBlockParam decoder_params_ffmpeg[] = {
+    	{ "probesize", ConfigType::STRING,
+    	  "FFmpeg probesize (memory in bytes to use for probing)",
+    	  "" },
+    	{ "analyzeduration", ConfigType::STRING,
+    	  "FFmpeg maximum duration in seconds to probe",
+    	  "" },
     	{ nullptr, ConfigType::STRING, nullptr, nullptr },
     };
     

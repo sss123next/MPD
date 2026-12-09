@@ -31,6 +31,12 @@
     	{ "gain", ConfigType::STRING,
     	  "Gain level (e.g. 0.5 .. 1.0)",
     	  "" },
+    	{ "sample_rate", ConfigType::POSITIVE,
+    	  "Output sample rate in Hz",
+    	  "48000" },
+    	{ "settings", ConfigType::STRING,
+    	  "FluidSynth settings (key=value pairs, comma-separated)",
+    	  "" },
     	{ nullptr, ConfigType::STRING, nullptr, nullptr },
     };
     

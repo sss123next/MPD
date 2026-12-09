@@ -4,6 +4,7 @@
 #include "WildmidiDecoderPlugin.hxx"
 #include "../DecoderAPI.hxx"
 #include "tag/Handler.hxx"
+#include "config/Templates.hxx"
 #include "util/ScopeExit.hxx"
 #include "fs/AllocatedPath.hxx"
 #include "fs/FileSystem.hxx"
@@ -23,6 +24,15 @@ extern "C" {
 #include <wildmidi_lib.h>
 #include "config/Registry.hxx"
 }
+
+/* --- param descriptors for this plugin --- */
+  inline constexpr ConfigBlockParam decoder_params_wildmidi[] = {
+    	{ "config_file", ConfigType::PATH,
+    	  "Timidity configuration file path",
+    	  "/etc/timidity/timidity.cfg" },
+    	{ nullptr, ConfigType::STRING, nullptr, nullptr },
+    };
+
 
 static constexpr AudioFormat wildmidi_audio_format{48000, SampleFormat::S16, 2};
 
@@ -159,4 +169,5 @@ static constexpr const char *wildmidi_suffixes[] = {
 constexpr DecoderPlugin wildmidi_decoder_plugin =
 	DecoderPlugin("wildmidi", wildmidi_file_decode, wildmidi_scan_file)
 	.WithInit(wildmidi_init, wildmidi_finish)
-	.WithSuffixes(wildmidi_suffixes);
+	.WithSuffixes(wildmidi_suffixes)
+	.WithBlockParams(decoder_params_wildmidi);

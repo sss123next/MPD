@@ -16,6 +16,7 @@
 #include "../AsyncInputStream.hxx"
 #include "event/Call.hxx"
 #include "config/Block.hxx"
+#include "config/Templates.hxx"
 #include "util/CharUtil.hxx"
 #include "util/Domain.hxx"
 #include "util/StringCompare.hxx"
@@ -508,11 +509,32 @@ static constexpr const char *alsa_prefixes[] = {
 	nullptr
 };
 
+/* --- param descriptors for this plugin --- */
+  inline constexpr ConfigBlockParam input_params_alsa[] = {
+    	{ "default_device", ConfigType::STRING,
+    	  "Default ALSA capture device name",
+    	  "default" },
+    	{ "default_format", ConfigType::STRING,
+    	  "Default ALSA capture format (sample_rate:bits:channels)",
+    	  "" },
+    	{ "auto_resample", ConfigType::BOOL,
+    	  "Enable automatic sample rate conversion",
+    	  "yes" },
+    	{ "auto_channels", ConfigType::BOOL,
+    	  "Enable automatic channel conversion",
+    	  "yes" },
+    	{ "auto_format", ConfigType::BOOL,
+    	  "Enable automatic format conversion",
+    	  "yes" },
+    	{ nullptr, ConfigType::STRING, nullptr, nullptr },
+    };
+
 const struct InputPlugin input_plugin_alsa = {
 	"alsa",
 	alsa_prefixes,
 	alsa_input_init,
 	nullptr,
 	alsa_input_open,
-	nullptr
+	nullptr,
+	input_params_alsa,
 };
