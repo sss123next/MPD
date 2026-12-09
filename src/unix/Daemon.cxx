@@ -78,31 +78,34 @@ RemovePidFile() noexcept
 }
 
 /**
- * Close all file descriptors >= 3 in the current process.
- * Uses close_range(2) on Linux 5.9+, falls back to brute-force.
- */
-static void
-CloseAllDescriptors() noexcept
-{
-#ifdef __linux__
-	if (close_range(3, ~0U, 0) == 0)
-		return;
-#endif
-
-	int maxfd = static_cast<int>(sysconf(_SC_OPEN_MAX));
-	if (maxfd < 0)
-		maxfd = 4096;
-
-	for (int i = 3; i < maxfd; ++i)
-		close(i);
-}
-
-/**
  * Write end of the synchronisation pipe.  Set by DaemonBegin() in
  * the grandchild (daemon) process, consumed by DaemonCommit().
  * -1 means "not daemonizing" or "already notified".
  */
 static int notify_fd = -1;
+
+/**
+ * Redirect stdin and stdout to /dev/null in the daemon process.
+ * Stderr is left untouched so logging to stderr still works.
+ */
+static void
+RedirectStdio() noexcept
+{
+	int fd = open("/dev/null", O_RDWR | O_CLOEXEC);
+	if (fd < 0)
+		return;
+
+	if (dup2(fd, STDIN_FILENO) < 0) {
+		/* ignore */
+	}
+
+	if (dup2(fd, STDOUT_FILENO) < 0) {
+		/* ignore */
+	}
+
+	if (fd > STDOUT_FILENO)
+		close(fd);
+}
 
 void
 DaemonBegin(bool detach)
@@ -114,10 +117,6 @@ DaemonBegin(bool detach)
 	   unmounts */
 	if (chdir("/") < 0)
 		throw FmtErrno("Failed to change to root directory");
-
-	/* close all non-essential FDs so they don't leak into the
-	   daemon process */
-	CloseAllDescriptors();
 
 	/* create a synchronisation pipe */
 	FileDescriptor parent_r, child_w;
@@ -177,6 +176,10 @@ DaemonBegin(bool detach)
 
 	/* ---- grandchild: the actual daemon process ---- */
 	parent_r.Close();
+
+	/* redirect stdin/stdout to /dev/null so no accidental
+	   terminal interactions occur */
+	RedirectStdio();
 
 	/* store the write end for DaemonCommit */
 	notify_fd = child_w.Steal();
