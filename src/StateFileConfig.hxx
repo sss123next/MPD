@@ -7,8 +7,6 @@
 #include "fs/AllocatedPath.hxx"
 #include "event/Chrono.hxx"
 
-struct ConfigData;
-
 struct StateFileConfig {
 	static constexpr Event::Duration DEFAULT_INTERVAL = std::chrono::minutes(2);
 
@@ -18,7 +16,7 @@ struct StateFileConfig {
 
 	bool restore_paused;
 
-	explicit StateFileConfig(const ConfigData &config);
+	StateFileConfig();
 
 	bool IsEnabled() const noexcept {
 		return !path.IsNull();

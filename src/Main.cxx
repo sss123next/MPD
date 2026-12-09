@@ -44,6 +44,7 @@
 #include "config/Domain.hxx"
 #include "config/Parser.hxx"
 #include "config/PartitionConfig.hxx"
+#include "config/Registry.hxx"
 #include "util/ScopeExit.hxx"
 
 #include "unix/Daemon.hxx"
@@ -241,9 +242,9 @@ LoadStickerDatabase(const ConfigData &config)
 #endif
 
 static void
-glue_state_file_init(Instance &instance, const ConfigData &raw_config)
+glue_state_file_init(Instance &instance)
 {
-	StateFileConfig config(raw_config);
+	StateFileConfig config;
 	if (!config.IsEnabled())
 		return;
 
@@ -319,6 +320,8 @@ MainConfigured(const CommandLineOptions &options,
 
 	auto pid_file = raw_config.GetPath(ConfigOption::PID_FILE);
 	DaemonInit(std::move(pid_file));
+
+	ConfigRegistry::Instance().Load(raw_config);
 
 	TagLoadConfig(raw_config);
 
@@ -476,7 +479,7 @@ MainConfigured(const CommandLineOptions &options,
 	}
 #endif
 
-	glue_state_file_init(instance, raw_config);
+	glue_state_file_init(instance);
 
 #ifdef ENABLE_DATABASE
 	if (raw_config.GetBool(ConfigOption::AUTO_UPDATE, false)) {

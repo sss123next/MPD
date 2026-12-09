@@ -2,18 +2,18 @@
 // Copyright The Music Player Daemon Project
 
 #include "StateFileConfig.hxx"
-#include "config/Data.hxx"
+#include "config/Registry.hxx"
 
 #ifdef ANDROID
 #include "fs/glue/StandardDirectory.hxx"
 #endif
 
-StateFileConfig::StateFileConfig(const ConfigData &config)
-	:path(config.GetPath(ConfigOption::STATE_FILE)),
-	 interval(config.GetDuration(ConfigOption::STATE_FILE_INTERVAL,
-				     std::chrono::seconds{1},
-				     DEFAULT_INTERVAL)),
-	 restore_paused(config.GetBool(ConfigOption::RESTORE_PAUSED, false))
+StateFileConfig::StateFileConfig()
+	:path(ConfigRegistry::Instance().GetPath("state_file")),
+	 interval(ConfigRegistry::Instance().GetDuration("state_file_interval",
+							 std::chrono::seconds{1},
+							 DEFAULT_INTERVAL)),
+	 restore_paused(ConfigRegistry::Instance().GetBool("restore_paused", false))
 {
 #ifdef ANDROID
 	if (path.IsNull()) {
