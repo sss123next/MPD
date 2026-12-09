@@ -336,10 +336,10 @@ PipeWireOutput::PipeWireOutput(BlockView block)
 	 remote(block.GetValue("remote", nullptr)),
 	 target(block.GetValue("target", nullptr)),
 #if defined(ENABLE_DSD) && defined(SPA_AUDIO_DSD_FLAG_NONE)
-	 enable_dsd(block.GetValue("dsd", false)),
+	 enable_dsd(block.GetBool("dsd", false)),
 #endif
-	 reconnect_stream(block.GetValue("reconnect_stream", true)),
-	 close_on_pause(block.GetValue("close_on_pause", false))
+	 reconnect_stream(block.GetBool("reconnect_stream", true)),
+	 close_on_pause(block.GetBool("close_on_pause", false))
 {
 	if (target != nullptr) {
 		if (StringIsEmpty(target))

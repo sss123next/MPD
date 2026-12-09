@@ -415,17 +415,17 @@ GetAlsaOpenMode(BlockView block)
 	int mode = 0;
 
 #ifdef SND_PCM_NO_AUTO_RESAMPLE
-	if (!block.GetValue("auto_resample", true))
+	if (!block.GetBool("auto_resample", true))
 		mode |= SND_PCM_NO_AUTO_RESAMPLE;
 #endif
 
 #ifdef SND_PCM_NO_AUTO_CHANNELS
-	if (!block.GetValue("auto_channels", true))
+	if (!block.GetBool("auto_channels", true))
 		mode |= SND_PCM_NO_AUTO_CHANNELS;
 #endif
 
 #ifdef SND_PCM_NO_AUTO_FORMAT
-	if (!block.GetValue("auto_format", true))
+	if (!block.GetBool("auto_format", true))
 		mode |= SND_PCM_NO_AUTO_FORMAT;
 #endif
 
@@ -446,9 +446,9 @@ AlsaOutput::AlsaOutput(EventLoop &_loop, BlockView block)
 	 dop_setting(block.GetBool("dop", false) ||
 		     /* legacy name from MPD 0.18 and older: */
 		     block.GetBool("dsd_usb", false)),
-	 stop_dsd_silence(block.GetValue("stop_dsd_silence", false)),
+	 stop_dsd_silence(block.GetBool("stop_dsd_silence", false)),
 #endif
-	close_on_pause(block.GetValue("close_on_pause", true))
+	close_on_pause(block.GetBool("close_on_pause", true))
 {
 	const char *allowed_formats_string =
 		block.GetValue("allowed_formats", nullptr);

@@ -184,9 +184,9 @@ osx_output_test_default_device()
 OSXOutput::OSXOutput(BlockView block)
 	:AudioOutput(FLAG_ENABLE_DISABLE|FLAG_PAUSE),
 	 channel_map(block.GetValue("channel_map")),
-	 hog_device(block.GetValue("hog_device", false))
+	 hog_device(block.GetBool("hog_device", false))
 #ifdef ENABLE_DSD
-	, dop_setting(block.GetValue("dop", false))
+	, dop_setting(block.GetBool("dop", false))
 #endif
 {
 	const char *device = block.GetValue("device");

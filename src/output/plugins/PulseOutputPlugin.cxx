@@ -912,7 +912,7 @@ PulseOutput::Pause()
 inline bool
 PulseOutput::TestDefaultDevice()
 try {
-	PulseOutput po(BlockView());
+	PulseOutput po{BlockView()};
 	po.Enable();
 	AtScopeExit(&po) { po.Disable(); };
 	po.WaitConnection();

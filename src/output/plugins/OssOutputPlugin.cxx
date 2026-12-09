@@ -233,7 +233,7 @@ std::unique_ptr<AudioOutput>
 OssOutput::Create(EventLoop &, BlockView block)
 {
 #ifdef ENABLE_OSS_DSD
-	bool dop = block.GetValue("dop", false);
+	bool dop = block.GetBool("dop", false);
 #endif
 
 	const char *device = block.GetValue("device");
