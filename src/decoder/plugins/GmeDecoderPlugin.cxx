@@ -26,6 +26,7 @@
 #include <cassert>
 
 #include <stdlib.h>
+#include "config/Parser.hxx"
 #include "config/Registry.hxx"
 
 #define SUBTUNE_PREFIX "tune_"
