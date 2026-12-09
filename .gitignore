@@ -1,7 +1,39 @@
-/output/
-
-__pycache__/
+# --- Build ---
 build/
 build-*/
+cmake-build-*/
+CMakeUserPresets.json
+
+# --- Compilation artifacts ---
+*.o
+*.obj
+*.a
+*.lib
+*.so
+*.dylib
+*.dll
+*.exe
+
+# --- Profiling data (binary, generated) ---
+profiling/data/
+profiling/playlists/
+
+# --- Environment & IDE ---
 .opencode/
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# --- Python ---
+__pycache__/
+*.pyc
+
+# --- Generated ---
+/output/
 result
+
+# --- OS ---
+.DS_Store
+Thumbs.db
