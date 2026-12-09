@@ -52,7 +52,7 @@ public:
  */
 
 static void
-input_smbclient_init(EventLoop &, const ConfigBlock &)
+input_smbclient_init(EventLoop &, BlockView)
 {
 	try {
 		SmbclientInit();

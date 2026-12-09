@@ -18,6 +18,7 @@
 
 #include <memory>
 #include <stdexcept>
+#include "config/Registry.hxx"
 
 using std::string_view_literals::operator""sv;
 
@@ -119,34 +120,34 @@ QobuzInputStream::OnQobuzTrackError(std::exception_ptr e) noexcept
 }
 
 static void
-InitQobuzInput(EventLoop &event_loop, const ConfigBlock &block)
+InitQobuzInput(EventLoop &event_loop, BlockView block)
 {
 	GlobalInitMD5();
 
-	const char *base_url = block.GetBlockValue("base_url",
+	const char *base_url = block.GetValue("base_url",
 						   "https://www.qobuz.com/api.json/0.2/");
 
-	const char *app_id = block.GetBlockValue("app_id");
+	const char *app_id = block.GetValue("app_id");
 	if (app_id == nullptr)
 		throw PluginUnconfigured("No Qobuz app_id configured");
 
-	const char *app_secret = block.GetBlockValue("app_secret");
+	const char *app_secret = block.GetValue("app_secret");
 	if (app_secret == nullptr)
 		throw PluginUnconfigured("No Qobuz app_secret configured");
 
-	const char *device_manufacturer_id = block.GetBlockValue("device_manufacturer_id",
+	const char *device_manufacturer_id = block.GetValue("device_manufacturer_id",
 								 "df691fdc-fa36-11e7-9718-635337d7df8f");
 
-	const char *username = block.GetBlockValue("username");
-	const char *email = block.GetBlockValue("email");
+	const char *username = block.GetValue("username");
+	const char *email = block.GetValue("email");
 	if (username == nullptr && email == nullptr)
 		throw PluginUnconfigured("No Qobuz username configured");
 
-	const char *password = block.GetBlockValue("password");
+	const char *password = block.GetValue("password");
 	if (password == nullptr)
 		throw PluginUnconfigured("No Qobuz password configured");
 
-	const char *format_id = block.GetBlockValue("format_id", "5");
+	const char *format_id = block.GetValue("format_id", "5");
 
 	qobuz_client = new QobuzClient(event_loop, base_url,
 				       app_id, app_secret,

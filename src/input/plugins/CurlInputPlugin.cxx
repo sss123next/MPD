@@ -45,6 +45,7 @@
 
 #include <curl/curl.h>
 #include "config/PluginParams.hxx"
+#include "config/Registry.hxx"
 
 using std::string_view_literals::operator""sv;
 
@@ -373,7 +374,7 @@ CurlInputStream::OnError(std::exception_ptr e) noexcept
  */
 
 static void
-input_curl_init(EventLoop &event_loop, const ConfigBlock &block)
+input_curl_init(EventLoop &event_loop, BlockView block)
 {
 	try {
 		curl_init = new CurlInit(event_loop);
@@ -388,15 +389,15 @@ input_curl_init(EventLoop &event_loop, const ConfigBlock &block)
 
 	http_200_aliases = curl_slist_append(http_200_aliases, "ICY 200 OK");
 
-	proxy = block.GetBlockValue("proxy");
-	proxy_port = block.GetBlockValue("proxy_port", 0U);
-	proxy_user = block.GetBlockValue("proxy_user");
-	proxy_password = block.GetBlockValue("proxy_password");
+	proxy = block.GetValue("proxy");
+	proxy_port = block.GetUnsigned("proxy_port", 0U);
+	proxy_user = block.GetValue("proxy_user");
+	proxy_password = block.GetValue("proxy_password");
 
 	constexpr bool default_verify = true;
-	cacert = block.GetBlockValue("cacert");
-	verify_peer = block.GetBlockValue("verify_peer", default_verify);
-	verify_host = block.GetBlockValue("verify_host", default_verify);
+	cacert = block.GetValue("cacert");
+	verify_peer = block.GetBool("verify_peer", default_verify);
+	verify_host = block.GetBool("verify_host", default_verify);
 
 	constexpr std::chrono::seconds default_connect_timeout{10};
 	connect_timeout = std::chrono::duration_cast<std::chrono::duration<long>>(
@@ -404,17 +405,17 @@ input_curl_init(EventLoop &event_loop, const ConfigBlock &block)
 				  std::chrono::seconds{1},
 				  default_connect_timeout));
 
-	verbose = block.GetBlockValue("verbose", verbose);
+	verbose = block.GetBool("verbose", verbose);
 
-	low_speed_limit = block.GetBlockValue("low_speed_limit", default_low_speed_limit);
+	low_speed_limit = block.GetUnsigned("low_speed_limit", default_low_speed_limit);
 
-	low_speed_time = block.GetBlockValue("low_speed_time", default_low_speed_time);
+	low_speed_time = block.GetUnsigned("low_speed_time", default_low_speed_time);
 
-	tcp_keepalive = block.GetBlockValue("tcp_keepalive", default_tcp_keepalive);
+	tcp_keepalive = block.GetBool("tcp_keepalive", default_tcp_keepalive);
 
-	tcp_keepidle  = block.GetBlockValue("tcp_keepidle", default_tcp_keepidle);
+	tcp_keepidle  = block.GetUnsigned("tcp_keepidle", default_tcp_keepidle);
 
-	tcp_keepintvl = block.GetBlockValue("tcp_keepintvl", default_tcp_keepintvl);
+	tcp_keepintvl = block.GetUnsigned("tcp_keepintvl", default_tcp_keepintvl);
 }
 
 static void

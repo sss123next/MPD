@@ -20,6 +20,7 @@
 #include "fs/AllocatedPath.hxx"
 #include "Log.hxx"
 #include "config/Block.hxx"
+#include "config/Parser.hxx"
 
 #include <algorithm>
 #include <cassert>
@@ -27,6 +28,7 @@
 
 #include <cdio/cd_types.h>
 #include "config/PluginParams.hxx"
+#include "config/Registry.hxx"
 
 using std::string_view_literals::operator""sv;
 
@@ -90,9 +92,9 @@ class CdioParanoiaInputStream final : public InputStream {
 };
 
 static void
-input_cdio_init(EventLoop &, const ConfigBlock &block)
+input_cdio_init(EventLoop &, BlockView block)
 {
-	const char *value = block.GetBlockValue("default_byte_order");
+	const char *value = block.GetValue("default_byte_order");
 	if (value != nullptr) {
 		if (strcmp(value, "little_endian") == 0)
 			default_reverse_endian = IsBigEndian();
@@ -102,26 +104,29 @@ input_cdio_init(EventLoop &, const ConfigBlock &block)
 			throw FmtRuntimeError("Unrecognized 'default_byte_order' setting: {}",
 					      value);
 	}
-	speed = block.GetBlockValue("speed",0U);
+	speed = block.GetUnsigned("speed", 0U);
 
-	if (const auto *param = block.GetBlockParam("mode")) {
-		param->With([](const char *s){
-			if (StringIsEqual(s, "disable"))
-				mode_flags = PARANOIA_MODE_DISABLE;
-			else if (StringIsEqual(s, "overlap"))
-				mode_flags = PARANOIA_MODE_OVERLAP;
-			else if (StringIsEqual(s, "full"))
-				mode_flags = PARANOIA_MODE_FULL;
-			else
-				throw std::invalid_argument{"Invalid paranoia mode"};
-		});
+	if (const char *mode_value = block.GetValue("mode")) {
+		if (StringIsEqual(mode_value, "disable"))
+			mode_flags = PARANOIA_MODE_DISABLE;
+		else if (StringIsEqual(mode_value, "overlap"))
+			mode_flags = PARANOIA_MODE_OVERLAP;
+		else if (StringIsEqual(mode_value, "full"))
+			mode_flags = PARANOIA_MODE_FULL;
+		else
+			throw std::invalid_argument{"Invalid paranoia mode"};
 	}
 
-	if (const auto *param = block.GetBlockParam("skip")) {
-		if (param->GetBoolValue())
-			mode_flags &= ~PARANOIA_MODE_NEVERSKIP;
-		else
-			mode_flags |= PARANOIA_MODE_NEVERSKIP;
+	if (const char *skip_value = block.GetValue("skip")) {
+		try {
+			if (ParseBool(skip_value))
+				mode_flags &= ~PARANOIA_MODE_NEVERSKIP;
+			else
+				mode_flags |= PARANOIA_MODE_NEVERSKIP;
+		} catch (...) {
+			std::throw_with_nested(FmtRuntimeError("Error in setting 'skip' on line {}",
+							       block.GetLineNumber()));
+		}
 	}
 }
 

@@ -7,6 +7,7 @@
 #include "config/Data.hxx"
 #include "config/Option.hxx"
 #include "config/Block.hxx"
+#include "config/Registry.hxx"
 #include "Log.hxx"
 #include "PluginUnavailable.hxx"
 #include "lib/fmt/RuntimeError.hxx"
@@ -29,8 +30,6 @@ input_stream_global_init(const ConfigData &config, EventLoop &event_loop)
 	InitUringInputPlugin(event_loop);
 #endif
 
-	const ConfigBlock empty;
-
 	for (unsigned i = 0; input_plugins[i] != nullptr; ++i) {
 		const InputPlugin *plugin = input_plugins[i];
 
@@ -42,16 +41,38 @@ input_stream_global_init(const ConfigData &config, EventLoop &event_loop)
 			config.FindBlock(ConfigBlockOption::INPUT, "plugin",
 					 plugin->name);
 		if (block == nullptr) {
-			block = &empty;
-		} else if (!block->GetBlockValue("enabled", true))
-			/* the plugin is disabled in mpd.conf */
+			try {
+				if (plugin->init != nullptr)
+					plugin->init(event_loop, BlockView());
+				input_plugins_enabled[i] = true;
+			} catch (const PluginUnconfigured &e) {
+				FmtDebug(input_domain,
+					 "Input plugin {:?} is not configured: {}",
+					 plugin->name, e.what());
+				continue;
+			} catch (const PluginUnavailable &e) {
+				FmtDebug(input_domain,
+					 "Input plugin {:?} is unavailable: {}",
+					 plugin->name, e.what());
+				continue;
+			} catch (...) {
+				std::throw_with_nested(FmtRuntimeError("Failed to initialize input plugin {:?}",
+								       plugin->name));
+			}
 			continue;
+		}
 
 		block->SetUsed();
 
+		auto view = ConfigRegistry::Instance().MakeBlockView("input", *block);
+
+		if (!view.GetBool("enabled", true))
+			/* the plugin is disabled in mpd.conf */
+			continue;
+
 		try {
 			if (plugin->init != nullptr)
-				plugin->init(event_loop, *block);
+				plugin->init(event_loop, view);
 			input_plugins_enabled[i] = true;
 		} catch (const PluginUnconfigured &e) {
 			FmtDebug(input_domain,

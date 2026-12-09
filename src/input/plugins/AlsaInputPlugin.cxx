@@ -34,6 +34,7 @@
 #include <stdexcept>
 
 #include <cstring>
+#include "config/Registry.hxx"
 
 using std::string_view_literals::operator""sv;
 
@@ -472,25 +473,25 @@ AlsaInputStream::OpenDevice(const AudioFormat &audio_format)
 
 
 static void
-alsa_input_init(EventLoop &event_loop, const ConfigBlock &block)
+alsa_input_init(EventLoop &event_loop, BlockView block)
 {
 	global_config.event_loop = &event_loop;
-	global_config.default_device = block.GetBlockValue("default_device", BUILTIN_DEFAULT_DEVICE);
-	global_config.default_format = block.GetBlockValue("default_format", BUILTIN_DEFAULT_FORMAT);
+	global_config.default_device = block.GetValue("default_device", BUILTIN_DEFAULT_DEVICE);
+	global_config.default_format = block.GetValue("default_format", BUILTIN_DEFAULT_FORMAT);
 	global_config.mode = 0;
 
 #ifdef SND_PCM_NO_AUTO_RESAMPLE
-	if (!block.GetBlockValue("auto_resample", true))
+	if (!block.GetBool("auto_resample", true))
 		global_config.mode |= SND_PCM_NO_AUTO_RESAMPLE;
 #endif
 
 #ifdef SND_PCM_NO_AUTO_CHANNELS
-	if (!block.GetBlockValue("auto_channels", true))
+	if (!block.GetBool("auto_channels", true))
 		global_config.mode |= SND_PCM_NO_AUTO_CHANNELS;
 #endif
 
 #ifdef SND_PCM_NO_AUTO_FORMAT
-	if (!block.GetBlockValue("auto_format", true))
+	if (!block.GetBool("auto_format", true))
 		global_config.mode |= SND_PCM_NO_AUTO_FORMAT;
 #endif
 }

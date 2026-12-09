@@ -73,7 +73,7 @@ input_ffmpeg_supported() noexcept
 }
 
 static void
-input_ffmpeg_init(EventLoop &, const ConfigBlock &)
+input_ffmpeg_init(EventLoop &, BlockView)
 {
 	FfmpegInit();
 

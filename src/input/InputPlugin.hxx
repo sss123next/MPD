@@ -12,7 +12,7 @@
 #include <string>
 #include <unordered_set>
 
-struct ConfigBlock;
+class BlockView;
 struct ConfigBlockParam;
 class EventLoop;
 class RemoteTagScanner;
@@ -35,7 +35,7 @@ struct InputPlugin {
 	 *
 	 * Throws std::runtime_error on (fatal) error.
 	 */
-	void (*init)(EventLoop &event_loop, const ConfigBlock &block);
+	void (*init)(EventLoop &event_loop, BlockView block);
 
 	/**
 	 * Global deinitialization.  Called once before MPD shuts
