@@ -10,6 +10,10 @@
 
 #include <algorithm>
 
+#ifdef __linux__
+#include <malloc.h>
+#endif
+
 static constexpr Domain queue_domain("queue");
 
 Queue::Item::~Item() noexcept
@@ -409,6 +413,16 @@ Queue::Clear() noexcept
 
 	/* Reset the id table */
 	id_table.Clear();
+
+#ifdef __linux__
+	/* After releasing all queue-related heap memory (items,
+	   order, uri_pool, id_table), encourage glibc to return
+	   any now-unused heap pages to the OS.  Without this,
+	   freed vector backing buffers and pool memory may remain
+	   resident in glibc's per-thread cache or malloc arenas,
+	   inflating RSS long after the queue is cleared. */
+	malloc_trim(0);
+#endif
 }
 
 static void
