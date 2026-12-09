@@ -279,8 +279,8 @@ static void version()
 static void PrintOption(const OptionDef &opt)
 {
 	if (opt.HasShortOption())
-		fmt::print("  -{c}, --{:<12}{}\n",
-			   fmt::arg("c", opt.GetShortOption()),
+		fmt::print("  -{}, --{:<12}{}\n",
+			   opt.GetShortOption(),
 			   opt.GetLongOption(),
 			   opt.GetDescription());
 	else
