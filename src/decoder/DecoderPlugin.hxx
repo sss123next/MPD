@@ -11,6 +11,7 @@
 #include <unordered_set>
 
 struct ConfigBlock;
+struct ConfigBlockParam;
 class InputStream;
 class TagHandler;
 class Path;
@@ -19,6 +20,13 @@ class DetachedSong;
 
 struct DecoderPlugin {
 	const char *name;
+
+	/**
+	 * Optional: a nullptr-terminated array of parameter
+	 * descriptors for the ConfigBlock keys this plugin
+	 * recognises.
+	 */
+	const ConfigBlockParam *block_params = nullptr;
 
 	/**
 	 * Initialize the decoder plugin.  Optional method.

@@ -4,10 +4,12 @@
 #include "Registry.hxx"
 #include "Templates.hxx"
 #include "Option.hxx"
+#include "ExampleParams.hxx"
 
 #include <array>
 #include <cassert>
 #include <cstddef>
+#include <cstring>
 #include <string>
 #include <fmt/core.h>
 
@@ -119,8 +121,41 @@ ConfigRegistry::DumpExampleConfig(FILE *fp) const noexcept
 
 		fmt::print(fp, "# {}: {}\n", type_str, t.description);
 
+		/* show example block with plugin-specific params */
 		fmt::print(fp, "#{} {{\n", t.name);
-		fmt::print(fp, "##\t...\n");
+
+		/* iterate over example_block_params for this block type */
+		bool has_params = false;
+		for (const auto *map = example_block_params;
+		     map->block_type != nullptr; ++map) {
+			if (strcmp(map->block_type, t.name) != 0)
+				continue;
+
+			if (!has_params) {
+				has_params = true;
+			} else {
+				/* separator between different plugin sections */
+				fmt::print(fp, "##\n");
+			}
+
+			fmt::print(fp, "##\t# --- {} ---\n", map->plugin_name);
+
+			for (const ConfigBlockParam *p = map->params;
+			     p->name != nullptr; ++p) {
+				const bool required = p->default_value == nullptr;
+				const char *prefix = required ? "#" : "##";
+				const char *val = p->default_value ? p->default_value : "";
+
+				fmt::print(fp, "{}\t{:<20} {:<12} # {}, {}\n",
+					   prefix, p->name, val,
+					   ToString(p->type),
+					   required ? "required" : "optional");
+			}
+		}
+
+		if (!has_params)
+			fmt::print(fp, "##\t...\n");
+
 		fmt::print(fp, "#}}\n");
 
 		fmt::print(fp, "\n");

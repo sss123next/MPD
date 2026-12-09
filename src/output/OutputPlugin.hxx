@@ -11,6 +11,7 @@
 #include <memory>
 
 struct ConfigBlock;
+struct ConfigBlockParam;
 struct MixerPlugin;
 class EventLoop;
 
@@ -48,6 +49,13 @@ struct AudioOutputPlugin {
 	 * this audio output device.
 	 */
 	const MixerPlugin *mixer_plugin;
+
+	/**
+	 * Optional: a nullptr-terminated array of parameter
+	 * descriptors for the ConfigBlock keys this plugin
+	 * recognises.  Used by --example-config.
+	 */
+	const ConfigBlockParam *block_params = nullptr;
 };
 
 static inline bool

@@ -6,6 +6,22 @@
 
 #include "Option.hxx"
 
+/**
+ * Descriptor for a single parameter inside a config block (e.g. an
+ * audio_output block).  Plugins optionally expose a nullptr-terminated
+ * array of these to describe the parameters they accept.
+ */
+struct ConfigBlockParam {
+	const char *const name;
+	const ConfigType type;
+	const char *const description;
+	const char *const default_value; /**< nullptr if required */
+};
+
+/**
+ * Descriptor for a single top-level config option (parameter or
+ * block).
+ */
 struct ConfigTemplate {
 	const char *const name;
 	const ConfigType type;

@@ -13,12 +13,20 @@
 #include <unordered_set>
 
 struct ConfigBlock;
+struct ConfigBlockParam;
 class EventLoop;
 class RemoteTagScanner;
 class RemoteTagHandler;
 
 struct InputPlugin {
 	const char *name;
+
+	/**
+	 * Optional: a nullptr-terminated array of parameter
+	 * descriptors for the ConfigBlock keys this plugin
+	 * recognises.
+	 */
+	const ConfigBlockParam *block_params = nullptr;
 
 	/**
 	 * A nullptr-terminated list of URI prefixes handled by this
