@@ -47,6 +47,9 @@
 #include "config/Templates.hxx"
 /* --- param descriptors for this plugin --- */
   inline constexpr ConfigBlockParam input_params_curl[] = {
+    	{ "connect_timeout", ConfigType::DURATION,
+    	  "Connection timeout duration (e.g. 10s)",
+    	  "" },
     	{ "proxy", ConfigType::STRING,
     	  "HTTP proxy URL (e.g. http://proxy:8080)",
     	  "" },
