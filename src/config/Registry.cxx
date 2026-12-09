@@ -15,6 +15,7 @@
 #include <cstddef>
 #include <cstring>
 #include <string>
+#include <utility>
 #include <fmt/core.h>
 
 const char *
@@ -521,6 +522,43 @@ ConfigRegistry::FindBlockPluginParams(std::string_view block_name,
 
 // ---- DumpExampleConfig ----
 
+static void
+DumpBlockExample(FILE *fp, std::string_view block_name,
+		 const RegisteredBlock &rb,
+		 std::string_view plugin_name) noexcept
+{
+	fmt::print(fp, "#{} {{\n", block_name);
+
+	if (!plugin_name.empty())
+		fmt::print(fp, "#\ttype \"{}\"\n", plugin_name);
+
+	/* find params for this plugin (or empty span for core blocks) */
+	auto it = rb.plugins.find(std::string{plugin_name});
+	if (it != rb.plugins.end() && !it->second.empty()) {
+		for (const auto &p : it->second) {
+			const bool required = !p.HasDefault();
+			const char *prefix = required ? "#\t" : "#\t# ";
+			const char *val;
+			if (required) {
+				val = "\"\"";
+			} else if (p.default_value != nullptr &&
+				   p.default_value[0] != '\0') {
+				val = p.default_value;
+			} else {
+				val = "\"\"";
+			}
+			fmt::print(fp, "{}{:<20} {:<12} # {}, {}\n",
+				   prefix, p.name, val,
+				   ToString(p.type),
+				   required ? "required" : "optional");
+		}
+	} else {
+		fmt::print(fp, "#\t...\n");
+	}
+
+	fmt::print(fp, "#}}\n");
+}
+
 void
 ConfigRegistry::DumpParamOption(FILE *fp, std::string_view name,
 				const RegisteredParam &rp,
@@ -561,43 +599,31 @@ ConfigRegistry::DumpBlockOption(FILE *fp, std::string_view name,
 
 	fmt::print(fp, "# {}: {} — {}\n", type_str, name, rb.description);
 
-	/* iterate plugins registered for this block type */
-	bool any_plugin = false;
-	for (const auto &[plugin_name, plugin_params] : rb.plugins) {
-		if (!any_plugin) {
-			any_plugin = true;
-		} else {
-			fmt::print(fp, "##\n");
-		}
+	/* collect non-empty plugin entries */
+	std::vector<std::pair<std::string,
+			      std::span<const RegisteredParam>>> plugin_entries;
+	for (const auto &[pname, pparams] : rb.plugins)
+		if (!pname.empty())
+			plugin_entries.emplace_back(pname, pparams);
 
-		/* skip the plugin section header when the name is
-		   empty — used for non-plugin core blocks such as
-		   partition, input_cache, resampler */
-		if (!plugin_name.empty())
-			fmt::print(fp, "##\t# --- {} ---\n", plugin_name);
-
-		if (plugin_params.empty()) {
-			/* plugin with no registered params — skip
-			   to next plugin */
-			continue;
-		}
-
-		for (const auto &p : plugin_params) {
-			const bool required = !p.HasDefault();
-			const char *prefix = required ? "#" : "##";
-			const char *val = p.default_value ? p.default_value : "";
-
-			fmt::print(fp, "{}\t{:<20} {:<12} # {}, {}\n",
-				   prefix, p.name, val,
-				   ToString(p.type),
-				   required ? "required" : "optional");
-		}
+	if (plugin_entries.empty()) {
+		/* core block without plugins (input_cache, partition,
+		   resampler, …) — dump a single example */
+		DumpBlockExample(fp, name, rb, "");
+		fmt::print(fp, "\n");
+		return;
 	}
 
-	if (!any_plugin)
-		fmt::print(fp, "##\t...\n");
+	/* plugin-based block — dump one example per plugin */
+	bool first = true;
+	for (const auto &[plugin_name, _params] : plugin_entries) {
+		if (!first)
+			fmt::print(fp, "\n");
+		first = false;
 
-	fmt::print(fp, "#}}\n");
+		fmt::print(fp, "##\t# --- {} ---\n", plugin_name);
+		DumpBlockExample(fp, name, rb, plugin_name);
+	}
 
 	fmt::print(fp, "\n");
 }
