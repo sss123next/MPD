@@ -2,9 +2,14 @@
 // Copyright The Music Player Daemon Project
 
 #include "Registry.hxx"
+#include "Data.hxx"
+#include "Block.hxx"
+#include "Param.hxx"
+#include "Parser.hxx"
 #include "Templates.hxx"
 #include "Option.hxx"
 #include "ExampleParams.hxx"
+#include "fs/AllocatedPath.hxx"
 
 #include <algorithm>
 #include <cassert>
@@ -128,7 +133,313 @@ ConfigRegistry::RegisterBlockParam(std::string_view block_name,
 		std::span<const RegisteredParam>(stored, n);
 }
 
-// ---- Lookup ----
+// ---- Load & validate ----
+
+void
+ConfigRegistry::Load(const ConfigData &data)
+{
+	config_data = &data;
+}
+
+// ---- Typed access: top-level params ----
+
+ConfigBlockOption
+ConfigRegistry::LookupBlockEnum(std::string_view name) noexcept
+{
+	/* linear scan over the config_block_templates array, matching
+	   by name */
+	for (std::size_t i = 0; i < std::size_t(ConfigBlockOption::MAX); ++i) {
+		if (config_block_templates[i].name == name)
+			return ConfigBlockOption(i);
+	}
+	return ConfigBlockOption::MAX;
+}
+
+const char *
+ConfigRegistry::GetString(std::string_view name,
+			   const char *default_value) const noexcept
+{
+	if (config_data == nullptr)
+		return default_value;
+
+	/* try as a top-level option first */
+	for (std::size_t i = 0; i < std::size_t(ConfigOption::MAX); ++i) {
+		if (config_param_templates[i].name == name) {
+			const auto &list = config_data->GetParamList(ConfigOption(i));
+			return list.empty() ? default_value : list.front().value.c_str();
+		}
+	}
+
+	return default_value;
+}
+
+bool
+ConfigRegistry::GetBool(std::string_view name, bool default_value) const noexcept
+{
+	const char *s = GetString(name, nullptr);
+	if (s == nullptr)
+		return default_value;
+
+	try {
+		return ParseBool(s);
+	} catch (...) {
+		return default_value;
+	}
+}
+
+unsigned
+ConfigRegistry::GetUnsigned(std::string_view name,
+			     unsigned default_value) const noexcept
+{
+	const char *s = GetString(name, nullptr);
+	if (s == nullptr)
+		return default_value;
+
+	try {
+		return ParseUnsigned(s);
+	} catch (...) {
+		return default_value;
+	}
+}
+
+unsigned
+ConfigRegistry::GetPositive(std::string_view name,
+			     unsigned default_value) const noexcept
+{
+	const char *s = GetString(name, nullptr);
+	if (s == nullptr)
+		return default_value;
+
+	try {
+		return ParsePositive(s);
+	} catch (...) {
+		return default_value;
+	}
+}
+
+std::chrono::steady_clock::duration
+ConfigRegistry::GetDuration(std::string_view name,
+			    std::chrono::steady_clock::duration min_value,
+			    std::chrono::steady_clock::duration default_value) const noexcept
+{
+	const char *s = GetString(name, nullptr);
+	if (s == nullptr)
+		return default_value;
+
+	try {
+		auto value = ParseDuration(s);
+		if (value < min_value)
+			return default_value;
+		return value;
+	} catch (...) {
+		return default_value;
+	}
+}
+
+AllocatedPath
+ConfigRegistry::GetPath(std::string_view name) const
+{
+	if (config_data == nullptr)
+		return nullptr;
+
+	for (std::size_t i = 0; i < std::size_t(ConfigOption::MAX); ++i) {
+		if (config_param_templates[i].name == name) {
+			const auto *param = config_data->GetParam(ConfigOption(i));
+			if (param == nullptr)
+				return nullptr;
+			return param->GetPath();
+		}
+	}
+
+	return nullptr;
+}
+
+// ---- Block access ----
+
+BlockView
+ConfigRegistry::GetBlock(std::string_view block_name) const noexcept
+{
+	if (config_data == nullptr)
+		return {};
+
+	const auto *rb = FindBlock(block_name);
+	if (rb == nullptr)
+		return {};
+
+	auto bo = LookupBlockEnum(block_name);
+	if (bo >= ConfigBlockOption::MAX)
+		return {};
+
+	const auto *cb = config_data->GetBlock(bo);
+	if (cb == nullptr)
+		return {};
+
+	/* try to detect the plugin name */
+	std::string_view plugin_name;
+	for (const auto &key : {"type", "plugin", "name"}) {
+		const char *val = cb->GetBlockValue(key);
+		if (val != nullptr) {
+			plugin_name = val;
+			break;
+		}
+	}
+
+	return BlockView(*rb, *cb, plugin_name);
+}
+
+std::vector<BlockView>
+ConfigRegistry::GetBlocks(std::string_view block_name) const noexcept
+{
+	std::vector<BlockView> result;
+
+	if (config_data == nullptr)
+		return result;
+
+	const auto *rb = FindBlock(block_name);
+	if (rb == nullptr)
+		return result;
+
+	auto bo = LookupBlockEnum(block_name);
+	if (bo >= ConfigBlockOption::MAX)
+		return result;
+
+	for (const auto &cb : config_data->GetBlockList(bo)) {
+		/* try to detect the plugin name */
+		std::string_view plugin_name;
+		for (const auto &key : {"type", "plugin", "name"}) {
+			const char *val = cb.GetBlockValue(key);
+			if (val != nullptr) {
+				plugin_name = val;
+				break;
+			}
+		}
+
+		result.emplace_back(*rb, cb, plugin_name);
+	}
+
+	return result;
+}
+
+// ---- BlockView methods ----
+
+const char *
+BlockView::GetValue(std::string_view param_name,
+		    const char *default_value) const noexcept
+{
+	if (block == nullptr)
+		return default_value;
+
+	const auto *bp = block->GetBlockParam(param_name.data());
+	if (bp == nullptr)
+		return default_value;
+
+	return bp->value.c_str();
+}
+
+bool
+BlockView::GetBool(std::string_view param_name,
+		   bool default_value) const noexcept
+{
+	const char *s = GetValue(param_name, nullptr);
+	if (s == nullptr)
+		return default_value;
+
+	try {
+		return ParseBool(s);
+	} catch (...) {
+		return default_value;
+	}
+}
+
+int
+BlockView::GetInt(std::string_view param_name,
+		  int default_value) const noexcept
+{
+	const char *s = GetValue(param_name, nullptr);
+	if (s == nullptr)
+		return default_value;
+
+	try {
+		return ParseUnsigned(s);
+	} catch (...) {
+		return default_value;
+	}
+}
+
+unsigned
+BlockView::GetUnsigned(std::string_view param_name,
+		       unsigned default_value) const noexcept
+{
+	const char *s = GetValue(param_name, nullptr);
+	if (s == nullptr)
+		return default_value;
+
+	try {
+		return ParseUnsigned(s);
+	} catch (...) {
+		return default_value;
+	}
+}
+
+unsigned
+BlockView::GetPositive(std::string_view param_name,
+		       unsigned default_value) const noexcept
+{
+	const char *s = GetValue(param_name, nullptr);
+	if (s == nullptr)
+		return default_value;
+
+	try {
+		return ParsePositive(s);
+	} catch (...) {
+		return default_value;
+	}
+}
+
+double
+BlockView::GetDouble(std::string_view param_name,
+		     double default_value) const noexcept
+{
+	const char *s = GetValue(param_name, nullptr);
+	if (s == nullptr)
+		return default_value;
+
+	try {
+		return ParseDouble(s);
+	} catch (...) {
+		return default_value;
+	}
+}
+
+AllocatedPath
+BlockView::GetPath(std::string_view param_name,
+		   const char *default_value) const
+{
+	const char *s = GetValue(param_name, default_value);
+	if (s == nullptr)
+		return nullptr;
+
+	return AllocatedPath::FromUTF8Throw(s);
+}
+
+std::chrono::steady_clock::duration
+BlockView::GetDuration(std::string_view param_name,
+		       std::chrono::steady_clock::duration min_value,
+		       std::chrono::steady_clock::duration default_value) const noexcept
+{
+	const char *s = GetValue(param_name, nullptr);
+	if (s == nullptr)
+		return default_value;
+
+	try {
+		auto value = ParseDuration(s);
+		if (value < min_value)
+			return default_value;
+		return value;
+	} catch (...) {
+		return default_value;
+	}
+}
 
 const RegisteredParam *
 ConfigRegistry::FindParam(std::string_view name) const noexcept
