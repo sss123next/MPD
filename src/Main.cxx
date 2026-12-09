@@ -411,7 +411,7 @@ MainConfigured(const CommandLineOptions &options,
 		instance.partitions.emplace_back(name, instance.partitions.front());
 	});
 
-	client_manager_init(raw_config);
+	client_manager_init();
 	const ScopeInputPluginsInit input_plugins_init(raw_config,
 						       instance.io_thread.GetEventLoop());
 
