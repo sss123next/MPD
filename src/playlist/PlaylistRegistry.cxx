@@ -5,6 +5,7 @@
 #include "PlaylistRegistry.hxx"
 #include "PlaylistPlugin.hxx"
 #include "SongEnumerator.hxx"
+#include "config/Registry.hxx"
 #include "playlist/Features.h"
 #include "plugins/ExtM3uPlaylistPlugin.hxx"
 #include "plugins/M3uPlaylistPlugin.hxx"
@@ -93,6 +94,17 @@ playlist_list_global_finish() noexcept
 {
 	for (const auto &plugin : GetEnabledPlaylistPlugins()) {
 		plugin.Finish();
+	}
+}
+
+void
+RegisterPlaylistPluginParams() noexcept
+{
+	for (unsigned i = 0; playlist_plugins[i] != nullptr; ++i) {
+		const auto &plugin = *playlist_plugins[i];
+		ConfigRegistry::Instance().RegisterBlockParam(
+			"playlist_plugin", plugin.name,
+			plugin.block_params);
 	}
 }
 

@@ -46,6 +46,13 @@ public:
 };
 
 /**
+ * Register the .block_params of all playlist plugins with the
+ * ConfigRegistry.  Must be called before ConfigRegistry::Load().
+ */
+void
+RegisterPlaylistPluginParams() noexcept;
+
+/**
  * Shall this playlists supported by this plugin be represented as
  * directories in the database?
  */

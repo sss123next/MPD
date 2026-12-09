@@ -16,4 +16,11 @@ extern const NeighborPlugin *const neighbor_plugins[];
 const NeighborPlugin *
 GetNeighborPluginByName(const char *name) noexcept;
 
+/**
+ * Register the .block_params of all neighbor plugins with the
+ * ConfigRegistry.  Must be called before ConfigRegistry::Load().
+ */
+void
+RegisterNeighborPluginParams() noexcept;
+
 #endif

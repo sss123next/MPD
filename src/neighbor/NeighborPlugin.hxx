@@ -7,6 +7,7 @@
 #include <memory>
 
 struct ConfigBlock;
+struct ConfigBlockParam;
 class EventLoop;
 class NeighborListener;
 class NeighborExplorer;
@@ -20,6 +21,13 @@ struct NeighborPlugin {
 	std::unique_ptr<NeighborExplorer> (*create)(EventLoop &loop,
 						    NeighborListener &listener,
 						    const ConfigBlock &block);
+
+	/**
+	 * Optional: a nullptr-terminated array of parameter
+	 * descriptors for the ConfigBlock keys this plugin
+	 * recognises.  Used by --example-config and param validation.
+	 */
+	const ConfigBlockParam *block_params = nullptr;
 };
 
 #endif

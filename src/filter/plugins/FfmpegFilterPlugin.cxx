@@ -9,6 +9,7 @@
 #include "lib/ffmpeg/Filter.hxx"
 #include "lib/ffmpeg/DetectFilterFormat.hxx"
 #include "config/Block.hxx"
+#include "config/Templates.hxx"
 
 class PreparedFfmpegFilter final : public PreparedFilter {
 	const char *const graph_string;
@@ -108,7 +109,16 @@ ffmpeg_filter_init(const ConfigBlock &block)
 	return std::make_unique<PreparedFfmpegFilter>(graph);
 }
 
+/* --- param descriptors for this plugin --- */
+inline constexpr ConfigBlockParam ffmpeg_filter_params[] = {
+	{ "graph", ConfigType::STRING,
+	  "FFmpeg filter graph description",
+	  "" },
+	{ nullptr, ConfigType::STRING, nullptr, nullptr },
+};
+
 const FilterPlugin ffmpeg_filter_plugin = {
 	"ffmpeg",
 	ffmpeg_filter_init,
+	ffmpeg_filter_params,
 };

@@ -46,6 +46,7 @@
 #include "config/Parser.hxx"
 #include "config/PartitionConfig.hxx"
 #include "config/Registry.hxx"
+#include "filter/Registry.hxx"
 #include "output/Registry.hxx"
 #include "util/ScopeExit.hxx"
 
@@ -71,6 +72,7 @@
 
 #ifdef ENABLE_NEIGHBOR_PLUGINS
 #include "neighbor/Glue.hxx"
+#include "neighbor/Registry.hxx"
 #endif
 
 #ifdef ENABLE_SQLITE
@@ -579,6 +581,11 @@ AndroidMain(JNIEnv *env)
 	RegisterInputPluginParams();
 	RegisterOutputPluginParams();
 	RegisterDatabasePluginParams();
+#ifdef ENABLE_NEIGHBOR_PLUGINS
+	RegisterNeighborPluginParams();
+#endif
+	RegisterPlaylistPluginParams();
+	RegisterFilterPluginParams();
 
 	LoadConfigFile(env, raw_config);
 
@@ -599,6 +606,11 @@ MainOrThrow(int argc, char *argv[])
 	RegisterInputPluginParams();
 	RegisterOutputPluginParams();
 	RegisterDatabasePluginParams();
+#ifdef ENABLE_NEIGHBOR_PLUGINS
+	RegisterNeighborPluginParams();
+#endif
+	RegisterPlaylistPluginParams();
+	RegisterFilterPluginParams();
 
 	ParseCommandLine(argc, argv, options, raw_config);
 

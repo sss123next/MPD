@@ -13,6 +13,7 @@
 #include <memory>
 
 struct ConfigBlock;
+struct ConfigBlockParam;
 class PreparedFilter;
 
 struct FilterPlugin {
@@ -22,6 +23,13 @@ struct FilterPlugin {
          * Allocates and configures a filter.
 	 */
 	std::unique_ptr<PreparedFilter> (*init)(const ConfigBlock &block);
+
+	/**
+	 * Optional: a nullptr-terminated array of parameter
+	 * descriptors for the ConfigBlock keys this plugin
+	 * recognises.  Used by --example-config and param validation.
+	 */
+	const ConfigBlockParam *block_params = nullptr;
 };
 
 #endif

@@ -4,6 +4,7 @@
 #include "config.h"
 #include "Registry.hxx"
 #include "NeighborPlugin.hxx"
+#include "config/Registry.hxx"
 #include "plugins/SmbclientNeighborPlugin.hxx"
 #include "plugins/UpnpNeighborPlugin.hxx"
 #include "plugins/UdisksNeighborPlugin.hxx"
@@ -31,4 +32,15 @@ GetNeighborPluginByName(const char *name) noexcept
 			return *i;
 
 	return nullptr;
+}
+
+void
+RegisterNeighborPluginParams() noexcept
+{
+	for (auto i = neighbor_plugins; *i != nullptr; ++i) {
+		const auto &plugin = **i;
+		ConfigRegistry::Instance().RegisterBlockParam(
+			"neighbor", plugin.name,
+			plugin.block_params);
+	}
 }

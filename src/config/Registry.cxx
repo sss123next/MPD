@@ -693,6 +693,36 @@ struct ConfigRegistryInit {
 					     input_cache_params);
 		}
 
+		{
+			static constexpr ConfigBlockParam partition_params[] = {
+				{ "name", ConfigType::STRING,
+				  "Partition name",
+				  nullptr },
+				{ nullptr, ConfigType::STRING,
+				  nullptr, nullptr },
+			};
+			r.RegisterBlockParam("partition", "",
+					     partition_params);
+		}
+
+		{
+			static constexpr ConfigBlockParam resampler_params[] = {
+				{ "plugin", ConfigType::STRING,
+				  "Resampler plugin: internal, soxr, libsamplerate",
+				  nullptr },
+				{ "quality", ConfigType::STRING,
+				  "Resampler quality (soxr: quick, medium, high, very high)",
+				  "" },
+				{ "type", ConfigType::STRING,
+				  "Resampler type (libsamplerate: Best, Medium, Fast, Linear, Zero Order, Sinc)",
+				  "" },
+				{ nullptr, ConfigType::STRING,
+				  nullptr, nullptr },
+			};
+			r.RegisterBlockParam("resampler", "",
+					     resampler_params);
+		}
+
 		/* per-plugin block params are registered at runtime
 		   by each subsystem before ConfigRegistry::Load() */
 	}

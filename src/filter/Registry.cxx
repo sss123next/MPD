@@ -3,6 +3,7 @@
 
 #include "Registry.hxx"
 #include "FilterPlugin.hxx"
+#include "config/Registry.hxx"
 #include "plugins/NullFilterPlugin.hxx"
 #include "plugins/RouteFilterPlugin.hxx"
 #include "plugins/NormalizeFilterPlugin.hxx"
@@ -31,4 +32,15 @@ filter_plugin_by_name(const char *name) noexcept
 			return filter_plugins[i];
 
 	return nullptr;
+}
+
+void
+RegisterFilterPluginParams() noexcept
+{
+	for (unsigned i = 0; filter_plugins[i] != nullptr; ++i) {
+		const auto &plugin = *filter_plugins[i];
+		ConfigRegistry::Instance().RegisterBlockParam(
+			"filter", plugin.name,
+			plugin.block_params);
+	}
 }

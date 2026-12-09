@@ -16,4 +16,11 @@ struct FilterPlugin;
 const FilterPlugin *
 filter_plugin_by_name(const char *name) noexcept;
 
+/**
+ * Register the .block_params of all filter plugins with the
+ * ConfigRegistry.  Must be called before ConfigRegistry::Load().
+ */
+void
+RegisterFilterPluginParams() noexcept;
+
 #endif

@@ -25,6 +25,7 @@
 
 #include "RouteFilterPlugin.hxx"
 #include "config/Block.hxx"
+#include "config/Templates.hxx"
 #include "filter/FilterPlugin.hxx"
 #include "filter/Filter.hxx"
 #include "filter/Prepared.hxx"
@@ -254,7 +255,16 @@ RouteFilter::FilterPCM(std::span<const std::byte> src)
 	return { (const std::byte *)result, result_size };
 }
 
+/* --- param descriptors for this plugin --- */
+inline constexpr ConfigBlockParam route_filter_params[] = {
+	{ "routes", ConfigType::STRING,
+	  "Route configuration (e.g. 0>0, 1>1)",
+	  "0>0, 1>1" },
+	{ nullptr, ConfigType::STRING, nullptr, nullptr },
+};
+
 const FilterPlugin route_filter_plugin = {
 	"route",
 	route_filter_init,
+	route_filter_params,
 };

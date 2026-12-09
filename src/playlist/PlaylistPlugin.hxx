@@ -9,6 +9,7 @@
 #include <string_view>
 
 struct ConfigBlock;
+struct ConfigBlockParam;
 struct Tag;
 class SongEnumerator;
 
@@ -57,6 +58,13 @@ struct PlaylistPlugin {
 	 * database as folders.
 	 */
 	bool as_folder = false;
+
+	/**
+	 * Optional: a nullptr-terminated array of parameter
+	 * descriptors for the ConfigBlock keys this plugin
+	 * recognises.  Used by --example-config and param validation.
+	 */
+	const ConfigBlockParam *block_params = nullptr;
 
 	constexpr PlaylistPlugin(const char *_name,
 				 std::unique_ptr<SongEnumerator> (*_open_uri)(std::string_view uri,
