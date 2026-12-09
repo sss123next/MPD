@@ -5,6 +5,7 @@
 #define MPD_OUTPUT_SNAPCAST_INTERNAL_HXX
 
 #include "Chunk.hxx"
+#include "config/Registry.hxx"
 #include "output/Interface.hxx"
 #include "output/Timer.hxx"
 #include "thread/Mutex.hxx"
@@ -20,6 +21,7 @@
 #include <optional>
 
 struct ConfigBlock;
+class BlockView;
 class SnapcastClient;
 class PreparedEncoder;
 class Encoder;
@@ -94,11 +96,11 @@ public:
 	 */
 	Cond drain_cond;
 
-	SnapcastOutput(EventLoop &_loop, const ConfigBlock &block);
+	SnapcastOutput(EventLoop &_loop,BlockView block);
 	~SnapcastOutput() noexcept override;
 
 	static std::unique_ptr<AudioOutput> Create(EventLoop &event_loop,
-						   const ConfigBlock &block) {
+BlockView block) {
 		return std::unique_ptr<AudioOutput>(
 			new SnapcastOutput(event_loop, block));
 	}

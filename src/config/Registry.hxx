@@ -126,6 +126,22 @@ public:
 	GetDuration(std::string_view param_name,
 		    std::chrono::steady_clock::duration min_value,
 		    std::chrono::steady_clock::duration default_value) const noexcept;
+
+	/**
+	 * Get the underlying ConfigBlock pointer.
+	 * Returns nullptr if this view is invalid.
+	 * Temporary accessor for transitional code (mixer, etc.).
+	 */
+	const ConfigBlock *GetRawBlock() const noexcept {
+		return block;
+	}
+
+	/**
+	 * Get the config file line number for this block.
+	 * Returns 0 if unknown or view is invalid.
+	 */
+	[[gnu::pure]]
+	int GetLineNumber() const noexcept;
 };
 
 /**
@@ -286,6 +302,16 @@ public:
 	 */
 	[[gnu::pure]]
 	std::vector<BlockView> GetBlocks(std::string_view block_name) const noexcept;
+
+	/**
+	 * Create a BlockView for a given block type and ConfigBlock.
+	 * Tries to detect the plugin name from the block's
+	 * "type"/"plugin" key.  Returns an invalid BlockView if the
+	 * block type is not registered.
+	 */
+	[[gnu::pure]]
+	BlockView MakeBlockView(std::string_view block_type,
+				const ConfigBlock &block) const noexcept;
 
 	// ---- Output ----
 

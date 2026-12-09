@@ -6,6 +6,7 @@
 #include "lib/pulse/LogError.hxx"
 #include "lib/pulse/LockGuard.hxx"
 #include "../OutputAPI.hxx"
+#include "config/Registry.hxx"
 #include "../Error.hxx"
 #include "mixer/plugins/PulseMixerPlugin.hxx"
 #include "thread/Mutex.hxx"
@@ -61,7 +62,7 @@ class PulseOutput final : AudioOutput {
 	 */
 	bool interrupted;
 
-	explicit PulseOutput(const ConfigBlock &block);
+	explicit PulseOutput(BlockView block);
 
 public:
 	void SetMixer(PulseMixer &_mixer);
@@ -93,7 +94,7 @@ public:
 	static bool TestDefaultDevice();
 
 	static std::unique_ptr<AudioOutput> Create(EventLoop &,
-						   const ConfigBlock &block) {
+BlockView block) {
 		return std::unique_ptr<AudioOutput>(new PulseOutput(block));
 	}
 
@@ -185,12 +186,12 @@ private:
 	void StreamPause(bool pause);
 };
 
-PulseOutput::PulseOutput(const ConfigBlock &block)
+PulseOutput::PulseOutput(BlockView block)
 	:AudioOutput(FLAG_ENABLE_DISABLE|FLAG_PAUSE),
-	 name(block.GetBlockValue("name", "mpd_pulse")),
-	 server(block.GetBlockValue("server")),
-	 sink(block.GetBlockValue("sink")),
-	 media_role(block.GetBlockValue("media_role"))
+	 name(block.GetValue("name", "mpd_pulse")),
+	 server(block.GetValue("server")),
+	 sink(block.GetValue("sink")),
+	 media_role(block.GetValue("media_role"))
 {
 #ifdef _WIN32
 	SetEnvironmentVariableA("PULSE_PROP_media.role", "music");

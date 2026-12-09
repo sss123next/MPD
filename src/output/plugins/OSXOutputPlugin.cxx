@@ -7,6 +7,7 @@
 #include "apple/StringRef.hxx"
 #include "apple/Throw.hxx"
 #include "../OutputAPI.hxx"
+#include "config/Registry.hxx"
 #include "../Error.hxx"
 #include "mixer/plugins/OSXMixerPlugin.hxx"
 #include "lib/fmt/RuntimeError.hxx"
@@ -125,9 +126,9 @@ struct OSXOutput final : AudioOutput {
 	using RingBuffer = ::RingBuffer<std::byte>;
 	RingBuffer ring_buffer;
 
-	OSXOutput(const ConfigBlock &block);
+	OSXOutput(BlockView block);
 
-	static std::unique_ptr<AudioOutput> Create(EventLoop &, const ConfigBlock &block);
+	static std::unique_ptr<AudioOutput> Create(EventLoop &, BlockView block);
 	int GetVolume();
 	void SetVolume(unsigned new_volume);
 
@@ -180,15 +181,15 @@ osx_output_test_default_device()
 	return true;
 }
 
-OSXOutput::OSXOutput(const ConfigBlock &block)
+OSXOutput::OSXOutput(BlockView block)
 	:AudioOutput(FLAG_ENABLE_DISABLE|FLAG_PAUSE),
-	 channel_map(block.GetBlockValue("channel_map")),
-	 hog_device(block.GetBlockValue("hog_device", false))
+	 channel_map(block.GetValue("channel_map")),
+	 hog_device(block.GetValue("hog_device", false))
 #ifdef ENABLE_DSD
-	, dop_setting(block.GetBlockValue("dop", false))
+	, dop_setting(block.GetValue("dop", false))
 #endif
 {
-	const char *device = block.GetBlockValue("device");
+	const char *device = block.GetValue("device");
 
 	if (device == nullptr || StringIsEqual(device, "default")) {
 		component_subtype = kAudioUnitSubType_DefaultOutput;
@@ -233,7 +234,7 @@ GetDefaultOutputDevice(OSType component_subtype)
 }
 
 std::unique_ptr<AudioOutput>
-OSXOutput::Create(EventLoop &, const ConfigBlock &block)
+OSXOutput::Create(EventLoop &, BlockView block)
 {
 	std::unique_ptr<OSXOutput> oo{new OSXOutput(block)};
 

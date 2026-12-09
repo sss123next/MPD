@@ -11,6 +11,7 @@
 #include "lib/fmt/RuntimeError.hxx"
 #include "lib/fmt/ToBuffer.hxx"
 #include "../OutputAPI.hxx"
+#include "config/Registry.hxx"
 #include "../Error.hxx"
 #include "mixer/plugins/AlsaMixerPlugin.hxx"
 #include "pcm/Export.hxx"
@@ -231,7 +232,7 @@ class AlsaOutput final
 	std::atomic_bool silence_inserted;
 
 public:
-	AlsaOutput(EventLoop &loop, const ConfigBlock &block);
+	AlsaOutput(EventLoop &loop,BlockView block);
 
 	~AlsaOutput() noexcept override {
 		/* free libasound's config cache */
@@ -249,7 +250,7 @@ public:
 	}
 
 	static std::unique_ptr<AudioOutput> Create(EventLoop &event_loop,
-						   const ConfigBlock &block) {
+BlockView block) {
 		return std::unique_ptr<AudioOutput>(new AlsaOutput(event_loop, block));
 	}
 
@@ -409,48 +410,48 @@ private:
 static constexpr Domain alsa_output_domain("alsa_output");
 
 static int
-GetAlsaOpenMode(const ConfigBlock &block)
+GetAlsaOpenMode(BlockView block)
 {
 	int mode = 0;
 
 #ifdef SND_PCM_NO_AUTO_RESAMPLE
-	if (!block.GetBlockValue("auto_resample", true))
+	if (!block.GetValue("auto_resample", true))
 		mode |= SND_PCM_NO_AUTO_RESAMPLE;
 #endif
 
 #ifdef SND_PCM_NO_AUTO_CHANNELS
-	if (!block.GetBlockValue("auto_channels", true))
+	if (!block.GetValue("auto_channels", true))
 		mode |= SND_PCM_NO_AUTO_CHANNELS;
 #endif
 
 #ifdef SND_PCM_NO_AUTO_FORMAT
-	if (!block.GetBlockValue("auto_format", true))
+	if (!block.GetValue("auto_format", true))
 		mode |= SND_PCM_NO_AUTO_FORMAT;
 #endif
 
 	return mode;
 }
 
-AlsaOutput::AlsaOutput(EventLoop &_loop, const ConfigBlock &block)
+AlsaOutput::AlsaOutput(EventLoop &_loop, BlockView block)
 	:AudioOutput(FLAG_ENABLE_DISABLE|FLAG_PAUSE),
 	 MultiSocketMonitor(_loop),
 	 defer_invalidate_sockets(_loop, BIND_THIS_METHOD(InvalidateSockets)),
 	 silence_timer(_loop, BIND_THIS_METHOD(OnSilenceTimer)),
-	 device(block.GetBlockValue("device", "")),
+	 device(block.GetValue("device", "")),
 	 buffer_time(block.GetPositiveValue("buffer_time",
 					    MPD_ALSA_BUFFER_TIME_US)),
 	 period_time(block.GetPositiveValue("period_time", 0U)),
 	 mode(GetAlsaOpenMode(block)),
 #ifdef ENABLE_DSD
-	 dop_setting(block.GetBlockValue("dop", false) ||
+	 dop_setting(block.GetValue("dop", false) ||
 		     /* legacy name from MPD 0.18 and older: */
-		     block.GetBlockValue("dsd_usb", false)),
-	 stop_dsd_silence(block.GetBlockValue("stop_dsd_silence", false)),
+		     block.GetValue("dsd_usb", false)),
+	 stop_dsd_silence(block.GetValue("stop_dsd_silence", false)),
 #endif
-	close_on_pause(block.GetBlockValue("close_on_pause", true))
+	close_on_pause(block.GetValue("close_on_pause", true))
 {
 	const char *allowed_formats_string =
-		block.GetBlockValue("allowed_formats", nullptr);
+		block.GetValue("allowed_formats", nullptr);
 	if (allowed_formats_string != nullptr)
 		allowed_formats = Alsa::AllowedFormat::ParseList(allowed_formats_string);
 }

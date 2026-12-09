@@ -2,13 +2,14 @@
 // Copyright The Music Player Daemon Project
 
 #include "OutputPlugin.hxx"
+#include "config/Registry.hxx"
 
 #include <cassert>
 
 std::unique_ptr<AudioOutput>
 ao_plugin_init(EventLoop &event_loop,
 	       const AudioOutputPlugin &plugin,
-	       const ConfigBlock &block)
+	       BlockView block)
 {
 	assert(plugin.init != nullptr);
 

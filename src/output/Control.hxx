@@ -22,7 +22,7 @@
 enum class ReplayGainMode : uint8_t;
 struct FilteredAudioOutput;
 struct MusicChunk;
-struct ConfigBlock;
+class BlockView;
 class MusicPipe;
 class Mixer;
 class AudioOutputClient;
@@ -285,7 +285,7 @@ public:
 	 * Throws on error.
 	 */
 	AudioOutputControl(std::unique_ptr<FilteredAudioOutput> _output,
-			   const ConfigBlock &block);
+			   BlockView block);
 
 	~AudioOutputControl() noexcept;
 

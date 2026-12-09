@@ -3,6 +3,7 @@
 
 #include "RecorderOutputPlugin.hxx"
 #include "../OutputAPI.hxx"
+#include "config/Registry.hxx"
 #include "lib/fmt/PathFormatter.hxx"
 #include "tag/Format.hxx"
 #include "encoder/ToOutputStream.hxx"
@@ -53,11 +54,11 @@ class RecorderOutput final : AudioOutput {
 	 */
 	std::unique_ptr<FileOutputStream> file;
 
-	explicit RecorderOutput(const ConfigBlock &block);
+	explicit RecorderOutput(BlockView block);
 
 public:
 	static std::unique_ptr<AudioOutput> Create(EventLoop &,
-						   const ConfigBlock &block) {
+BlockView block) {
 		return std::unique_ptr<AudioOutput>(new RecorderOutput(block));
 	}
 
@@ -90,15 +91,15 @@ private:
 	void ReopenFormat(AllocatedPath &&new_path);
 };
 
-RecorderOutput::RecorderOutput(const ConfigBlock &block)
+RecorderOutput::RecorderOutput(BlockView block)
 	:AudioOutput(0),
-	 prepared_encoder(CreateConfiguredEncoder(block))
+	 prepared_encoder(CreateConfiguredEncoder(*block.GetRawBlock()))
 {
 	/* read configuration */
 
 	path = block.GetPath("path");
 
-	const char *fmt = block.GetBlockValue("format_path", nullptr);
+	const char *fmt = block.GetValue("format_path", nullptr);
 	if (fmt != nullptr)
 		format_path = fmt;
 

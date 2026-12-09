@@ -5,6 +5,7 @@
 #include "HttpdInternal.hxx"
 #include "HttpdClient.hxx"
 #include "output/OutputAPI.hxx"
+#include "config/Registry.hxx"
 #include "encoder/EncoderInterface.hxx"
 #include "encoder/Configured.hxx"
 #include "net/UniqueSocketDescriptor.hxx"
@@ -27,15 +28,15 @@
 const Domain httpd_output_domain("httpd_output");
 
 inline
-HttpdOutput::HttpdOutput(EventLoop &_loop, const ConfigBlock &block)
+HttpdOutput::HttpdOutput(EventLoop &_loop, BlockView block)
 	:AudioOutput(FLAG_ENABLE_DISABLE|FLAG_PAUSE),
 	 ServerSocket(_loop),
-	 prepared_encoder(CreateConfiguredEncoder(block)),
+	 prepared_encoder(CreateConfiguredEncoder(*block.GetRawBlock())),
 	 defer_broadcast(_loop, BIND_THIS_METHOD(OnDeferredBroadcast)),
-	 name(block.GetBlockValue("name", "Set name in config")),
-	 genre(block.GetBlockValue("genre", "Set genre in config")),
-	 website(block.GetBlockValue("website", "Set website in config")),
-	 clients_max(block.GetBlockValue("max_clients", 0U))
+	 name(block.GetValue("name", "Set name in config")),
+	 genre(block.GetValue("genre", "Set genre in config")),
+	 website(block.GetValue("website", "Set website in config")),
+	 clients_max(block.GetPositive("max_clients", 0))
 {
 	/* DSCP is an IP-only concept: ServerSocket::SetDscpClass() exists only
 	 * with HAVE_TCP, and so does ParseDscpClass() -- DscpParser.cxx is not
@@ -44,19 +45,19 @@ HttpdOutput::HttpdOutput(EventLoop &_loop, const ConfigBlock &block)
 	 * work without TCP (bind_to_address may name a local socket), so guard
 	 * the parameter instead of dropping the whole plugin. */
 #ifdef HAVE_TCP
-	if (const auto *p = block.GetBlockParam("dscp_class"))
-		p->With([this](const char *s){
-			const int value = ParseDscpClass(s);
-			if (value < 0)
-				throw std::runtime_error("Not a valid DSCP class");
+	if (const char *dscp = block.GetValue("dscp_class")) {
+		const int value = ParseDscpClass(dscp);
+		if (value < 0)
+			throw std::runtime_error("Not a valid DSCP class");
 
-			ServerSocket::SetDscpClass(value);
-		});
+		ServerSocket::SetDscpClass(value);
+	}
 #endif
 
 	/* set up bind_to_address */
 
-	ServerSocketAddGeneric(*this, block.GetBlockValue("bind_to_address"), block.GetBlockValue("port", 8000U));
+	const unsigned port = block.GetPositive("port", 8000);
+	ServerSocketAddGeneric(*this, block.GetValue("bind_to_address"), port);
 
 	/* determine content type */
 	content_type = prepared_encoder->GetMimeType();

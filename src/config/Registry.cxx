@@ -339,6 +339,27 @@ ConfigRegistry::GetBlocks(std::string_view block_name) const noexcept
 	return result;
 }
 
+BlockView
+ConfigRegistry::MakeBlockView(std::string_view block_type,
+			       const ConfigBlock &block) const noexcept
+{
+	const auto *rb = FindBlock(block_type);
+	if (rb == nullptr)
+		return {};
+
+	/* detect the plugin name */
+	std::string_view plugin_name;
+	for (const auto &key : {"type", "plugin", "name"}) {
+		const char *val = block.GetBlockValue(key);
+		if (val != nullptr) {
+			plugin_name = val;
+			break;
+		}
+	}
+
+	return BlockView(*rb, block, plugin_name);
+}
+
 // ---- BlockView methods ----
 
 const char *
@@ -458,6 +479,12 @@ BlockView::GetDuration(std::string_view param_name,
 	} catch (...) {
 		return default_value;
 	}
+}
+
+int
+BlockView::GetLineNumber() const noexcept
+{
+	return block != nullptr ? block->line : 0;
 }
 
 const RegisteredParam *

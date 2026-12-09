@@ -5,6 +5,7 @@
 #include "lib/pipewire/Error.hxx"
 #include "lib/pipewire/ThreadLoop.hxx"
 #include "../OutputAPI.hxx"
+#include "config/Registry.hxx"
 #include "../Error.hxx"
 #include "mixer/plugins/PipeWireMixerPlugin.hxx"
 #include "pcm/Features.h" // for ENABLE_DSD
@@ -178,11 +179,11 @@ class PipeWireOutput final : AudioOutput {
 
 	PeriodClock throttle_silence_log;
 
-	explicit PipeWireOutput(const ConfigBlock &block);
+	explicit PipeWireOutput(BlockView block);
 
 public:
 	static std::unique_ptr<AudioOutput> Create(EventLoop &,
-						   const ConfigBlock &block) {
+BlockView block) {
 		pw_init(nullptr, nullptr);
 
 		return std::unique_ptr<AudioOutput>(new PipeWireOutput(block));
@@ -329,16 +330,16 @@ private:
 };
 
 inline
-PipeWireOutput::PipeWireOutput(const ConfigBlock &block)
+PipeWireOutput::PipeWireOutput(BlockView block)
 	:AudioOutput(FLAG_ENABLE_DISABLE),
-	 name(block.GetBlockValue("name", "pipewire")),
-	 remote(block.GetBlockValue("remote", nullptr)),
-	 target(block.GetBlockValue("target", nullptr)),
+	 name(block.GetValue("name", "pipewire")),
+	 remote(block.GetValue("remote", nullptr)),
+	 target(block.GetValue("target", nullptr)),
 #if defined(ENABLE_DSD) && defined(SPA_AUDIO_DSD_FLAG_NONE)
-	 enable_dsd(block.GetBlockValue("dsd", false)),
+	 enable_dsd(block.GetValue("dsd", false)),
 #endif
-	 reconnect_stream(block.GetBlockValue("reconnect_stream", true)),
-	 close_on_pause(block.GetBlockValue("close_on_pause", false))
+	 reconnect_stream(block.GetValue("reconnect_stream", true)),
+	 close_on_pause(block.GetValue("close_on_pause", false))
 {
 	if (target != nullptr) {
 		if (StringIsEmpty(target))

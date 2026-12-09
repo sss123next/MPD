@@ -3,6 +3,7 @@
 
 #include "ShoutOutputPlugin.hxx"
 #include "../OutputAPI.hxx"
+#include "config/Registry.hxx"
 #include "encoder/EncoderInterface.hxx"
 #include "encoder/Configured.hxx"
 #include "lib/fmt/RuntimeError.hxx"
@@ -42,7 +43,7 @@ class ShoutConfig {
 	const bool is_public;
 
 public:
-	ShoutConfig(const ConfigBlock &block, const char *mime_type);
+	ShoutConfig(BlockView block, const char *mime_type);
 
 	void Setup(shout_t &connection) const;
 };
@@ -56,14 +57,14 @@ struct ShoutOutput final : AudioOutput {
 
 	std::unique_ptr<Encoder> encoder;
 
-	explicit ShoutOutput(const ConfigBlock &block);
+	explicit ShoutOutput(BlockView block);
 	~ShoutOutput() override;
 
 	ShoutOutput(const ShoutOutput &) = delete;
 	ShoutOutput &operator=(const ShoutOutput &) = delete;
 
 	static std::unique_ptr<AudioOutput> Create(EventLoop &event_loop,
-						   const ConfigBlock &block);
+BlockView block);
 
 	void Enable() override;
 	void Disable() noexcept override;
@@ -86,12 +87,12 @@ static int shout_init_count;
 static constexpr Domain shout_output_domain("shout_output");
 
 static const char *
-require_block_string(const ConfigBlock &block, const char *name)
+require_block_string(BlockView block, const char *name)
 {
-	const char *value = block.GetBlockValue(name);
+	const char *value = block.GetValue(name);
 	if (value == nullptr)
 		throw FmtRuntimeError("no {:?} defined for shout device defined "
-				      "at line {}\n", name, block.line);
+				      "at line {}\n", name, block.GetLineNumber());
 
 	return value;
 }
@@ -162,34 +163,34 @@ ParseShoutProtocol(const char *value, const char *mime_type)
 }
 
 inline
-ShoutConfig::ShoutConfig(const ConfigBlock &block, const char *mime_type)
+ShoutConfig::ShoutConfig(BlockView block, const char *mime_type)
 	:host(require_block_string(block, "host")),
 	 mount(require_block_string(block, "mount")),
-	 user(block.GetBlockValue("user", "source")),
+	 user(block.GetValue("user", "source")),
 	 passwd(require_block_string(block, "password")),
 	 name(require_block_string(block, "name")),
-	 genre(block.GetBlockValue("genre")),
-	 description(block.GetBlockValue("description")),
-	 url(block.GetBlockValue("url")),
-	 quality(block.GetBlockValue("quality")),
-	 bitrate(block.GetBlockValue("bitrate")),
-	 port(block.GetBlockValue("port", 0U)),
+	 genre(block.GetValue("genre")),
+	 description(block.GetValue("description")),
+	 url(block.GetValue("url")),
+	 quality(block.GetValue("quality")),
+	 bitrate(block.GetValue("bitrate")),
+	 port(block.GetPositive("port", 0)),
 	 format(ParseShoutFormat(mime_type)),
-	 protocol(ParseShoutProtocol(block.GetBlockValue("protocol"),
+	 protocol(ParseShoutProtocol(block.GetValue("protocol"),
 				     mime_type)),
 #ifdef SHOUT_TLS
-	 tls(ParseShoutTls(block.GetBlockValue("tls"))),
+	 tls(ParseShoutTls(block.GetValue("tls"))),
 #endif
-	 is_public(block.GetBlockValue("public", false))
+	 is_public(block.GetBool("public", false))
 {
 	if (port == 0)
 		throw std::runtime_error("shout port must be configured");
 }
 
-ShoutOutput::ShoutOutput(const ConfigBlock &block)
+ShoutOutput::ShoutOutput(BlockView block)
 	:AudioOutput(FLAG_PAUSE|FLAG_NEED_FULLY_DEFINED_AUDIO_FORMAT|
 		     FLAG_ENABLE_DISABLE),
-	 prepared_encoder(CreateConfiguredEncoder(block, true)),
+	 prepared_encoder(CreateConfiguredEncoder(*block.GetRawBlock(), true)),
 	 config(block, prepared_encoder->GetMimeType())
 {
 }
@@ -202,7 +203,7 @@ ShoutOutput::~ShoutOutput()
 }
 
 std::unique_ptr<AudioOutput>
-ShoutOutput::Create(EventLoop &, const ConfigBlock &block)
+ShoutOutput::Create(EventLoop &, BlockView block)
 {
 	if (shout_init_count == 0)
 		shout_init();

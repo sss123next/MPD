@@ -19,8 +19,8 @@ class EventLoop;
 class Mixer;
 class MixerListener;
 struct MixerPlugin;
-struct ConfigBlock;
 class AudioOutput;
+class BlockView;
 struct AudioOutputDefaults;
 struct ReplayGainConfig;
 struct Tag;
@@ -118,14 +118,14 @@ public:
 	 */
 	FilteredAudioOutput(const char *_plugin_name,
 			    std::unique_ptr<AudioOutput> &&_output,
-			    const ConfigBlock &block,
+			    BlockView block,
 			    const AudioOutputDefaults &defaults,
 			    FilterFactory *filter_factory);
 
 	~FilteredAudioOutput();
 
 private:
-	void Configure(const ConfigBlock &block,
+	void Configure(BlockView block,
 		       const AudioOutputDefaults &defaults,
 		       FilterFactory *filter_factory);
 
@@ -136,7 +136,7 @@ public:
 	void Setup(EventLoop &mixer_event_loop,
 		   const ReplayGainConfig &replay_gain_config,
 		   const MixerPlugin *mixer_plugin,
-		   const ConfigBlock &block,
+		   BlockView block,
 		   const AudioOutputDefaults &defaults);
 
 	const char *GetName() const {
@@ -240,6 +240,6 @@ private:
 std::unique_ptr<FilteredAudioOutput>
 audio_output_new(EventLoop &event_loop, EventLoop &rt_event_loop,
 		 const ReplayGainConfig &replay_gain_config,
-		 const ConfigBlock &block,
+		 BlockView block,
 		 const AudioOutputDefaults &defaults,
 		 FilterFactory *filter_factory);

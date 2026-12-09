@@ -7,6 +7,7 @@
 #include "Play.hxx"
 #include "AndroidSimpleBufferQueue.hxx"
 #include "../../OutputAPI.hxx"
+#include "config/Registry.hxx"
 #include "thread/Mutex.hxx"
 #include "thread/Cond.hxx"
 #include "util/Domain.hxx"
@@ -87,7 +88,7 @@ class SlesOutput final : AudioOutput  {
 	 */
 	uint8_t buffers[N_BUFFERS][BUFFER_SIZE];
 
-	explicit SlesOutput([[maybe_unused]] const ConfigBlock &block)
+	explicit SlesOutput([[maybe_unused]]BlockView block)
 		:AudioOutput(FLAG_PAUSE)
 #ifdef ANDROID
 		, audio_focus_enabled(block.GetBlockValue("audio_focus", true))
@@ -96,7 +97,7 @@ class SlesOutput final : AudioOutput  {
 
 public:
 	static std::unique_ptr<AudioOutput> Create(EventLoop &,
-						   const ConfigBlock &block) {
+BlockView block) {
 		return std::unique_ptr<AudioOutput>(new SlesOutput(block));
 	}
 

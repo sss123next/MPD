@@ -3,6 +3,7 @@
 
 #include "SolarisOutputPlugin.hxx"
 #include "../OutputAPI.hxx"
+#include "config/Registry.hxx"
 #include "io/FileDescriptor.hxx"
 #include "lib/fmt/SystemError.hxx"
 
@@ -47,13 +48,13 @@ class SolarisOutput final : AudioOutput {
 
 	FileDescriptor fd;
 
-	explicit SolarisOutput(const ConfigBlock &block)
+	explicit SolarisOutput(BlockView block)
 		:AudioOutput(0),
-		 device(block.GetBlockValue("device", "/dev/audio")) {}
+		 device(block.GetValue("device", "/dev/audio")) {}
 
 public:
 	static std::unique_ptr<AudioOutput> Create(EventLoop &,
-						   const ConfigBlock &block) {
+BlockView block) {
 		return std::unique_ptr<AudioOutput>(new SolarisOutput(block));
 	}
 

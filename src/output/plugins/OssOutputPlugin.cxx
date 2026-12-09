@@ -3,6 +3,7 @@
 
 #include "OssOutputPlugin.hxx"
 #include "../OutputAPI.hxx"
+#include "config/Registry.hxx"
 #include "mixer/plugins/OssMixerPlugin.hxx"
 #include "pcm/Export.hxx"
 #include "io/UniqueFileDescriptor.hxx"
@@ -87,7 +88,7 @@ public:
 	}
 
 	static std::unique_ptr<AudioOutput> Create(EventLoop &event_loop,
-						   const ConfigBlock &block);
+BlockView block);
 
 	// virtual methods from class AudioOutput
 	void Enable() override {
@@ -229,13 +230,13 @@ oss_open_default(
 }
 
 std::unique_ptr<AudioOutput>
-OssOutput::Create(EventLoop &, const ConfigBlock &block)
+OssOutput::Create(EventLoop &, BlockView block)
 {
 #ifdef ENABLE_OSS_DSD
-	bool dop = block.GetBlockValue("dop", false);
+	bool dop = block.GetValue("dop", false);
 #endif
 
-	const char *device = block.GetBlockValue("device");
+	const char *device = block.GetValue("device");
 	if (device != nullptr)
 		return std::unique_ptr<AudioOutput>(new OssOutput(device
 #ifdef ENABLE_OSS_DSD

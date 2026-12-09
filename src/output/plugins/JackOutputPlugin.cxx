@@ -4,6 +4,7 @@
 #include "config.h"
 #include "JackOutputPlugin.hxx"
 #include "../OutputAPI.hxx"
+#include "config/Registry.hxx"
 #include "../Error.hxx"
 #include "output/Features.h"
 #include "lib/fmt/RuntimeError.hxx"
@@ -87,7 +88,7 @@ class JackOutput final : public AudioOutput {
 	std::exception_ptr error;
 
 public:
-	explicit JackOutput(const ConfigBlock &block);
+	explicit JackOutput(BlockView block);
 
 private:
 	/**
@@ -195,10 +196,10 @@ parse_port_list(const char *source, std::string dest[])
 	return n;
 }
 
-JackOutput::JackOutput(const ConfigBlock &block)
+JackOutput::JackOutput(BlockView block)
 	:AudioOutput(FLAG_ENABLE_DISABLE|FLAG_PAUSE),
-	 name(block.GetBlockValue("client_name", nullptr)),
-	 server_name(block.GetBlockValue("server_name", nullptr))
+	 name(block.GetValue("client_name", nullptr)),
+	 server_name(block.GetValue("server_name", nullptr))
 {
 	if (name != nullptr)
 		options = jack_options_t(options | JackUseExactName);
@@ -210,20 +211,20 @@ JackOutput::JackOutput(const ConfigBlock &block)
 	if (server_name != nullptr)
 		options = jack_options_t(options | JackServerName);
 
-	if (!block.GetBlockValue("autostart", false))
+	if (!block.GetValue("autostart", false))
 		options = jack_options_t(options | JackNoStartServer);
 
 	/* configure the source ports */
 
-	const char *value = block.GetBlockValue("source_ports", "left,right");
+	const char *value = block.GetValue("source_ports", "left,right");
 	num_source_ports = parse_port_list(value, source_ports);
 
 	/* configure the destination ports */
 
-	value = block.GetBlockValue("destination_ports", nullptr);
+	value = block.GetValue("destination_ports", nullptr);
 	if (value == nullptr) {
 		/* compatibility with MPD < 0.16 */
-		value = block.GetBlockValue("ports", nullptr);
+		value = block.GetValue("ports", nullptr);
 		if (value != nullptr)
 			FmtWarning(jack_output_domain,
 				   "deprecated option 'ports' in line {}",
@@ -237,7 +238,7 @@ JackOutput::JackOutput(const ConfigBlock &block)
 		num_destination_ports = 0;
 	}
 
-	auto_destination_ports = block.GetBlockValue("auto_destination_ports", true);
+	auto_destination_ports = block.GetValue("auto_destination_ports", true);
 
 	if (num_destination_ports > 0 &&
 	    num_destination_ports != num_source_ports)
@@ -448,7 +449,7 @@ JackOutput::Disable() noexcept
 }
 
 std::unique_ptr<AudioOutput>
-mpd_jack_init(EventLoop &, const ConfigBlock &block)
+mpd_jack_init(EventLoop &,BlockView block)
 {
 	jack_set_error_function(mpd_jack_error);
 

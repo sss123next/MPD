@@ -3,6 +3,7 @@
 
 #include "FifoOutputPlugin.hxx"
 #include "../OutputAPI.hxx"
+#include "config/Registry.hxx"
 #include "../Timer.hxx"
 #include "lib/fmt/PathFormatter.hxx"
 #include "lib/fmt/RuntimeError.hxx"
@@ -32,7 +33,7 @@ class FifoOutput final : AudioOutput {
 	std::optional<Timer> timer;
 
 public:
-	explicit FifoOutput(const ConfigBlock &block);
+	explicit FifoOutput(BlockView block);
 
 	~FifoOutput() override {
 		CloseFifo();
@@ -42,7 +43,7 @@ public:
 	FifoOutput &operator=(const FifoOutput &) = delete;
 
 	static std::unique_ptr<AudioOutput> Create(EventLoop &,
-						   const ConfigBlock &block) {
+BlockView block) {
 		return std::unique_ptr<AudioOutput>(new FifoOutput(block));
 	}
 
@@ -63,7 +64,7 @@ private:
 
 static constexpr Domain fifo_output_domain("fifo_output");
 
-FifoOutput::FifoOutput(const ConfigBlock &block)
+FifoOutput::FifoOutput(BlockView block)
 	:AudioOutput(0),
 	 path(block.GetPath("path"))
 {

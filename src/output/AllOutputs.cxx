@@ -6,9 +6,8 @@
 #include "Defaults.hxx"
 #include "Filtered.hxx"
 #include "filter/Factory.hxx"
-#include "config/Block.hxx"
 #include "config/Data.hxx"
-#include "config/Option.hxx"
+#include "config/Registry.hxx"
 #include "lib/fmt/RuntimeError.hxx"
 
 AllOutputs::AllOutputs() noexcept = default;
@@ -23,7 +22,7 @@ AllOutputs::~AllOutputs() noexcept
 static std::unique_ptr<FilteredAudioOutput>
 LoadOutput(EventLoop &event_loop, EventLoop &rt_event_loop,
 	   const ReplayGainConfig &replay_gain_config,
-	   const ConfigBlock &block,
+	   BlockView block,
 	   const AudioOutputDefaults &defaults,
 	   FilterFactory *filter_factory)
 try {
@@ -31,9 +30,9 @@ try {
 				defaults,
 				filter_factory);
 } catch (...) {
-	if (block.line > 0)
+	if (block.GetLineNumber() > 0)
 		std::throw_with_nested(FmtRuntimeError("Failed to configure output in line {}",
-						       block.line));
+						       block.GetLineNumber()));
 	else
 		throw;
 }
@@ -41,7 +40,7 @@ try {
 static std::unique_ptr<AudioOutputControl>
 LoadOutputControl(EventLoop &event_loop, EventLoop &rt_event_loop,
 		  const ReplayGainConfig &replay_gain_config,
-		  const ConfigBlock &block,
+		  BlockView block,
 		  const AudioOutputDefaults &defaults,
 		  FilterFactory *filter_factory)
 {
@@ -60,7 +59,8 @@ AllOutputs::Configure(EventLoop &event_loop, EventLoop &rt_event_loop,
 	const AudioOutputDefaults defaults(config);
 	FilterFactory filter_factory(config);
 
-	config.WithEach(ConfigBlockOption::AUDIO_OUTPUT, [&, this](const auto &block){
+	config.WithEach(ConfigBlockOption::AUDIO_OUTPUT, [&, this](const auto &raw_block){
+		auto block = ConfigRegistry::Instance().MakeBlockView("audio_output", raw_block);
 		auto output = LoadOutputControl(event_loop, rt_event_loop,
 						replay_gain_config,
 						block, defaults,
@@ -75,11 +75,10 @@ AllOutputs::Configure(EventLoop &event_loop, EventLoop &rt_event_loop,
 
 	if (outputs.empty()) {
 		/* auto-detect device */
-		const ConfigBlock empty;
 		outputs.emplace_back(LoadOutputControl(event_loop,
 						       rt_event_loop,
 						       replay_gain_config,
-						       empty, defaults,
+						       BlockView(), defaults,
 						       nullptr));
 	}
 }

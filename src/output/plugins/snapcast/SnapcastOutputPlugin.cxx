@@ -5,6 +5,7 @@
 #include "Internal.hxx"
 #include "Client.hxx"
 #include "output/OutputAPI.hxx"
+#include "config/Registry.hxx"
 #include "output/Features.h"
 #include "encoder/EncoderInterface.hxx"
 #include "encoder/EncoderPlugin.hxx"
@@ -32,20 +33,20 @@
 #include <cstring>
 
 inline
-SnapcastOutput::SnapcastOutput(EventLoop &_loop, const ConfigBlock &block)
+SnapcastOutput::SnapcastOutput(EventLoop &_loop,BlockView block)
 	:AudioOutput(FLAG_ENABLE_DISABLE|FLAG_PAUSE|
 		     FLAG_NEED_FULLY_DEFINED_AUDIO_FORMAT),
 	 ServerSocket(_loop),
 	 inject_event(_loop, BIND_THIS_METHOD(OnInject)),
 	 // TODO: support other encoder plugins?
-	 prepared_encoder(encoder_init(wave_encoder_plugin, block))
+	 prepared_encoder(encoder_init(wave_encoder_plugin, *block.GetRawBlock()))
 {
-	const unsigned port = block.GetBlockValue("port", 1704U);
-	ServerSocketAddGeneric(*this, block.GetBlockValue("bind_to_address"),
+	const unsigned port = block.GetPositive("port", 1704);
+	ServerSocketAddGeneric(*this, block.GetValue("bind_to_address"),
 			       port);
 
 #ifdef HAVE_ZEROCONF
-	if (block.GetBlockValue("zeroconf", true))
+	if (block.GetBool("zeroconf", true))
 		zeroconf_port = port;
 #endif
 }

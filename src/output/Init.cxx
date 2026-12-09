@@ -3,6 +3,7 @@
 
 #include "Filtered.hxx"
 #include "Registry.hxx"
+#include "config/Registry.hxx"
 #include "Domain.hxx"
 #include "OutputAPI.hxx"
 #include "Defaults.hxx"
@@ -39,7 +40,7 @@
 
 FilteredAudioOutput::FilteredAudioOutput(const char *_plugin_name,
 					 std::unique_ptr<AudioOutput> &&_output,
-					 const ConfigBlock &block,
+					 BlockView block,
 					 const AudioOutputDefaults &defaults,
 					 FilterFactory *filter_factory)
 	:plugin_name(_plugin_name), output(std::move(_output))
@@ -74,16 +75,16 @@ audio_output_detect()
  * mixer_enabled, if the mixer_type setting is not configured.
  */
 static MixerType
-audio_output_mixer_type(const ConfigBlock &block,
+audio_output_mixer_type(BlockView block,
 			const AudioOutputDefaults &defaults)
 {
 	/* read the local "mixer_type" setting */
-	const char *p = block.GetBlockValue("mixer_type");
+	const char *p = block.GetValue("mixer_type");
 	if (p != nullptr)
 		return mixer_type_parse(p);
 
 	/* try the local "mixer_enabled" setting next (deprecated) */
-	if (!block.GetBlockValue("mixer_enabled", true))
+	if (!block.GetBool("mixer_enabled", true))
 		return MixerType::NONE;
 
 	/* fall back to the global "mixer_type" setting (also
@@ -93,7 +94,7 @@ audio_output_mixer_type(const ConfigBlock &block,
 
 static Mixer *
 audio_output_load_mixer(EventLoop &event_loop, FilteredAudioOutput &ao,
-			const ConfigBlock &block,
+			BlockView block,
 			const MixerType mixer_type,
 			const MixerPlugin *plugin,
 			std::unique_ptr<PreparedFilter> &filter_chain)
@@ -107,7 +108,7 @@ audio_output_load_mixer(EventLoop &event_loop, FilteredAudioOutput &ao,
 	case MixerType::NULL_:
 		return mixer_new(event_loop, null_mixer_plugin,
 				 *ao.output, ao,
-				 block);
+				 *block.GetRawBlock());
 
 	case MixerType::HARDWARE:
 		if (plugin == nullptr)
@@ -115,7 +116,7 @@ audio_output_load_mixer(EventLoop &event_loop, FilteredAudioOutput &ao,
 
 		return mixer_new(event_loop, *plugin,
 				 *ao.output, ao,
-				 block);
+				 *block.GetRawBlock());
 
 	case MixerType::SOFTWARE:
 		mixer = mixer_new(event_loop, software_mixer_plugin,
@@ -133,16 +134,16 @@ audio_output_load_mixer(EventLoop &event_loop, FilteredAudioOutput &ao,
 }
 
 void
-FilteredAudioOutput::Configure(const ConfigBlock &block,
+FilteredAudioOutput::Configure(BlockView block,
 			       const AudioOutputDefaults &defaults,
 			       FilterFactory *filter_factory)
 {
-	if (!block.IsNull()) {
-		name = block.GetBlockValue(AUDIO_OUTPUT_NAME);
+	if (block.IsDefined()) {
+		name = block.GetValue(AUDIO_OUTPUT_NAME);
 		if (name == nullptr)
 			throw std::runtime_error("Missing \"name\" configuration");
 
-		const char *p = block.GetBlockValue(AUDIO_OUTPUT_FORMAT);
+		const char *p = block.GetValue(AUDIO_OUTPUT_FORMAT);
 		if (p != nullptr)
 			config_audio_format = ParseAudioFormat(p, true);
 		else
@@ -151,7 +152,7 @@ FilteredAudioOutput::Configure(const ConfigBlock &block,
 		name = "default detected output";
 
 		config_audio_format.Clear();
-	}
+	} 
 
 	log_name = fmt::format("{:?} ({})", name, plugin_name);
 
@@ -166,7 +167,7 @@ FilteredAudioOutput::Configure(const ConfigBlock &block,
 	try {
 		if (filter_factory != nullptr)
 			filter_chain_parse(prepared_filter, *filter_factory,
-					   block.GetBlockValue(AUDIO_FILTERS, ""));
+					   block.GetValue(AUDIO_FILTERS, ""));
 	} catch (...) {
 		/* It's not really fatal - Part of the filter chain
 		   has been set up already and even an empty one will
@@ -181,7 +182,7 @@ inline void
 FilteredAudioOutput::Setup(EventLoop &mixer_event_loop,
 			   const ReplayGainConfig &replay_gain_config,
 			   const MixerPlugin *mixer_plugin,
-			   const ConfigBlock &block,
+			   BlockView block,
 			   const AudioOutputDefaults &defaults)
 {
 	if (output->GetNeedFullyDefinedAudioFormat() &&
@@ -193,7 +194,7 @@ FilteredAudioOutput::Setup(EventLoop &mixer_event_loop,
 	/* create the replay_gain filter */
 
 	const char *replay_gain_handler =
-		block.GetBlockValue("replay_gain_handler", "software");
+		block.GetValue("replay_gain_handler", "software");
 
 	if (!StringIsEqual(replay_gain_handler, "none")) {
 		/* when using software volume, we lose quality by
@@ -248,16 +249,14 @@ FilteredAudioOutput::Setup(EventLoop &mixer_event_loop,
 std::unique_ptr<FilteredAudioOutput>
 audio_output_new(EventLoop &normal_event_loop, EventLoop &rt_event_loop,
 		 const ReplayGainConfig &replay_gain_config,
-		 const ConfigBlock &block,
+		 BlockView block,
 		 const AudioOutputDefaults &defaults,
 		 FilterFactory *filter_factory)
 {
 	const AudioOutputPlugin *plugin;
 
-	if (!block.IsNull()) {
-		const char *p;
-
-		p = block.GetBlockValue(AUDIO_OUTPUT_TYPE);
+	if (block.IsDefined()) {
+		const char *p = block.GetValue(AUDIO_OUTPUT_TYPE);
 		if (p == nullptr)
 			throw std::runtime_error("Missing \"type\" configuration");
 

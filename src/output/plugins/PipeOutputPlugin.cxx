@@ -3,6 +3,7 @@
 
 #include "PipeOutputPlugin.hxx"
 #include "../OutputAPI.hxx"
+#include "config/Registry.hxx"
 #include "lib/fmt/SystemError.hxx"
 
 #include <string>
@@ -15,11 +16,11 @@ class PipeOutput final : AudioOutput {
 	const std::string cmd;
 	FILE *fh;
 
-	explicit PipeOutput(const ConfigBlock &block);
+	explicit PipeOutput(BlockView block);
 
 public:
 	static std::unique_ptr<AudioOutput> Create(EventLoop &,
-						   const ConfigBlock &block) {
+BlockView block) {
 		return std::unique_ptr<AudioOutput>(new PipeOutput(block));
 	}
 
@@ -33,9 +34,9 @@ private:
 	std::size_t Play(std::span<const std::byte> src) override;
 };
 
-PipeOutput::PipeOutput(const ConfigBlock &block)
+PipeOutput::PipeOutput(BlockView block)
 	:AudioOutput(0),
-	 cmd(block.GetBlockValue("command", ""))
+	 cmd(block.GetValue("command", ""))
 {
 	if (cmd.empty())
 		throw std::runtime_error("No \"command\" parameter specified");

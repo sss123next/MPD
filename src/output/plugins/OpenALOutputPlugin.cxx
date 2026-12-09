@@ -3,6 +3,7 @@
 
 #include "OpenALOutputPlugin.hxx"
 #include "../OutputAPI.hxx"
+#include "config/Registry.hxx"
 #include "lib/fmt/RuntimeError.hxx"
 
 #include <unistd.h>
@@ -32,11 +33,11 @@ class OpenALOutput final : AudioOutput {
 	ALenum format;
 	ALuint frequency;
 
-	explicit OpenALOutput(const ConfigBlock &block);
+	explicit OpenALOutput(BlockView block);
 
 public:
 	static std::unique_ptr<AudioOutput> Create(EventLoop &,
-						   const ConfigBlock &block) {
+BlockView block) {
 		return std::unique_ptr<AudioOutput>(new OpenALOutput(block));
 	}
 
@@ -122,9 +123,9 @@ OpenALOutput::SetupContext()
 	}
 }
 
-OpenALOutput::OpenALOutput(const ConfigBlock &block)
+OpenALOutput::OpenALOutput(BlockView block)
 	:AudioOutput(0),
-	 device_name(block.GetBlockValue("device"))
+	 device_name(block.GetValue("device"))
 {
 	if (device_name == nullptr)
 		device_name = alcGetString(nullptr,

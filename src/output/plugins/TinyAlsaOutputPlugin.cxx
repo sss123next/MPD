@@ -6,6 +6,7 @@
 #include "lib/fmt/AudioFormatFormatter.hxx"
 #include "lib/fmt/RuntimeError.hxx"
 #include "../OutputAPI.hxx"
+#include "config/Registry.hxx"
 #include "../Error.hxx"
 #include "mixer/plugins/TinyAlsaMixerPlugin.hxx"
 #include "pcm/Export.hxx"
@@ -106,10 +107,10 @@ class TinyAlsaOutput final : AudioOutput {
 	bool written;
 
 public:
-	explicit TinyAlsaOutput(const ConfigBlock &block);
+	explicit TinyAlsaOutput(BlockView block);
 
 	static std::unique_ptr<AudioOutput> Create(EventLoop &,
-						   const ConfigBlock &block) {
+BlockView block) {
 		return std::unique_ptr<AudioOutput>(new TinyAlsaOutput(block));
 	}
 
@@ -150,13 +151,13 @@ private:
 	void WriteAll(std::span<const std::byte> src);
 };
 
-TinyAlsaOutput::TinyAlsaOutput(const ConfigBlock &block)
+TinyAlsaOutput::TinyAlsaOutput(BlockView block)
 	:AudioOutput(0),
-	 card(block.GetBlockValue("card", 0U)),
-	 device(block.GetBlockValue("device", 0U)),
+	 card(block.GetValue("card", 0U)),
+	 device(block.GetValue("device", 0U)),
 	 buffer_time(block.GetPositiveValue("buffer_time",
 					    DEFAULT_BUFFER_TIME_US)),
-	 period_time(block.GetBlockValue("period_time", 0U))
+	 period_time(block.GetValue("period_time", 0U))
 {
 }
 

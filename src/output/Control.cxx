@@ -7,7 +7,7 @@
 #include "Domain.hxx"
 #include "lib/fmt/ExceptionFormatter.hxx"
 #include "mixer/Mixer.hxx"
-#include "config/Block.hxx"
+#include "config/Registry.hxx"
 #include "Log.hxx"
 
 #include <cassert>
@@ -17,12 +17,12 @@
 static constexpr PeriodClock::Duration REOPEN_AFTER = std::chrono::seconds(10);
 
 AudioOutputControl::AudioOutputControl(std::unique_ptr<FilteredAudioOutput> _output,
-				       const ConfigBlock &block)
+				       BlockView block)
 	:output(std::move(_output)),
-	 tags(block.GetBlockValue("tags", true)),
-	 always_on(block.GetBlockValue("always_on", false)),
-	 always_off(block.GetBlockValue("always_off", false)),
-	 enabled(block.GetBlockValue("enabled", true))
+	 tags(block.GetBool("tags", true)),
+	 always_on(block.GetBool("always_on", false)),
+	 always_off(block.GetBool("always_off", false)),
+	 enabled(block.GetBool("enabled", true))
 {
 	assert(output->mixer_listener == nullptr);
 	output->mixer_listener = this;

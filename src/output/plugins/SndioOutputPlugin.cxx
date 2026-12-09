@@ -21,10 +21,10 @@ static constexpr unsigned MPD_SNDIO_BUFFER_TIME_MS = 250;
 
 static constexpr Domain sndio_output_domain("sndio_output");
 
-SndioOutput::SndioOutput(const ConfigBlock &block)
+SndioOutput::SndioOutput(BlockView block)
 	:AudioOutput(0),
-	 device(block.GetBlockValue("device", SIO_DEVANY)),
-	 buffer_time(block.GetBlockValue("buffer_time",
+	 device(block.GetValue("device", SIO_DEVANY)),
+	 buffer_time(block.GetValue("buffer_time",
 					 MPD_SNDIO_BUFFER_TIME_MS)),
 	 raw_volume(SIO_MAXVOL)
 {
@@ -36,7 +36,7 @@ VolumeCallback(void *arg, unsigned int volume) {
 }
 
 std::unique_ptr<AudioOutput>
-SndioOutput::Create(EventLoop &, const ConfigBlock &block) {
+SndioOutput::Create(EventLoop &, BlockView block) {
 	return std::unique_ptr<AudioOutput>(new SndioOutput(block));
 }
 

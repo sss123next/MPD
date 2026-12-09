@@ -10,6 +10,7 @@
 #include "DeviceNotification.hxx"
 #include "PropertyStore.hxx"
 #include "output/OutputAPI.hxx"
+#include "config/Registry.hxx"
 #include "lib/icu/Win32.hxx"
 #include "lib/fmt/AudioFormatFormatter.hxx"
 #include "lib/fmt/RuntimeError.hxx"
@@ -442,8 +443,8 @@ class WasapiOutput final : public AudioOutput {
 	ComPtr<IMMNotificationClient> notification;
 
 public:
-	static std::unique_ptr<AudioOutput> Create(EventLoop &, const ConfigBlock &block);
-	WasapiOutput(const ConfigBlock &block);
+	static std::unique_ptr<AudioOutput> Create(EventLoop &,BlockView block);
+	WasapiOutput(BlockView block);
 
 	auto GetComWorker() noexcept {
 		const std::lock_guard lock{com_worker_mutex};
@@ -676,12 +677,12 @@ try {
 }
 
 std::unique_ptr<AudioOutput>
-WasapiOutput::Create(EventLoop &, const ConfigBlock &block)
+WasapiOutput::Create(EventLoop &,BlockView block)
 {
 	return std::unique_ptr<AudioOutput>(new WasapiOutput(block));
 }
 
-WasapiOutput::WasapiOutput(const ConfigBlock &block)
+WasapiOutput::WasapiOutput(BlockView block)
 	:AudioOutput(FLAG_ENABLE_DISABLE | FLAG_PAUSE),
 	 is_exclusive(block.GetBlockValue("exclusive", false)),
 	 enumerate_devices(block.GetBlockValue("enumerate", false)),

@@ -3,6 +3,7 @@
 
 #include "WinmmOutputPlugin.hxx"
 #include "../OutputAPI.hxx"
+#include "config/Registry.hxx"
 #include "pcm/Buffer.hxx"
 #include "mixer/plugins/WinmmMixerPlugin.hxx"
 #include "lib/fmt/RuntimeError.hxx"
@@ -39,14 +40,14 @@ class WinmmOutput final : AudioOutput {
 	unsigned next_buffer;
 
 public:
-	WinmmOutput(const ConfigBlock &block);
+	WinmmOutput(BlockView block);
 
 	HWAVEOUT GetHandle() {
 		return handle;
 	}
 
 	static std::unique_ptr<AudioOutput> Create(EventLoop &,
-						   const ConfigBlock &block) {
+BlockView block) {
 		return std::unique_ptr<AudioOutput>(new WinmmOutput(block));
 	}
 
@@ -131,9 +132,9 @@ get_device_id(const char *device_name)
 	throw FmtRuntimeError("device {:?} is not found", device_name);
 }
 
-WinmmOutput::WinmmOutput(const ConfigBlock &block)
+WinmmOutput::WinmmOutput(BlockView block)
 	:AudioOutput(0),
-	 device_id(get_device_id(block.GetBlockValue("device")))
+	 device_id(get_device_id(block.GetValue("device")))
 {
 }
 

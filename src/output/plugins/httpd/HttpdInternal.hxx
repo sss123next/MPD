@@ -8,6 +8,7 @@
 
 #pragma once
 
+#include "config/Registry.hxx"
 #include "HttpdClient.hxx"
 #include "output/Interface.hxx"
 #include "output/Timer.hxx"
@@ -25,6 +26,7 @@
 #include <span>
 
 struct ConfigBlock;
+class BlockView;
 class EventLoop;
 class ServerSocket;
 class HttpdClient;
@@ -134,10 +136,10 @@ private:
 	const unsigned clients_max;
 
 public:
-	HttpdOutput(EventLoop &_loop, const ConfigBlock &block);
+	HttpdOutput(EventLoop &_loop,BlockView block);
 
 	static std::unique_ptr<AudioOutput> Create(EventLoop &event_loop,
-						   const ConfigBlock &block) {
+BlockView block) {
 		return std::unique_ptr<AudioOutput>(new HttpdOutput(event_loop, block));
 	}
 

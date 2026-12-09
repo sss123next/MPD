@@ -12,6 +12,7 @@
 
 struct ConfigBlock;
 struct ConfigBlockParam;
+class BlockView;
 struct MixerPlugin;
 class EventLoop;
 
@@ -36,11 +37,11 @@ struct AudioOutputPlugin {
 	 *
 	 * Throws on error.
 	 *
-	 * @param param the configuration section, or nullptr if there is
-	 * no configuration
+	 * @param block the configuration section, validated through
+	 * the registry
 	 */
 	std::unique_ptr<AudioOutput> (*init)(EventLoop &event_loop,
-	                                     const ConfigBlock &block);
+	                                     BlockView block);
 
 	/**
 	 * The mixer plugin associated with this output plugin.  This
@@ -69,6 +70,6 @@ ao_plugin_test_default_device(const AudioOutputPlugin *plugin)
 std::unique_ptr<AudioOutput>
 ao_plugin_init(EventLoop &event_loop,
 	       const AudioOutputPlugin &plugin,
-	       const ConfigBlock &block);
+	       BlockView block);
 
 #endif

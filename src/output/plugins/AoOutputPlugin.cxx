@@ -3,6 +3,7 @@
 
 #include "AoOutputPlugin.hxx"
 #include "../OutputAPI.hxx"
+#include "config/Registry.hxx"
 #include "lib/fmt/RuntimeError.hxx"
 #include "thread/SafeSingleton.hxx"
 #include "system/Error.hxx"
@@ -44,7 +45,7 @@ class AoOutput final : AudioOutput, SafeSingleton<AoInit> {
 
 	std::size_t max_size;
 
-	explicit AoOutput(const ConfigBlock &block);
+	explicit AoOutput(BlockView block);
 	~AoOutput() override;
 
 	AoOutput(const AoOutput &) = delete;
@@ -52,7 +53,7 @@ class AoOutput final : AudioOutput, SafeSingleton<AoInit> {
 
 public:
 	static std::unique_ptr<AudioOutput> Create(EventLoop &,
-						   const ConfigBlock &block) {
+BlockView block) {
 		return std::unique_ptr<AudioOutput>(new AoOutput(block));
 	}
 
@@ -95,11 +96,11 @@ MakeAoError()
 	return MakeErrno(errno, error);
 }
 
-AoOutput::AoOutput(const ConfigBlock &block)
+AoOutput::AoOutput(BlockView block)
 	:AudioOutput(0),
 	 write_size(block.GetPositiveValue("write_size", 1024U))
 {
-	const char *value = block.GetBlockValue("driver", "default");
+	const char *value = block.GetValue("driver", "default");
 	if (StringIsEqual(value, "default"))
 		driver = ao_default_driver_id();
 	else
@@ -114,9 +115,9 @@ AoOutput::AoOutput(const ConfigBlock &block)
 		throw std::runtime_error("problems getting driver info");
 
 	FmtDebug(ao_output_domain, "using ao driver {:?} for {:?}\n",
-		 ai->short_name, block.GetBlockValue("name", nullptr));
+		 ai->short_name, block.GetValue("name", nullptr));
 
-	value = block.GetBlockValue("options", nullptr);
+	value = block.GetValue("options", nullptr);
 	if (value != nullptr) {
 		for (const std::string_view i : IterableSplitString(value, ';')) {
 			const auto [n, v] = Split(Strip(i), '=');

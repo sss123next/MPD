@@ -34,10 +34,10 @@ class SndioOutput final : AudioOutput {
 	std::atomic_int pending_raw_volume = -1;
 
 public:
-	SndioOutput(const ConfigBlock &block);
+	SndioOutput(BlockView block);
 
 	static std::unique_ptr<AudioOutput> Create(EventLoop &,
-						   const ConfigBlock &block);
+BlockView block);
 
 	void SetVolume(unsigned int _volume);
 	unsigned int GetVolume();

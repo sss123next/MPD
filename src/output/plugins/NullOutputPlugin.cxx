@@ -3,6 +3,7 @@
 
 #include "NullOutputPlugin.hxx"
 #include "../OutputAPI.hxx"
+#include "config/Registry.hxx"
 #include "../Timer.hxx"
 
 #include <optional>
@@ -14,12 +15,12 @@ class NullOutput final  : AudioOutput {
 	std::optional<Timer> timer;
 
 public:
-	explicit NullOutput(const ConfigBlock &block)
+	explicit NullOutput(BlockView block)
 		:AudioOutput(0),
-		 sync(block.GetBlockValue("sync", true)) {}
+		 sync(block.GetBool("sync", true)) {}
 
 	static std::unique_ptr<AudioOutput> Create(EventLoop &,
-						   const ConfigBlock &block) {
+BlockView block) {
 		return std::unique_ptr<AudioOutput>(new NullOutput(block));
 	}
 
