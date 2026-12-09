@@ -254,6 +254,25 @@ ConfigRegistry::GetPath(std::string_view name) const
 	return nullptr;
 }
 
+std::vector<std::string>
+ConfigRegistry::GetStringList(std::string_view name) const noexcept
+{
+	std::vector<std::string> result;
+
+	if (config_data == nullptr)
+		return result;
+
+	for (std::size_t i = 0; i < std::size_t(ConfigOption::MAX); ++i) {
+		if (config_param_templates[i].name == name) {
+			for (const auto &p : config_data->GetParamList(ConfigOption(i)))
+				result.emplace_back(p.value);
+			return result;
+		}
+	}
+
+	return result;
+}
+
 // ---- Block access ----
 
 BlockView

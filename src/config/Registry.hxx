@@ -12,6 +12,7 @@
 #include <map>
 #include <span>
 #include <stdio.h>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -262,6 +263,14 @@ public:
 	 * Throws #std::runtime_error on error.
 	 */
 	AllocatedPath GetPath(std::string_view name) const;
+
+	/**
+	 * Get all string values for a repeatable top-level option
+	 * (e.g. "bind_to_address", "password").  Returns an empty
+	 * vector if the option is not set or not registered.
+	 */
+	[[gnu::pure]]
+	std::vector<std::string> GetStringList(std::string_view name) const noexcept;
 
 	// ---- Block access ----
 
