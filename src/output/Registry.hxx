@@ -19,3 +19,10 @@ GetAllAudioOutputPlugins() noexcept
 [[gnu::pure]]
 const AudioOutputPlugin *
 GetAudioOutputPluginByName(const char *name) noexcept;
+
+/**
+ * Register the .block_params of all audio output plugins with the
+ * ConfigRegistry.  Must be called before ConfigRegistry::Load().
+ */
+void
+RegisterOutputPluginParams() noexcept;

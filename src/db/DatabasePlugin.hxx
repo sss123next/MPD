@@ -13,6 +13,7 @@
 #include "Ptr.hxx"
 
 struct ConfigBlock;
+struct ConfigBlockParam;
 class EventLoop;
 class DatabaseListener;
 
@@ -48,6 +49,14 @@ struct DatabasePlugin {
 			      EventLoop &io_event_loop,
 			      DatabaseListener &listener,
 			      const ConfigBlock &block);
+
+	/**
+	 * Optional: a nullptr-terminated array of parameter
+	 * descriptors for the ConfigBlock keys this plugin
+	 * recognises.  Used by --example-config and param
+	 * validation.
+	 */
+	const ConfigBlockParam *block_params = nullptr;
 
 	constexpr bool RequireStorage() const {
 		return flags & FLAG_REQUIRE_STORAGE;

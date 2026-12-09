@@ -25,7 +25,6 @@
 #include <optional>
 #include <span>
 
-struct ConfigBlock;
 class BlockView;
 class EventLoop;
 class ServerSocket;

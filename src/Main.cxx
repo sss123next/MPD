@@ -21,6 +21,7 @@
 #include "Log.hxx"
 #include "LogInit.hxx"
 #include "input/Init.hxx"
+#include "input/Registry.hxx"
 #include "input/cache/Config.hxx"
 #include "input/cache/Manager.hxx"
 #include "event/Loop.hxx"
@@ -45,6 +46,7 @@
 #include "config/Parser.hxx"
 #include "config/PartitionConfig.hxx"
 #include "config/Registry.hxx"
+#include "output/Registry.hxx"
 #include "util/ScopeExit.hxx"
 
 #include "unix/Daemon.hxx"
@@ -54,6 +56,7 @@
 #endif
 
 #include "db/Features.hxx" // for ENABLE_DATABASE
+#include "db/Registry.hxx"
 #ifdef ENABLE_DATABASE
 #include "db/update/Service.hxx"
 #include "db/Configured.hxx"
@@ -570,6 +573,13 @@ AndroidMain(JNIEnv *env)
 	CommandLineOptions options;
 	ConfigData raw_config;
 
+	/* register plugin parameters before parsing config, so that
+	   ValidateBlockParams() recognises them */
+	RegisterDecoderPluginParams();
+	RegisterInputPluginParams();
+	RegisterOutputPluginParams();
+	RegisterDatabasePluginParams();
+
 	LoadConfigFile(env, raw_config);
 
 	MainConfigured(options, raw_config);
@@ -582,6 +592,13 @@ MainOrThrow(int argc, char *argv[])
 {
 	CommandLineOptions options;
 	ConfigData raw_config;
+
+	/* register plugin parameters before parsing config, so that
+	   ValidateBlockParams() recognises them */
+	RegisterDecoderPluginParams();
+	RegisterInputPluginParams();
+	RegisterOutputPluginParams();
+	RegisterDatabasePluginParams();
 
 	ParseCommandLine(argc, argv, options, raw_config);
 

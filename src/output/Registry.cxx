@@ -4,6 +4,7 @@
 #include "config.h"
 #include "Registry.hxx"
 #include "OutputPlugin.hxx"
+#include "config/Registry.hxx"
 #include "output/Features.h"
 #include "plugins/AlsaOutputPlugin.hxx"
 #include "plugins/AoOutputPlugin.hxx"
@@ -96,6 +97,17 @@ constinit const AudioOutputPlugin *const audio_output_plugins[] = {
 #endif
 	nullptr
 };
+
+void
+RegisterOutputPluginParams() noexcept
+{
+	for (const auto &plugin : GetAllAudioOutputPlugins()) {
+		if (plugin.block_params != nullptr)
+			ConfigRegistry::Instance().RegisterBlockParam(
+				"audio_output", plugin.name,
+				plugin.block_params);
+	}
+}
 
 const AudioOutputPlugin *
 GetAudioOutputPluginByName(const char *name) noexcept

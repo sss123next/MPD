@@ -3,6 +3,7 @@
 
 #include "Registry.hxx"
 #include "InputPlugin.hxx"
+#include "config/Registry.hxx"
 #include "input/Features.h"
 #include "plugins/QobuzInputPlugin.hxx"
 #include "config.h"
@@ -61,6 +62,18 @@ static constexpr std::size_t n_input_plugins = std::size(input_plugins) - 1;
 /* the std::max() is just here to avoid a zero-sized array, which is
    forbidden in C++ */
 bool input_plugins_enabled[std::max(n_input_plugins, std::size_t(1))];
+
+void
+RegisterInputPluginParams() noexcept
+{
+	for (unsigned i = 0; input_plugins[i] != nullptr; ++i) {
+		const auto &plugin = *input_plugins[i];
+		if (plugin.block_params != nullptr)
+			ConfigRegistry::Instance().RegisterBlockParam(
+				"input", plugin.name,
+				plugin.block_params);
+	}
+}
 
 bool
 HasRemoteTagScanner(std::string_view uri) noexcept

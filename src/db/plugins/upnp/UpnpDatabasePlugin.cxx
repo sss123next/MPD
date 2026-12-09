@@ -9,6 +9,7 @@
 #include "lib/upnp/ContentDirectoryService.hxx"
 #include "db/Interface.hxx"
 #include "db/DatabasePlugin.hxx"
+#include "config/PluginParams.hxx"
 #include "db/Selection.hxx"
 #include "db/VHelper.hxx"
 #include "db/UniqueTags.hxx"
@@ -635,4 +636,5 @@ const DatabasePlugin upnp_db_plugin = {
 	"upnp",
 	0,
 	UpnpDatabase::Create,
+	database_params_upnp,
 };

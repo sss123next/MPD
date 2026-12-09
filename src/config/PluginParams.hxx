@@ -517,4 +517,53 @@ inline constexpr ConfigBlockParam input_params_cdio_paranoia[] = {
 	{ nullptr, ConfigType::STRING, nullptr, nullptr },
 };
 
+/* ------------------------------------------------------------------ */
+/*  database plugins                                                   */
+/* ------------------------------------------------------------------ */
+
+inline constexpr ConfigBlockParam database_params_simple[] = {
+	{ "path", ConfigType::PATH,
+	  "Database file path",
+	  "" },
+	{ "cache_directory", ConfigType::PATH,
+	  "Cache directory for mount databases",
+	  "" },
+	{ "compress", ConfigType::BOOL,
+	  "Enable zlib compression (requires zlib)",
+	  "yes" },
+	{ "hide_playlist_targets", ConfigType::BOOL,
+	  "Hide playlist targets in the database",
+	  "yes" },
+	{ "low_memory", ConfigType::BOOL,
+	  "Keep database unloaded when idle to save memory",
+	  "no" },
+	{ "idle_unload_timeout", ConfigType::POSITIVE,
+	  "Idle timeout in seconds before unloading (0 = never)",
+	  "0" },
+	{ nullptr, ConfigType::STRING, nullptr, nullptr },
+};
+
+inline constexpr ConfigBlockParam database_params_proxy[] = {
+	{ "host", ConfigType::STRING,
+	  "MPD proxy hostname",
+	  "" },
+	{ "password", ConfigType::STRING,
+	  "MPD proxy password",
+	  "" },
+	{ "port", ConfigType::UNSIGNED,
+	  "MPD proxy TCP port",
+	  "0" },
+	{ "keepalive", ConfigType::BOOL,
+	  "Enable TCP keepalive",
+	  "no" },
+	{ nullptr, ConfigType::STRING, nullptr, nullptr },
+};
+
+inline constexpr ConfigBlockParam database_params_upnp[] = {
+	{ "interface", ConfigType::STRING,
+	  "Network interface for UPnP discovery",
+	  "" },
+	{ nullptr, ConfigType::STRING, nullptr, nullptr },
+};
+
 #endif

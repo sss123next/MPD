@@ -4,6 +4,7 @@
 #include "config.h"
 #include "Registry.hxx"
 #include "DatabasePlugin.hxx"
+#include "config/Registry.hxx"
 #include "plugins/simple/SimpleDatabasePlugin.hxx"
 #include "plugins/ProxyDatabasePlugin.hxx"
 #include "plugins/upnp/UpnpDatabasePlugin.hxx"
@@ -29,4 +30,16 @@ GetDatabasePluginByName(const char *name) noexcept
 			return *i;
 
 	return nullptr;
+}
+
+void
+RegisterDatabasePluginParams() noexcept
+{
+	for (auto i = database_plugins; *i != nullptr; ++i) {
+		const auto &plugin = **i;
+		if (plugin.block_params != nullptr)
+			ConfigRegistry::Instance().RegisterBlockParam(
+				"database", plugin.name,
+				plugin.block_params);
+	}
 }

@@ -4,6 +4,7 @@
 #include "ProxyDatabasePlugin.hxx"
 #include "db/Interface.hxx"
 #include "db/DatabasePlugin.hxx"
+#include "config/PluginParams.hxx"
 #include "db/DatabaseListener.hxx"
 #include "db/Selection.hxx"
 #include "db/VHelper.hxx"
@@ -1066,4 +1067,5 @@ const DatabasePlugin proxy_db_plugin = {
 	"proxy",
 	DatabasePlugin::FLAG_REQUIRE_STORAGE|DatabasePlugin::FLAG_MAIN_THREAD_ONLY,
 	ProxyDatabase::Create,
+	database_params_proxy,
 };

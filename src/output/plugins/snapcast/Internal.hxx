@@ -20,7 +20,6 @@
 #include <memory>
 #include <optional>
 
-struct ConfigBlock;
 class BlockView;
 class SnapcastClient;
 class PreparedEncoder;

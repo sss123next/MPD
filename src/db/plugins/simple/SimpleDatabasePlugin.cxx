@@ -6,6 +6,7 @@
 #include "PrefixedLightSong.hxx"
 #include "Mount.hxx"
 #include "db/DatabasePlugin.hxx"
+#include "config/PluginParams.hxx"
 #include "db/Selection.hxx"
 #include "db/Helpers.hxx"
 #include "db/Stats.hxx"
@@ -705,4 +706,5 @@ constexpr DatabasePlugin simple_db_plugin = {
 	"simple",
 	DatabasePlugin::FLAG_REQUIRE_STORAGE,
 	SimpleDatabase::Create,
+	database_params_simple,
 };

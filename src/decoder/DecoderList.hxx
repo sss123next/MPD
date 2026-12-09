@@ -71,3 +71,10 @@ decoder_plugins_find(F f) noexcept
 [[gnu::pure]]
 bool
 decoder_plugins_supports_suffix(std::string_view suffix) noexcept;
+
+/**
+ * Register the .block_params of all decoder plugins with the
+ * ConfigRegistry.  Must be called before ConfigRegistry::Load().
+ */
+void
+RegisterDecoderPluginParams() noexcept;

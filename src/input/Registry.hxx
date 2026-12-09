@@ -33,3 +33,10 @@ GetEnabledInputPlugins() noexcept
 [[gnu::pure]]
 bool
 HasRemoteTagScanner(std::string_view uri) noexcept;
+
+/**
+ * Register the .block_params of all input plugins with the
+ * ConfigRegistry.  Must be called before ConfigRegistry::Load().
+ */
+void
+RegisterInputPluginParams() noexcept;

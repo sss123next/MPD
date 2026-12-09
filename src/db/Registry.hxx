@@ -16,4 +16,11 @@ extern const DatabasePlugin *const database_plugins[];
 const DatabasePlugin *
 GetDatabasePluginByName(const char *name) noexcept;
 
+/**
+ * Register the .block_params of all database plugins with the
+ * ConfigRegistry.  Must be called before ConfigRegistry::Load().
+ */
+void
+RegisterDatabasePluginParams() noexcept;
+
 #endif

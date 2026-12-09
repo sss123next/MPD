@@ -191,6 +191,18 @@ decoder_plugin_deinit_all() noexcept
 		plugin.Finish();
 }
 
+void
+RegisterDecoderPluginParams() noexcept
+{
+	for (unsigned i = 0; decoder_plugins[i] != nullptr; ++i) {
+		const auto &plugin = *decoder_plugins[i];
+		if (plugin.block_params != nullptr)
+			ConfigRegistry::Instance().RegisterBlockParam(
+				"decoder", plugin.name,
+				plugin.block_params);
+	}
+}
+
 bool
 decoder_plugins_supports_suffix(std::string_view suffix) noexcept
 {
