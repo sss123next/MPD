@@ -55,7 +55,19 @@ queue_save(BufferedOutputStream &os, const Queue &queue)
 		if (prio != 0)
 			os.Fmt(PRIO_LABEL "{}\n", prio);
 
-		queue_save_song(os, i, queue.Get(i));
+		if (queue.IsLazy() && !queue.IsLoaded(i)) {
+			/* Lazy mode, song not yet loaded: write the
+			   pooled URI directly in brief database-song
+			   format.  Avoiding queue.Get() here is
+			   important because it would trigger
+			   LoadLazy() → DatabaseDetachSong() →
+			   GetSong() → LoadIfNeeded(), reloading the
+			   entire database tree into memory just to
+			   save the state file. */
+			os.Fmt("{}:{}\n", i, queue.GetItemURI(i));
+		} else {
+			queue_save_song(os, i, queue.Get(i));
+		}
 	}
 }
 

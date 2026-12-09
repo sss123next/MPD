@@ -241,6 +241,37 @@ struct Queue {
 	}
 
 	/**
+	 * Is lazy loading active?  When true, items initially store
+	 * only URIs and load DetachedSong on demand via Get().
+	 */
+	bool IsLazy() const noexcept {
+		return lazy;
+	}
+
+	/**
+	 * Has the song at the given position already been loaded?
+	 * In lazy mode, a return value of false means only the URI
+	 * is available; loading via Get() would trigger a database
+	 * access.
+	 */
+	bool IsLoaded(unsigned position) const noexcept {
+		assert(position < length);
+
+		return items[position].song != nullptr;
+	}
+
+	/**
+	 * Returns the URI of the song at the specified position
+	 * without loading the full DetachedSong.  Works in both
+	 * lazy and non-lazy modes (the URI is always set).
+	 */
+	std::string_view GetItemURI(unsigned position) const noexcept {
+		assert(position < length);
+
+		return items[position].uri;
+	}
+
+	/**
 	 * Is that a valid position number?
 	 */
 	bool IsValidPosition(unsigned position) const noexcept {
