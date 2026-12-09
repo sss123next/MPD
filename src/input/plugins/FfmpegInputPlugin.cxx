@@ -164,5 +164,5 @@ const InputPlugin input_plugin_ffmpeg = {
 	input_ffmpeg_init,
 	nullptr,
 	input_ffmpeg_open,
-	input_ffmpeg_protocols
+	input_ffmpeg_protocols,
 };

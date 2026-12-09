@@ -650,6 +650,7 @@ const struct InputPlugin input_plugin_curl = {
 	input_curl_init,
 	input_curl_finish,
 	input_curl_open,
-	input_curl_protocols
+	input_curl_protocols,
+	nullptr, // scan_tags
 	input_params_curl,
 };

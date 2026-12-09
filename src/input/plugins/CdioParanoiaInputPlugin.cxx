@@ -370,6 +370,7 @@ const InputPlugin input_plugin_cdio_paranoia = {
 	input_cdio_init,
 	nullptr,
 	input_cdio_open,
-	nullptr
+	nullptr,
+	nullptr, // scan_tags
 	input_params_cdio_paranoia,
 };
