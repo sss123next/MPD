@@ -13,6 +13,7 @@
 
 #include <exception>
 #include <libsmbclient.h>
+#include "config/Registry.hxx"
 
 class SmbclientInputStream final : public InputStream {
 	SmbclientContext ctx;

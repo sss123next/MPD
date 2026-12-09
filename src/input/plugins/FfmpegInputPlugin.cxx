@@ -20,6 +20,7 @@ extern "C" {
 }
 
 #include <atomic>
+#include "config/Registry.hxx"
 
 using std::string_view_literals::operator""sv;
 

@@ -9,6 +9,7 @@
 #include "thread/ScopeUnlock.hxx"
 #include "net/SocketProtocolError.hxx"
 #include "util/ByteSizes.hxx"
+#include "config/Registry.hxx"
 
 /**
  * Do not buffer more than this number of bytes.  It should be a
