@@ -22,7 +22,19 @@
 #include <vector>
 
 #include <stdlib.h> // for strtod(), strtol()
-#include "config/PluginParams.hxx"
+#include "config/Templates.hxx"
+/* --- param descriptors for this plugin --- */
+  inline constexpr ConfigBlockParam decoder_params_fluidsynth[] = {
+    	{ "soundfont", ConfigType::PATH,
+    	  "SoundFont file to load",
+    	  "" },
+    	{ "gain", ConfigType::STRING,
+    	  "Gain level (e.g. 0.5 .. 1.0)",
+    	  "" },
+    	{ nullptr, ConfigType::STRING, nullptr, nullptr },
+    };
+    
+
 #include "config/Registry.hxx"
 
 static constexpr Domain fluidsynth_domain("fluidsynth");

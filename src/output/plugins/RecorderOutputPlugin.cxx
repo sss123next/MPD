@@ -21,7 +21,31 @@
 #include <stdexcept>
 
 #include <stdlib.h>
-#include "config/PluginParams.hxx"
+#include "config/Templates.hxx"
+/* --- param descriptors for this plugin --- */
+  inline constexpr ConfigBlockParam audio_output_params_recorder[] = {
+    	{ "encoder", ConfigType::STRING,
+    	  "Encoder: vorbis, lame, wave, opus, flac",
+    	  "" },
+    	{ "path", ConfigType::PATH,
+    	  "Output file path",
+    	  "" },
+    	{ "format", ConfigType::STRING,
+    	  "Audio format (sample_rate:bits:channels)",
+    	  "" },
+    	{ "quality", ConfigType::STRING,
+    	  "Encoder quality (not used with bitrate)",
+    	  "" },
+    	{ "bitrate", ConfigType::POSITIVE,
+    	  "Encoder bitrate in kbps (not used with quality)",
+    	  "" },
+    	{ "mixer_type", ConfigType::STRING,
+    	  "Mixer type: hardware, software, none",
+    	  "none" },
+    	{ nullptr, ConfigType::STRING, nullptr, nullptr },
+    };
+    
+
 
 static constexpr Domain recorder_domain("recorder");
 

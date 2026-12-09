@@ -20,7 +20,61 @@
 #include <cassert>
 #include <memory>
 #include <stdexcept>
-#include "config/PluginParams.hxx"
+#include "config/Templates.hxx"
+/* --- param descriptors for this plugin --- */
+  inline constexpr ConfigBlockParam audio_output_params_shout[] = {
+    	{ "encoder", ConfigType::STRING,
+    	  "Encoder: vorbis, lame, opus, flac",
+    	  "" },
+    	{ "host", ConfigType::STRING,
+    	  "Icecast server hostname",
+    	  "" },
+    	{ "port", ConfigType::POSITIVE,
+    	  "Icecast TCP port",
+    	  "8000" },
+    	{ "mount", ConfigType::STRING,
+    	  "Icecast mount point (e.g. /mpd.ogg)",
+    	  "" },
+    	{ "password", ConfigType::STRING,
+    	  "Icecast source password",
+    	  "" },
+    	{ "quality", ConfigType::STRING,
+    	  "Encoder quality (not used with bitrate)",
+    	  "" },
+    	{ "bitrate", ConfigType::POSITIVE,
+    	  "Encoder bitrate in kbps (not used with quality)",
+    	  "" },
+    	{ "format", ConfigType::STRING,
+    	  "Audio format (sample_rate:bits:channels)",
+    	  "" },
+    	{ "protocol", ConfigType::STRING,
+    	  "Icecast protocol: icecast1, icecast2, shoutcast",
+    	  "icecast2" },
+    	{ "user", ConfigType::STRING,
+    	  "Icecast source user",
+    	  "source" },
+    	{ "description", ConfigType::STRING,
+    	  "Stream description",
+    	  "" },
+    	{ "url", ConfigType::STRING,
+    	  "Stream URL",
+    	  "" },
+    	{ "genre", ConfigType::STRING,
+    	  "Stream genre",
+    	  "" },
+    	{ "public", ConfigType::BOOL,
+    	  "Mark stream as public",
+    	  "no" },
+    	{ "timeout", ConfigType::POSITIVE,
+    	  "Connection timeout in seconds",
+    	  "2" },
+    	{ "mixer_type", ConfigType::STRING,
+    	  "Mixer type: hardware, software, none",
+    	  "software" },
+    	{ nullptr, ConfigType::STRING, nullptr, nullptr },
+    };
+    
+
 
 class ShoutConfig {
 	const char *const host;

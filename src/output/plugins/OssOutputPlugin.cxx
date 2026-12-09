@@ -26,7 +26,28 @@
 #include <unistd.h>
 
 #include <sys/soundcard.h>
-#include "config/PluginParams.hxx"
+#include "config/Templates.hxx"
+/* --- param descriptors for this plugin --- */
+  inline constexpr ConfigBlockParam audio_output_params_oss[] = {
+    	{ "device", ConfigType::STRING,
+    	  "OSS device (e.g. /dev/dsp)",
+    	  "/dev/dsp" },
+    	{ "format", ConfigType::STRING,
+    	  "Audio format (sample_rate:bits:channels)",
+    	  "" },
+    	{ "mixer_type", ConfigType::STRING,
+    	  "Mixer type: hardware, software, none",
+    	  "" },
+    	{ "mixer_device", ConfigType::STRING,
+    	  "Mixer device (e.g. /dev/mixer)",
+    	  "/dev/mixer" },
+    	{ "mixer_control", ConfigType::STRING,
+    	  "Mixer control name",
+    	  "PCM" },
+    	{ nullptr, ConfigType::STRING, nullptr, nullptr },
+    };
+    
+
 
 /* We got bug reports from FreeBSD users who said that the two 24 bit
    formats generate white noise on FreeBSD, but 32 bit works.  This is

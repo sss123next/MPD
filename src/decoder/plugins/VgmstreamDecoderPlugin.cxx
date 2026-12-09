@@ -26,7 +26,34 @@ extern "C" {
 }
 
 #include <cassert>
-#include "config/PluginParams.hxx"
+#include "config/Templates.hxx"
+/* --- param descriptors for this plugin --- */
+  inline constexpr ConfigBlockParam decoder_params_vgmstream[] = {
+    	{ "ignore_loop", ConfigType::BOOL,
+    	  "Ignore loop points and play once",
+    	  "no" },
+    	{ "force_loop", ConfigType::BOOL,
+    	  "Force looping even if file has no loop points",
+    	  "no" },
+    	{ "really_force_loop", ConfigType::BOOL,
+    	  "Really force loop playback",
+    	  "no" },
+    	{ "ignore_fade", ConfigType::BOOL,
+    	  "Ignore fade information in the file",
+    	  "no" },
+    	{ "loop_count", ConfigType::STRING,
+    	  "Number of loops (double, e.g. 2.0)",
+    	  "2.0" },
+    	{ "fade_time", ConfigType::STRING,
+    	  "Fade-out time in seconds (double)",
+    	  "10.0" },
+    	{ "fade_delay", ConfigType::STRING,
+    	  "Delay before fade in seconds (double)",
+    	  "0.0" },
+    	{ nullptr, ConfigType::STRING, nullptr, nullptr },
+    };
+    
+
 #include "config/Registry.hxx"
 
 #define SUBSONG_PREFIX "song_"

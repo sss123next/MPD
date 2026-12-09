@@ -41,7 +41,22 @@
 #include <array>
 #include <limits>
 #include <memory>
-#include "config/PluginParams.hxx"
+#include "config/Templates.hxx"
+/* --- param descriptors for this plugin --- */
+  inline constexpr ConfigBlockParam decoder_params_sidplay[] = {
+    	{ "default_genre", ConfigType::STRING,
+    	  "Default genre for SID tunes",
+    	  "" },
+    	{ "filter", ConfigType::BOOL,
+    	  "Enable SID filter emulation",
+    	  "yes" },
+    	{ "all_files_are_containers", ConfigType::BOOL,
+    	  "Treat all files as song containers",
+    	  "no" },
+    	{ nullptr, ConfigType::STRING, nullptr, nullptr },
+    };
+    
+
 #include "config/Registry.hxx"
 
 #define SUBTUNE_PREFIX "tune_"

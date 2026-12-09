@@ -22,7 +22,22 @@
 
 #include <sys/stat.h>
 #include <unistd.h>
-#include "config/PluginParams.hxx"
+#include "config/Templates.hxx"
+/* --- param descriptors for this plugin --- */
+  inline constexpr ConfigBlockParam audio_output_params_fifo[] = {
+    	{ "path", ConfigType::PATH,
+    	  "FIFO path (e.g. /tmp/mpd.fifo)",
+    	  "" },
+    	{ "format", ConfigType::STRING,
+    	  "Audio format (sample_rate:bits:channels)",
+    	  "" },
+    	{ "mixer_type", ConfigType::STRING,
+    	  "Mixer type: hardware, software, none",
+    	  "none" },
+    	{ nullptr, ConfigType::STRING, nullptr, nullptr },
+    };
+    
+
 
 class FifoOutput final : AudioOutput {
 	const AllocatedPath path;

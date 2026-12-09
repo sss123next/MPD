@@ -23,7 +23,37 @@
 #include <stdexcept>
 
 #include <cstring>
-#include "config/PluginParams.hxx"
+#include "config/Templates.hxx"
+/* --- param descriptors for this plugin --- */
+  inline constexpr ConfigBlockParam audio_output_params_httpd[] = {
+    	{ "encoder", ConfigType::STRING,
+    	  "Encoder: vorbis, lame, wave, opus, flac",
+    	  "" },
+    	{ "port", ConfigType::POSITIVE,
+    	  "TCP port to listen on",
+    	  "" },
+    	{ "bind_to_address", ConfigType::STRING,
+    	  "IP address to bind to",
+    	  "" },
+    	{ "format", ConfigType::STRING,
+    	  "Audio format (sample_rate:bits:channels)",
+    	  "" },
+    	{ "quality", ConfigType::STRING,
+    	  "Encoder quality (not used with bitrate)",
+    	  "" },
+    	{ "bitrate", ConfigType::POSITIVE,
+    	  "Encoder bitrate in kbps (not used with quality)",
+    	  "" },
+    	{ "max_clients", ConfigType::POSITIVE,
+    	  "Maximum clients (0 = unlimited)",
+    	  "0" },
+    	{ "mixer_type", ConfigType::STRING,
+    	  "Mixer type: hardware, software, none",
+    	  "software" },
+    	{ nullptr, ConfigType::STRING, nullptr, nullptr },
+    };
+    
+
 
 const Domain httpd_output_domain("httpd_output");
 

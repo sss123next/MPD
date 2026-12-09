@@ -27,7 +27,19 @@
 #include <cstdint>
 
 #include <cdio/cd_types.h>
-#include "config/PluginParams.hxx"
+#include "config/Templates.hxx"
+/* --- param descriptors for this plugin --- */
+  inline constexpr ConfigBlockParam input_params_cdio_paranoia[] = {
+    	{ "default_byte_order", ConfigType::STRING,
+    	  "Default byte order for CD audio: little_endian, big_endian",
+    	  "" },
+    	{ "speed", ConfigType::POSITIVE,
+    	  "CD-ROM read speed",
+    	  "0" },
+    	{ nullptr, ConfigType::STRING, nullptr, nullptr },
+    };
+    
+
 #include "config/Registry.hxx"
 
 using std::string_view_literals::operator""sv;

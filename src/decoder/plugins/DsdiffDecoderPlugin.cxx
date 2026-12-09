@@ -22,7 +22,16 @@
 #include "util/SpanCast.hxx"
 #include "tag/Handler.hxx"
 #include "DsdLib.hxx"
-#include "config/PluginParams.hxx"
+#include "config/Templates.hxx"
+/* --- param descriptors for this plugin --- */
+  inline constexpr ConfigBlockParam decoder_params_dsdiff[] = {
+    	{ "lsbitfirst", ConfigType::BOOL,
+    	  "DSD data is LSB first instead of MSB first",
+    	  "no" },
+    	{ nullptr, ConfigType::STRING, nullptr, nullptr },
+    };
+    
+
 #include "config/Registry.hxx"
 
 using std::string_view_literals::operator""sv;

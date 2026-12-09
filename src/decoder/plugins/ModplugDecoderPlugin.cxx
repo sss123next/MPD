@@ -19,7 +19,19 @@
 #include <libmodplug/modplug.h>
 
 #include <cassert>
-#include "config/PluginParams.hxx"
+#include "config/Templates.hxx"
+/* --- param descriptors for this plugin --- */
+  inline constexpr ConfigBlockParam decoder_params_modplug[] = {
+    	{ "resampling_mode", ConfigType::STRING,
+    	  "Resampling mode: fir, spline, linear, nearest",
+    	  "fir" },
+    	{ "loop_count", ConfigType::UNSIGNED,
+    	  "Module repeat count",
+    	  "0" },
+    	{ nullptr, ConfigType::STRING, nullptr, nullptr },
+    };
+    
+
 #include "config/Registry.hxx"
 
 static constexpr Domain modplug_domain("modplug");

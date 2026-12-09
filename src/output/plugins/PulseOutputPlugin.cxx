@@ -25,7 +25,28 @@
 
 #include <stdlib.h>
 
-#include "config/PluginParams.hxx"
+#include "config/Templates.hxx"
+/* --- param descriptors for this plugin --- */
+  inline constexpr ConfigBlockParam audio_output_params_pulse[] = {
+    	{ "server", ConfigType::STRING,
+    	  "PulseAudio server address",
+    	  "" },
+    	{ "sink", ConfigType::STRING,
+    	  "PulseAudio sink name",
+    	  "" },
+    	{ "media_role", ConfigType::STRING,
+    	  "PulseAudio media role property",
+    	  "" },
+    	{ "format", ConfigType::STRING,
+    	  "Audio format (sample_rate:bits:channels)",
+    	  "" },
+    	{ "mixer_type", ConfigType::STRING,
+    	  "Mixer type: hardware, software, none",
+    	  "" },
+    	{ nullptr, ConfigType::STRING, nullptr, nullptr },
+    };
+    
+
 
 #ifdef _WIN32
 #include <processenv.h>

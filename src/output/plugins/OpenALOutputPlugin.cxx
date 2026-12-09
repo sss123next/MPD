@@ -14,7 +14,22 @@
 #else
 #include <OpenAL/al.h>
 #include <OpenAL/alc.h>
-#include "config/PluginParams.hxx"
+#include "config/Templates.hxx"
+/* --- param descriptors for this plugin --- */
+  inline constexpr ConfigBlockParam audio_output_params_openal[] = {
+    	{ "device", ConfigType::STRING,
+    	  "OpenAL device name",
+    	  "" },
+    	{ "format", ConfigType::STRING,
+    	  "Audio format (sample_rate:bits:channels)",
+    	  "" },
+    	{ "mixer_type", ConfigType::STRING,
+    	  "Mixer type: hardware, software, none",
+    	  "software" },
+    	{ nullptr, ConfigType::STRING, nullptr, nullptr },
+    };
+    
+
 /* on macOS, OpenAL is deprecated, but since the user asked to enable
    this plugin, let's ignore the compiler warnings */
 #pragma GCC diagnostic ignored "-Wdeprecated-declarations"

@@ -36,7 +36,52 @@
 #include <atomic>
 #include <string>
 #include <forward_list>
-#include "config/PluginParams.hxx"
+#include "config/Templates.hxx"
+/* --- param descriptors for this plugin --- */
+  inline constexpr ConfigBlockParam audio_output_params_alsa[] = {
+    	{ "device", ConfigType::STRING,
+    	  "ALSA device (e.g. hw:0,0, default, or plug:dmix)",
+    	  "" },
+    	{ "format", ConfigType::STRING,
+    	  "Audio format (sample_rate:bits:channels)",
+    	  "" },
+    	{ "mixer_type", ConfigType::STRING,
+    	  "Mixer type: hardware, software, none",
+    	  "" },
+    	{ "mixer_device", ConfigType::STRING,
+    	  "Mixer device name",
+    	  "" },
+    	{ "mixer_control", ConfigType::STRING,
+    	  "Mixer control (e.g. PCM, Master)",
+    	  "" },
+    	{ "mixer_index", ConfigType::STRING,
+    	  "Mixer control index",
+    	  "" },
+    	{ "auto_resample", ConfigType::BOOL,
+    	  "Enable automatic sample rate conversion",
+    	  "yes" },
+    	{ "auto_channels", ConfigType::BOOL,
+    	  "Enable automatic channel conversion",
+    	  "yes" },
+    	{ "auto_format", ConfigType::BOOL,
+    	  "Enable automatic format conversion",
+    	  "yes" },
+    	{ "dop", ConfigType::BOOL,
+    	  "Enable DSD over PCM (DoP) mode",
+    	  "no" },
+    	{ "stop_dsd_silence", ConfigType::BOOL,
+    	  "Play silence between DSD tracks",
+    	  "no" },
+    	{ "close_on_pause", ConfigType::BOOL,
+    	  "Close device during pause to save power",
+    	  "yes" },
+    	{ "allowed_formats", ConfigType::STRING,
+    	  "Restrict output to specific formats",
+    	  "" },
+    	{ nullptr, ConfigType::STRING, nullptr, nullptr },
+    };
+    
+
 
 static const char default_device[] = "default";
 

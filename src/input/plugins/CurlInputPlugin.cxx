@@ -44,7 +44,52 @@
 #include <cstring>
 
 #include <curl/curl.h>
-#include "config/PluginParams.hxx"
+#include "config/Templates.hxx"
+/* --- param descriptors for this plugin --- */
+  inline constexpr ConfigBlockParam input_params_curl[] = {
+    	{ "proxy", ConfigType::STRING,
+    	  "HTTP proxy URL (e.g. http://proxy:8080)",
+    	  "" },
+    	{ "proxy_port", ConfigType::POSITIVE,
+    	  "HTTP proxy port",
+    	  "" },
+    	{ "proxy_user", ConfigType::STRING,
+    	  "HTTP proxy username",
+    	  "" },
+    	{ "proxy_password", ConfigType::STRING,
+    	  "HTTP proxy password",
+    	  "" },
+    	{ "cacert", ConfigType::PATH,
+    	  "CA certificate file path for HTTPS",
+    	  "" },
+    	{ "verify_peer", ConfigType::BOOL,
+    	  "Verify HTTPS peer certificate",
+    	  "yes" },
+    	{ "verify_host", ConfigType::BOOL,
+    	  "Verify HTTPS hostname",
+    	  "yes" },
+    	{ "verbose", ConfigType::BOOL,
+    	  "Enable verbose curl logging",
+    	  "no" },
+    	{ "low_speed_limit", ConfigType::POSITIVE,
+    	  "Low speed limit in bytes/second",
+    	  "1" },
+    	{ "low_speed_time", ConfigType::POSITIVE,
+    	  "Low speed timeout in seconds",
+    	  "30" },
+    	{ "tcp_keepalive", ConfigType::BOOL,
+    	  "Enable TCP keepalive probes",
+    	  "yes" },
+    	{ "tcp_keepidle", ConfigType::POSITIVE,
+    	  "TCP keepalive idle time in seconds",
+    	  "30" },
+    	{ "tcp_keepintvl", ConfigType::POSITIVE,
+    	  "TCP keepalive interval in seconds",
+    	  "5" },
+    	{ nullptr, ConfigType::STRING, nullptr, nullptr },
+    };
+    
+
 #include "config/Registry.hxx"
 
 using std::string_view_literals::operator""sv;

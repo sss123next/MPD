@@ -4,7 +4,25 @@
 #include "ProxyDatabasePlugin.hxx"
 #include "db/Interface.hxx"
 #include "db/DatabasePlugin.hxx"
-#include "config/PluginParams.hxx"
+#include "config/Templates.hxx"
+/* --- param descriptors for this plugin --- */
+  inline constexpr ConfigBlockParam database_params_proxy[] = {
+    	{ "host", ConfigType::STRING,
+    	  "MPD proxy hostname",
+    	  "" },
+    	{ "password", ConfigType::STRING,
+    	  "MPD proxy password",
+    	  "" },
+    	{ "port", ConfigType::UNSIGNED,
+    	  "MPD proxy TCP port",
+    	  "0" },
+    	{ "keepalive", ConfigType::BOOL,
+    	  "Enable TCP keepalive",
+    	  "no" },
+    	{ nullptr, ConfigType::STRING, nullptr, nullptr },
+    };
+    
+
 #include "db/DatabaseListener.hxx"
 #include "db/Selection.hxx"
 #include "db/VHelper.hxx"

@@ -32,7 +32,16 @@
 #include <mpg123.h>
 
 #include <stdio.h>
-#include "config/PluginParams.hxx"
+#include "config/Templates.hxx"
+/* --- param descriptors for this plugin --- */
+  inline constexpr ConfigBlockParam decoder_params_mpg123[] = {
+    	{ "full_scan", ConfigType::BOOL,
+    	  "Perform full scan of the file (slower but more accurate)",
+    	  "no" },
+    	{ nullptr, ConfigType::STRING, nullptr, nullptr },
+    };
+    
+
 #include "config/Registry.hxx"
 
 using std::string_view_literals::operator""sv;

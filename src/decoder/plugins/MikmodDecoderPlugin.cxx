@@ -16,7 +16,16 @@
 #include <mikmod.h>
 
 #include <cassert>
-#include "config/PluginParams.hxx"
+#include "config/Templates.hxx"
+/* --- param descriptors for this plugin --- */
+  inline constexpr ConfigBlockParam decoder_params_mikmod[] = {
+    	{ "loop", ConfigType::BOOL,
+    	  "Enable module looping",
+    	  "no" },
+    	{ nullptr, ConfigType::STRING, nullptr, nullptr },
+    };
+    
+
 #include "config/Registry.hxx"
 
 static constexpr Domain mikmod_domain("mikmod");

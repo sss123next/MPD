@@ -10,7 +10,22 @@
 #include <sndio.h>
 
 #include <stdexcept>
-#include "config/PluginParams.hxx"
+#include "config/Templates.hxx"
+/* --- param descriptors for this plugin --- */
+  inline constexpr ConfigBlockParam audio_output_params_sndio[] = {
+    	{ "device", ConfigType::STRING,
+    	  "sndio device name",
+    	  "" },
+    	{ "format", ConfigType::STRING,
+    	  "Audio format (sample_rate:bits:channels)",
+    	  "" },
+    	{ "mixer_type", ConfigType::STRING,
+    	  "Mixer type: hardware, software, none",
+    	  "" },
+    	{ nullptr, ConfigType::STRING, nullptr, nullptr },
+    };
+    
+
 
 #ifndef SIO_DEVANY
 /* this macro is missing in libroar-dev 1.0~beta2-3 (Debian Wheezy) */

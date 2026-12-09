@@ -26,7 +26,25 @@
 
 #include <unistd.h> /* for usleep() */
 #include <stdlib.h>
-#include "config/PluginParams.hxx"
+#include "config/Templates.hxx"
+/* --- param descriptors for this plugin --- */
+  inline constexpr ConfigBlockParam audio_output_params_jack[] = {
+    	{ "ports", ConfigType::STRING,
+    	  "JACK port names (comma-separated)",
+    	  "left,right" },
+    	{ "server_name", ConfigType::STRING,
+    	  "JACK server name",
+    	  "" },
+    	{ "format", ConfigType::STRING,
+    	  "Audio format (sample_rate:bits:channels)",
+    	  "" },
+    	{ "mixer_type", ConfigType::STRING,
+    	  "Mixer type: hardware, software, none",
+    	  "software" },
+    	{ nullptr, ConfigType::STRING, nullptr, nullptr },
+    };
+    
+
 
 static constexpr unsigned MAX_PORTS = 16;
 

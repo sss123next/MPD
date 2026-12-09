@@ -6,7 +6,31 @@
 #include "PrefixedLightSong.hxx"
 #include "Mount.hxx"
 #include "db/DatabasePlugin.hxx"
-#include "config/PluginParams.hxx"
+#include "config/Templates.hxx"
+/* --- param descriptors for this plugin --- */
+  inline constexpr ConfigBlockParam database_params_simple[] = {
+    	{ "path", ConfigType::PATH,
+    	  "Database file path",
+    	  "" },
+    	{ "cache_directory", ConfigType::PATH,
+    	  "Cache directory for mount databases",
+    	  "" },
+    	{ "compress", ConfigType::BOOL,
+    	  "Enable zlib compression (requires zlib)",
+    	  "yes" },
+    	{ "hide_playlist_targets", ConfigType::BOOL,
+    	  "Hide playlist targets in the database",
+    	  "yes" },
+    	{ "low_memory", ConfigType::BOOL,
+    	  "Keep database unloaded when idle to save memory",
+    	  "no" },
+    	{ "idle_unload_timeout", ConfigType::POSITIVE,
+    	  "Idle timeout in seconds before unloading (0 = never)",
+    	  "0" },
+    	{ nullptr, ConfigType::STRING, nullptr, nullptr },
+    };
+    
+
 #include "db/Selection.hxx"
 #include "db/Helpers.hxx"
 #include "db/Stats.hxx"

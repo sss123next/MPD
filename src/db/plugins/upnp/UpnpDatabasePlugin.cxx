@@ -9,7 +9,16 @@
 #include "lib/upnp/ContentDirectoryService.hxx"
 #include "db/Interface.hxx"
 #include "db/DatabasePlugin.hxx"
-#include "config/PluginParams.hxx"
+#include "config/Templates.hxx"
+/* --- param descriptors for this plugin --- */
+  inline constexpr ConfigBlockParam database_params_upnp[] = {
+    	{ "interface", ConfigType::STRING,
+    	  "Network interface for UPnP discovery",
+    	  "" },
+    	{ nullptr, ConfigType::STRING, nullptr, nullptr },
+    };
+    
+
 #include "db/Selection.hxx"
 #include "db/VHelper.hxx"
 #include "db/UniqueTags.hxx"

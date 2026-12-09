@@ -10,7 +10,37 @@
 #include "input/ProxyInputStream.hxx"
 #include "input/FailingInputStream.hxx"
 #include "input/InputPlugin.hxx"
-#include "config/PluginParams.hxx"
+#include "config/Templates.hxx"
+/* --- param descriptors for this plugin --- */
+  inline constexpr ConfigBlockParam input_params_qobuz[] = {
+    	{ "base_url", ConfigType::STRING,
+    	  "Qobuz API base URL",
+    	  "" },
+    	{ "app_id", ConfigType::STRING,
+    	  "Qobuz application ID",
+    	  "" },
+    	{ "app_secret", ConfigType::STRING,
+    	  "Qobuz application secret",
+    	  "" },
+    	{ "device_manufacturer_id", ConfigType::STRING,
+    	  "Qobuz device manufacturer ID",
+    	  "" },
+    	{ "username", ConfigType::STRING,
+    	  "Qobuz username or email",
+    	  "" },
+    	{ "email", ConfigType::STRING,
+    	  "Qobuz email (alternative to username)",
+    	  "" },
+    	{ "password", ConfigType::STRING,
+    	  "Qobuz password",
+    	  "" },
+    	{ "format_id", ConfigType::STRING,
+    	  "Qobuz audio format ID (5=320kbps MP3, 6=FLAC 16/44.1, ...)",
+    	  "5" },
+    	{ nullptr, ConfigType::STRING, nullptr, nullptr },
+    };
+    
+
 #include "config/Block.hxx"
 #include "lib/crypto/MD5.hxx"
 #include "thread/Mutex.hxx"

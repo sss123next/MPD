@@ -47,7 +47,31 @@
 #include <numeric>
 #include <stdexcept>
 #include <string>
-#include "config/PluginParams.hxx"
+#include "config/Templates.hxx"
+/* --- param descriptors for this plugin --- */
+  inline constexpr ConfigBlockParam audio_output_params_pipewire[] = {
+    	{ "media_role", ConfigType::STRING,
+    	  "PipeWire media role property",
+    	  "" },
+    	{ "stream_name", ConfigType::STRING,
+    	  "PipeWire stream name",
+    	  "" },
+    	{ "target", ConfigType::STRING,
+    	  "PipeWire target node name",
+    	  "" },
+    	{ "format", ConfigType::STRING,
+    	  "Audio format (sample_rate:bits:channels)",
+    	  "" },
+    	{ "mixer_type", ConfigType::STRING,
+    	  "Mixer type: hardware, software, none",
+    	  "software" },
+    	{ "dsd", ConfigType::BOOL,
+    	  "Enable DSD over PCM (DoP) mode",
+    	  "no" },
+    	{ nullptr, ConfigType::STRING, nullptr, nullptr },
+    };
+    
+
 
 static constexpr Domain pipewire_output_domain("pipewire_output");
 

@@ -13,7 +13,37 @@
 #include <libopenmpt/libopenmpt.hpp>
 
 #include <cassert>
-#include "config/PluginParams.hxx"
+#include "config/Templates.hxx"
+/* --- param descriptors for this plugin --- */
+  inline constexpr ConfigBlockParam decoder_params_openmpt[] = {
+    	{ "repeat_count", ConfigType::UNSIGNED,
+    	  "Module repeat count (-1 = infinite)",
+    	  "0" },
+    	{ "stereo_separation", ConfigType::UNSIGNED,
+    	  "Stereo separation in percent",
+    	  "100" },
+    	{ "interpolation_filter", ConfigType::UNSIGNED,
+    	  "Interpolation filter: 1=default, 2=zero, 3=linear, 4=cubic",
+    	  "0" },
+    	{ "volume_ramping", ConfigType::STRING,
+    	  "Volume ramping strength",
+    	  "-1" },
+    	{ "sync_samples", ConfigType::BOOL,
+    	  "Enable sample synchronisation",
+    	  "yes" },
+    	{ "at_end", ConfigType::STRING,
+    	  "Behaviour at song end: fadeout, continue, stop",
+    	  "fadeout" },
+    	{ "emulate_amiga", ConfigType::BOOL,
+    	  "Enable Amiga audio emulation (for Amiga modules)",
+    	  "yes" },
+    	{ "emulate_amiga_type", ConfigType::STRING,
+    	  "Amiga emulation type: auto, a500, a1200",
+    	  "auto" },
+    	{ nullptr, ConfigType::STRING, nullptr, nullptr },
+    };
+    
+
 #include "config/Registry.hxx"
 
 static constexpr Domain openmpt_domain("openmpt");

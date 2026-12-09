@@ -35,7 +35,25 @@
 #include <memory>
 #include <span>
 #include <thread>
-#include "config/PluginParams.hxx"
+#include "config/Templates.hxx"
+/* --- param descriptors for this plugin --- */
+  inline constexpr ConfigBlockParam audio_output_params_osx[] = {
+    	{ "device", ConfigType::STRING,
+    	  "OS X audio device name",
+    	  "" },
+    	{ "channel_map", ConfigType::STRING,
+    	  "Channel map (-1 = disable, e.g. -1,-1,0,1)",
+    	  "" },
+    	{ "format", ConfigType::STRING,
+    	  "Audio format (sample_rate:bits:channels)",
+    	  "" },
+    	{ "mixer_type", ConfigType::STRING,
+    	  "Mixer type: hardware, software, none",
+    	  "" },
+    	{ nullptr, ConfigType::STRING, nullptr, nullptr },
+    };
+    
+
 
 #if (__MAC_OS_X_VERSION_MAX_ALLOWED < 120000)
 /* the "Main" identifiers were introduced in the macOS 12 SDK,

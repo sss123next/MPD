@@ -10,7 +10,22 @@
 #include <stdexcept>
 
 #include <stdio.h>
-#include "config/PluginParams.hxx"
+#include "config/Templates.hxx"
+/* --- param descriptors for this plugin --- */
+  inline constexpr ConfigBlockParam audio_output_params_pipe[] = {
+    	{ "command", ConfigType::STRING,
+    	  "Shell command to pipe PCM data to",
+    	  "" },
+    	{ "format", ConfigType::STRING,
+    	  "Audio format (sample_rate:bits:channels)",
+    	  "" },
+    	{ "mixer_type", ConfigType::STRING,
+    	  "Mixer type: hardware, software, none",
+    	  "none" },
+    	{ nullptr, ConfigType::STRING, nullptr, nullptr },
+    };
+    
+
 
 class PipeOutput final : AudioOutput {
 	const std::string cmd;
