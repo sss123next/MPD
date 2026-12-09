@@ -2,7 +2,7 @@
 // Copyright The Music Player Daemon Project
 
 #include "PartitionConfig.hxx"
-#include "Data.hxx"
+#include "Registry.hxx"
 #include "Domain.hxx"
 #include "Parser.hxx"
 #include "pcm/AudioParser.hxx"
@@ -15,24 +15,23 @@ size_t MIN_BUFFER_SIZE = std::max(CHUNK_SIZE * 32,
 				  64_KiB);
 
 static unsigned
-GetBufferChunks(const ConfigData &config)
+GetBufferChunks()
 {
 	size_t buffer_size = PlayerConfig::DEFAULT_BUFFER_SIZE;
-	if (auto *param = config.GetParam(ConfigOption::AUDIO_BUFFER_SIZE)) {
-		buffer_size = param->With([](const char *s){
-			size_t result = ParseSize(s, KIBI);
-			if (result <= 0)
-				throw FmtRuntimeError("buffer size {:?} is not a "
-						      "positive integer", s);
+	const char *buf_s = ConfigRegistry::Instance().GetString("audio_buffer_size");
+	if (buf_s != nullptr) {
+		size_t result = ParseSize(buf_s, KIBI);
+		if (result <= 0)
+			throw FmtRuntimeError("buffer size {:?} is not a "
+					      "positive integer", buf_s);
 
-			if (result < MIN_BUFFER_SIZE) {
-				FmtWarning(config_domain, "buffer size {} is too small, using {} bytes instead",
-					   result, MIN_BUFFER_SIZE);
-				result = MIN_BUFFER_SIZE;
-			}
+		if (result < MIN_BUFFER_SIZE) {
+			FmtWarning(config_domain, "buffer size {} is too small, using {} bytes instead",
+				   result, MIN_BUFFER_SIZE);
+			result = MIN_BUFFER_SIZE;
+		}
 
-			return result;
-		});
+		buffer_size = result;
 	}
 
 	unsigned buffer_chunks = buffer_size / CHUNK_SIZE;
@@ -43,15 +42,16 @@ GetBufferChunks(const ConfigData &config)
 	return buffer_chunks;
 }
 
-PlayerConfig::PlayerConfig(const ConfigData &config)
-	:buffer_chunks(GetBufferChunks(config)),
-	 audio_format(config.With(ConfigOption::AUDIO_OUTPUT_FORMAT, [](const char *s){
+PlayerConfig::PlayerConfig()
+	:buffer_chunks(GetBufferChunks()),
+	 audio_format([]() noexcept {
+		 const char *s = ConfigRegistry::Instance().GetString("audio_output_format");
 		 if (s == nullptr)
 			 return AudioFormat::Undefined();
 
 		 return ParseAudioFormat(s, true);
-	 })),
-	 replay_gain(config),
-	 mixramp_analyzer(config.GetBool(ConfigOption::MIXRAMP_ANALYZER, false))
+	 }()),
+	 replay_gain(),
+	 mixramp_analyzer(ConfigRegistry::Instance().GetBool("mixramp_analyzer", false))
 {
 }

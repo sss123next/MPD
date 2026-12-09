@@ -3,8 +3,6 @@
 
 #pragma once
 
-struct ConfigData;
-
 struct ReplayGainConfig {
 	static constexpr bool DEFAULT_LIMIT = true;
 
@@ -14,7 +12,7 @@ struct ReplayGainConfig {
 
 	bool limit = DEFAULT_LIMIT;
 
-	ReplayGainConfig() = default;
+	ReplayGainConfig();
 
-	explicit ReplayGainConfig(const ConfigData &config);
+	ReplayGainConfig(const ReplayGainConfig &) = default;
 };

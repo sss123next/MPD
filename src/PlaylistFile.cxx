@@ -16,8 +16,7 @@
 #include "io/FileLineReader.hxx"
 #include "io/FileOutputStream.hxx"
 #include "io/BufferedOutputStream.hxx"
-#include "config/Data.hxx"
-#include "config/Option.hxx"
+#include "config/Registry.hxx"
 #include "config/Defaults.hxx"
 #include "config/QueueConfig.hxx"
 #include "Idle.hxx"
@@ -45,15 +44,15 @@ static unsigned playlist_max_length;
 bool playlist_saveAbsolutePaths = DEFAULT_PLAYLIST_SAVE_ABSOLUTE_PATHS;
 
 void
-spl_global_init(const ConfigData &config)
+spl_global_init()
 {
 	playlist_max_length =
-		config.GetPositive(ConfigOption::MAX_PLAYLIST_LENGTH,
-				   QueueConfig::DEFAULT_MAX_LENGTH);
+		ConfigRegistry::Instance().GetPositive("max_playlist_length",
+						       QueueConfig::DEFAULT_MAX_LENGTH);
 
 	playlist_saveAbsolutePaths =
-		config.GetBool(ConfigOption::SAVE_ABSOLUTE_PATHS,
-			       DEFAULT_PLAYLIST_SAVE_ABSOLUTE_PATHS);
+		ConfigRegistry::Instance().GetBool("save_absolute_paths_in_playlists",
+						   DEFAULT_PLAYLIST_SAVE_ABSOLUTE_PATHS);
 }
 
 bool

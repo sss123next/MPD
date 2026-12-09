@@ -2,7 +2,7 @@
 // Copyright The Music Player Daemon Project
 
 #include "ReplayGainConfig.hxx"
-#include "Data.hxx"
+#include "Registry.hxx"
 
 #include <cassert>
 #include <cmath>
@@ -25,18 +25,17 @@ ParsePreamp(const char *s)
 	return std::pow(10.0f, f / 20.0f);
 }
 
-ReplayGainConfig::ReplayGainConfig(const ConfigData &config)
-	:preamp(config.With(ConfigOption::REPLAYGAIN_PREAMP, [](const char *s){
-		return s != nullptr
-			? ParsePreamp(s)
-			: 1.0f;
-	})),
-	 missing_preamp(config.With(ConfigOption::REPLAYGAIN_MISSING_PREAMP, [](const char *s){
-		 return s != nullptr
-			 ? ParsePreamp(s)
-			 : 1.0f;
-	 })),
-	 limit(config.GetBool(ConfigOption::REPLAYGAIN_LIMIT,
-			      ReplayGainConfig::DEFAULT_LIMIT))
+static float
+ParsePreampOrDefault(const char *registry_name)
+{
+	const char *s = ConfigRegistry::Instance().GetString(registry_name);
+	return s != nullptr ? ParsePreamp(s) : 1.0f;
+}
+
+ReplayGainConfig::ReplayGainConfig()
+	:preamp(ParsePreampOrDefault("replaygain_preamp")),
+	 missing_preamp(ParsePreampOrDefault("replaygain_missing_preamp")),
+	 limit(ConfigRegistry::Instance().GetBool("replaygain_limit",
+						   ReplayGainConfig::DEFAULT_LIMIT))
 {
 }

@@ -259,7 +259,6 @@ glue_state_file_init(Instance &instance)
  */
 static void
 initialize_decoder_and_player(Instance &instance,
-			      const ConfigData &config,
 			      const PartitionConfig &partition_config)
 {
 	instance.partitions.emplace_back(instance,
@@ -267,11 +266,12 @@ initialize_decoder_and_player(Instance &instance,
 					 partition_config);
 	auto &partition = instance.partitions.back();
 
-	partition.replay_gain_mode = config.With(ConfigOption::REPLAYGAIN, [](const char *s){
+	partition.replay_gain_mode = []() noexcept {
+		const char *s = ConfigRegistry::Instance().GetString("replaygain");
 		return s != nullptr
 			? FromString(s)
 			: ReplayGainMode::OFF;
-	});
+	}();
 }
 
 inline void
@@ -312,7 +312,9 @@ MainConfigured(const CommandLineOptions &options,
 	const ODBus::ScopeInit dbus_init;
 #endif
 
-	const PartitionConfig partition_config{raw_config};
+	ConfigRegistry::Instance().Load(raw_config);
+
+	const PartitionConfig partition_config;
 
 #ifndef _WIN32
 	CheckUserGroup(raw_config);
@@ -320,8 +322,6 @@ MainConfigured(const CommandLineOptions &options,
 
 	auto pid_file = raw_config.GetPath(ConfigOption::PID_FILE);
 	DaemonInit(std::move(pid_file));
-
-	ConfigRegistry::Instance().Load(raw_config);
 
 	TagLoadConfig(raw_config);
 
@@ -355,7 +355,7 @@ MainConfigured(const CommandLineOptions &options,
 	}
 
 	initialize_decoder_and_player(instance,
-				      raw_config, partition_config);
+				      partition_config);
 
 	listen_global_init(*instance.partitions.front().listener);
 
@@ -367,8 +367,8 @@ MainConfigured(const CommandLineOptions &options,
 
 	glue_mapper_init(instance, raw_config);
 
-	initPermissions(raw_config);
-	spl_global_init(raw_config);
+	initPermissions();
+	spl_global_init();
 #ifdef ENABLE_ARCHIVE
 	const ScopeArchivePluginsInit archive_plugins_init{raw_config};
 #endif

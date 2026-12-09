@@ -7,8 +7,6 @@
 #include "util/ByteSizes.hxx"
 #include "ReplayGainConfig.hxx"
 
-struct ConfigData;
-
 struct PlayerConfig {
 	static constexpr size_t DEFAULT_BUFFER_SIZE = 8_MiB;
 
@@ -23,7 +21,7 @@ struct PlayerConfig {
 
 	bool mixramp_analyzer = false;
 
-	PlayerConfig() = default;
+	PlayerConfig();
 
-	explicit PlayerConfig(const ConfigData &config);
+	PlayerConfig(const PlayerConfig &) = default;
 };

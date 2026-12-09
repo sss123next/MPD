@@ -2,16 +2,16 @@
 // Copyright The Music Player Daemon Project
 
 #include "PartitionConfig.hxx"
-#include "Data.hxx"
+#include "Registry.hxx"
 
 #include <algorithm>
 
-PartitionConfig::PartitionConfig(const ConfigData &config)
-	:player(config)
+PartitionConfig::PartitionConfig()
+	:player()
 {
 	queue.max_length =
-		config.GetPositive(ConfigOption::MAX_PLAYLIST_LENGTH,
-				   QueueConfig::DEFAULT_MAX_LENGTH);
+		ConfigRegistry::Instance().GetPositive("max_playlist_length",
+						       QueueConfig::DEFAULT_MAX_LENGTH);
 
 	if (queue.max_length > QueueConfig::MAX_MAX_LENGTH)
 		/* silently clip max_playlist_length to a resonable
@@ -21,9 +21,9 @@ PartitionConfig::PartitionConfig(const ConfigData &config)
 		queue.max_length = QueueConfig::MAX_MAX_LENGTH;
 
 	queue.lazy_queue =
-		config.GetBool(ConfigOption::LAZY_QUEUE, false);
+		ConfigRegistry::Instance().GetBool("lazy_queue", false);
 	queue.max_loaded_songs =
-		config.GetUnsigned(ConfigOption::MAX_LOADED_SONGS, 0);
+		ConfigRegistry::Instance().GetUnsigned("max_loaded_songs", 0);
 
 	/* When lazy_queue is enabled and max_loaded_songs was
 	   not explicitly configured, default to a reasonable

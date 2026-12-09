@@ -7,7 +7,6 @@
 
 #include <optional>
 
-struct ConfigData;
 class SocketAddress;
 
 static constexpr unsigned PERMISSION_NONE = 0;
@@ -43,4 +42,4 @@ GetPermissionsFromAddress(SocketAddress address) noexcept;
 #endif
 
 void
-initPermissions(const ConfigData &config);
+initPermissions();

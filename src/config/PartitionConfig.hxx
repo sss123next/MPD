@@ -10,7 +10,7 @@ struct PartitionConfig {
 	QueueConfig queue;
 	PlayerConfig player;
 
-	PartitionConfig() = default;
+	PartitionConfig();
 
-	explicit PartitionConfig(const ConfigData &config);
+	PartitionConfig(const PartitionConfig &) = default;
 };

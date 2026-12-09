@@ -59,7 +59,7 @@ private:
  * Perform some global initialization, e.g. load configuration values.
  */
 void
-spl_global_init(const ConfigData &config);
+spl_global_init();
 
 /**
  * Determines whether the specified string is a valid name for a

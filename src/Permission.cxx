@@ -3,9 +3,7 @@
 
 #include "config.h"
 #include "Permission.hxx"
-#include "config/Param.hxx"
-#include "config/Data.hxx"
-#include "config/Option.hxx"
+#include "config/Registry.hxx"
 #include "lib/fmt/RuntimeError.hxx"
 #include "util/IterableSplitString.hxx"
 #include "util/StringSplit.hxx"
@@ -90,61 +88,59 @@ parsePermissions(std::string_view string)
 }
 
 void
-initPermissions(const ConfigData &config)
+initPermissions()
 {
 	permission_default = PERMISSION_READ | PERMISSION_ADD |
 		PERMISSION_PLAYER | PERMISSION_OUTPUT |
 	    PERMISSION_CONTROL | PERMISSION_ADMIN;
 
-	for (const auto &param : config.GetParamList(ConfigOption::PASSWORD)) {
+	for (const auto &value : ConfigRegistry::Instance().GetStringList("password")) {
 		permission_default = 0;
 
-		param.With([](const std::string_view value){
-			const auto [password, permissions] =
-				Split(value, PERMISSION_PASSWORD_CHAR);
-			if (permissions.data() == nullptr)
-				throw FmtRuntimeError("{:?} not found in password string",
-						      PERMISSION_PASSWORD_CHAR);
+		const auto [password, permissions] =
+			Split(std::string_view{value}, PERMISSION_PASSWORD_CHAR);
+		if (permissions.data() == nullptr)
+			throw FmtRuntimeError("{:?} not found in password string",
+					      PERMISSION_PASSWORD_CHAR);
 
-			permission_passwords.emplace(password,
-						     parsePermissions(permissions));
-		});
+		permission_passwords.emplace(password,
+					     parsePermissions(permissions));
 	}
 
-	config.With(ConfigOption::DEFAULT_PERMS, [](const char *value){
+	{
+		const char *value = ConfigRegistry::Instance().GetString("default_permissions");
 		if (value != nullptr)
 			permission_default = parsePermissions(value);
-	});
+	}
 
 #ifdef HAVE_UN
-	local_permissions = config.With(ConfigOption::LOCAL_PERMISSIONS, [](const char *value){
-		return value != nullptr
+	{
+		const char *value = ConfigRegistry::Instance().GetString("local_permissions");
+		local_permissions = value != nullptr
 			? parsePermissions(value)
 			: permission_default;
-	});
+	}
 #endif
 
 #ifdef HAVE_TCP
-	for (const auto &param : config.GetParamList(ConfigOption::HOST_PERMISSIONS)) {
+	for (const auto &value : ConfigRegistry::Instance().GetStringList("host_permissions")) {
 		permission_default = 0;
 
-		param.With([](std::string_view value){
-			auto [host_sv, permissions_s] = Split(value, ' ');
-			unsigned permissions = parsePermissions(permissions_s);
+		auto [host_sv, permissions_s] = Split(std::string_view{value}, ' ');
+		unsigned permissions = parsePermissions(permissions_s);
 
-			const std::string host_s{host_sv};
+		const std::string host_s{host_sv};
 
-			MaskedInetAddress masked_address;
-			if (masked_address.Parse(host_s.c_str())) {
-				host_permissions.emplace_front(masked_address, permissions);
-			} else {
-				for (const auto &i : Resolve(host_s.c_str(), 0,
-							     AI_PASSIVE, SOCK_STREAM)) {
-					if (masked_address.CopyFrom(i))
-						host_permissions.emplace_front(masked_address, permissions);
-				}
+		MaskedInetAddress masked_address;
+		if (masked_address.Parse(host_s.c_str())) {
+			host_permissions.emplace_front(masked_address, permissions);
+		} else {
+			for (const auto &i : Resolve(host_s.c_str(), 0,
+						     AI_PASSIVE, SOCK_STREAM)) {
+				if (masked_address.CopyFrom(i))
+					host_permissions.emplace_front(masked_address, permissions);
 			}
-		});
+		}
 	}
 #endif
 }
