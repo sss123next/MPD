@@ -99,7 +99,7 @@ mikmod_decoder_init(BlockView block)
 	mikmod_sample_rate = block.GetPositive("sample_rate", 44100U);
 	if (!audio_valid_sample_rate(mikmod_sample_rate))
 		throw FmtRuntimeError("Invalid sample rate in line {}: {}",
-				      block.line, mikmod_sample_rate);
+				      block.GetLineNumber(), mikmod_sample_rate);
 
 	md_device = 0;
 	md_reverb = 0;

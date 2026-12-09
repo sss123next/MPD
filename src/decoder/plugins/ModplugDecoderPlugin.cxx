@@ -43,7 +43,7 @@ modplug_decoder_init(BlockView block)
 		modplug_resampling_mode = MODPLUG_RESAMPLE_FIR;
 	} else {
 		throw FmtRuntimeError("Invalid resampling mode in line {}: {}",
-				      block.line, modplug_resampling_mode_value);
+				      block.GetLineNumber(), modplug_resampling_mode_value);
 	}
 
 	modplug_loop_count = block.GetInt("loop_count", 0);
