@@ -7,6 +7,7 @@
 #include "lib/fmt/RuntimeError.hxx"
 #include "../OutputAPI.hxx"
 #include "config/Registry.hxx"
+#include "config/Templates.hxx"
 #include "../Error.hxx"
 #include "mixer/plugins/TinyAlsaMixerPlugin.hxx"
 #include "pcm/Export.hxx"
@@ -554,9 +555,57 @@ TinyAlsaOutput::Cancel() noexcept
 	written = false;
 }
 
+/* --- param descriptors for this plugin --- */
+  inline constexpr ConfigBlockParam audio_output_params_tinyalsa[] = {
+    	{ "name", ConfigType::STRING,
+    	  "Name of this audio output",
+    	  nullptr },
+    	{ "card", ConfigType::UNSIGNED,
+    	  "ALSA card number",
+    	  "0" },
+    	{ "device", ConfigType::UNSIGNED,
+    	  "ALSA device number",
+    	  "0" },
+    	{ "buffer_time", ConfigType::POSITIVE,
+    	  "Buffer time in microseconds",
+    	  "500000" },
+    	{ "period_time", ConfigType::UNSIGNED,
+    	  "Period time in microseconds",
+    	  "0" },
+    	{ "format", ConfigType::STRING,
+    	  "Audio format (sample_rate:bits:channels)",
+    	  "" },
+    	{ "filters", ConfigType::STRING,
+    	  "Filter chain for this output",
+    	  "" },
+    	{ "mixer_type", ConfigType::STRING,
+    	  "Mixer type: hardware, software, none",
+    	  "" },
+    	{ "mixer_enabled", ConfigType::BOOL,
+    	  "Enable mixer (deprecated)",
+    	  "yes" },
+    	{ "replay_gain_handler", ConfigType::STRING,
+    	  "ReplayGain handler: software, mixer, none",
+    	  "software" },
+    	{ "enabled", ConfigType::BOOL,
+    	  "Enable this output",
+    	  "yes" },
+    	{ "tags", ConfigType::BOOL,
+    	  "Send tags to this output",
+    	  "yes" },
+    	{ "always_on", ConfigType::BOOL,
+    	  "Keep device open even when idle",
+    	  "no" },
+    	{ "always_off", ConfigType::BOOL,
+    	  "Do not auto-open device",
+    	  "no" },
+    	{ nullptr, ConfigType::STRING, nullptr, nullptr },
+    };
+
 constexpr struct AudioOutputPlugin tinyalsa_output_plugin = {
 	"tinyalsa",
 	tinyalsa_test_default_device,
 	&TinyAlsaOutput::Create,
 	&tinyalsa_mixer_plugin,
+	audio_output_params_tinyalsa,
 };

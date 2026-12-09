@@ -6,6 +6,7 @@
 #include "Client.hxx"
 #include "output/OutputAPI.hxx"
 #include "config/Registry.hxx"
+#include "config/Templates.hxx"
 #include "output/Features.h"
 #include "encoder/EncoderInterface.hxx"
 #include "encoder/EncoderPlugin.hxx"
@@ -361,9 +362,57 @@ SnapcastOutput::Cancel() noexcept
 		client.Cancel();
 }
 
+/* --- param descriptors for this plugin --- */
+  inline constexpr ConfigBlockParam audio_output_params_snapcast[] = {
+    	{ "name", ConfigType::STRING,
+    	  "Name of this audio output",
+    	  nullptr },
+    	{ "encoder", ConfigType::STRING,
+    	  "Encoder plugin for Snapcast stream",
+    	  "wave" },
+    	{ "port", ConfigType::POSITIVE,
+    	  "TCP port to listen on",
+    	  "1704" },
+    	{ "bind_to_address", ConfigType::STRING,
+    	  "IP address to bind to",
+    	  "" },
+    	{ "zeroconf", ConfigType::BOOL,
+    	  "Publish via Zeroconf/Avahi",
+    	  "yes" },
+    	{ "format", ConfigType::STRING,
+    	  "Audio format (sample_rate:bits:channels)",
+    	  "" },
+    	{ "filters", ConfigType::STRING,
+    	  "Filter chain for this output",
+    	  "" },
+    	{ "mixer_type", ConfigType::STRING,
+    	  "Mixer type: hardware, software, none",
+    	  "" },
+    	{ "mixer_enabled", ConfigType::BOOL,
+    	  "Enable mixer (deprecated)",
+    	  "yes" },
+    	{ "replay_gain_handler", ConfigType::STRING,
+    	  "ReplayGain handler: software, mixer, none",
+    	  "software" },
+    	{ "enabled", ConfigType::BOOL,
+    	  "Enable this output",
+    	  "yes" },
+    	{ "tags", ConfigType::BOOL,
+    	  "Send tags to this output",
+    	  "yes" },
+    	{ "always_on", ConfigType::BOOL,
+    	  "Keep device open even when idle",
+    	  "no" },
+    	{ "always_off", ConfigType::BOOL,
+    	  "Do not auto-open device",
+    	  "no" },
+    	{ nullptr, ConfigType::STRING, nullptr, nullptr },
+    };
+
 const struct AudioOutputPlugin snapcast_output_plugin = {
 	"snapcast",
 	nullptr,
 	&SnapcastOutput::Create,
 	nullptr,
+	audio_output_params_snapcast,
 };

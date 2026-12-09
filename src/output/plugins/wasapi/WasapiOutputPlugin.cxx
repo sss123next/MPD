@@ -11,6 +11,7 @@
 #include "PropertyStore.hxx"
 #include "output/OutputAPI.hxx"
 #include "config/Registry.hxx"
+#include "config/Templates.hxx"
 #include "lib/icu/Win32.hxx"
 #include "lib/fmt/AudioFormatFormatter.hxx"
 #include "lib/fmt/RuntimeError.hxx"
@@ -1279,9 +1280,49 @@ wasapi_output_test_default_device()
 	return true;
 }
 
+/* --- param descriptors for this plugin --- */
+  inline constexpr ConfigBlockParam audio_output_params_wasapi[] = {
+    	{ "name", ConfigType::STRING,
+    	  "Name of this audio output",
+    	  nullptr },
+    	{ "device", ConfigType::STRING,
+    	  "WASAPI audio device ID",
+    	  "" },
+    	{ "format", ConfigType::STRING,
+    	  "Audio format (sample_rate:bits:channels)",
+    	  "" },
+    	{ "filters", ConfigType::STRING,
+    	  "Filter chain for this output",
+    	  "" },
+    	{ "mixer_type", ConfigType::STRING,
+    	  "Mixer type: hardware, software, none",
+    	  "" },
+    	{ "mixer_enabled", ConfigType::BOOL,
+    	  "Enable mixer (deprecated)",
+    	  "yes" },
+    	{ "replay_gain_handler", ConfigType::STRING,
+    	  "ReplayGain handler: software, mixer, none",
+    	  "software" },
+    	{ "enabled", ConfigType::BOOL,
+    	  "Enable this output",
+    	  "yes" },
+    	{ "tags", ConfigType::BOOL,
+    	  "Send tags to this output",
+    	  "yes" },
+    	{ "always_on", ConfigType::BOOL,
+    	  "Keep device open even when idle",
+    	  "no" },
+    	{ "always_off", ConfigType::BOOL,
+    	  "Do not auto-open device",
+    	  "no" },
+    	{ nullptr, ConfigType::STRING, nullptr, nullptr },
+    };
+
 const struct AudioOutputPlugin wasapi_output_plugin = {
 	"wasapi",
 	wasapi_output_test_default_device,
 	WasapiOutput::Create,
 	&wasapi_mixer_plugin,
+	audio_output_params_wasapi,
+};
 };

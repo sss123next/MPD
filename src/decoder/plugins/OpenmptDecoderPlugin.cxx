@@ -40,6 +40,9 @@
     	{ "emulate_amiga_type", ConfigType::STRING,
     	  "Amiga emulation type: auto, a500, a1200",
     	  "auto" },
+    	{ "override_mptm_interp_filter", ConfigType::BOOL,
+    	  "Override interpolation filter for MPTM modules",
+    	  "no" },
     	{ nullptr, ConfigType::STRING, nullptr, nullptr },
     };
     
