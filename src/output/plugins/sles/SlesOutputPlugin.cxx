@@ -8,6 +8,7 @@
 #include "AndroidSimpleBufferQueue.hxx"
 #include "../../OutputAPI.hxx"
 #include "config/Registry.hxx"
+#include "config/Templates.hxx"
 #include "thread/Mutex.hxx"
 #include "thread/Cond.hxx"
 #include "util/Domain.hxx"
@@ -28,6 +29,45 @@
 #include <cassert>
 #include <iterator>
 #include <stdexcept>
+
+/* --- param descriptors for this plugin --- */
+  inline constexpr ConfigBlockParam audio_output_params_sles[] = {
+    	{ "name", ConfigType::STRING,
+    	  "Name of this audio output",
+    	  nullptr },
+    	{ "audio_focus", ConfigType::BOOL,
+    	  "Enable Android audio focus handling",
+    	  "yes" },
+    	{ "format", ConfigType::STRING,
+    	  "Audio format (sample_rate:bits:channels)",
+    	  "" },
+    	{ "filters", ConfigType::STRING,
+    	  "Filter chain for this output",
+    	  "" },
+    	{ "mixer_type", ConfigType::STRING,
+    	  "Mixer type: hardware, software, none",
+    	  "" },
+    	{ "mixer_enabled", ConfigType::BOOL,
+    	  "Enable mixer (deprecated)",
+    	  "yes" },
+    	{ "replay_gain_handler", ConfigType::STRING,
+    	  "ReplayGain handler: software, mixer, none",
+    	  "software" },
+    	{ "enabled", ConfigType::BOOL,
+    	  "Enable this output",
+    	  "yes" },
+    	{ "tags", ConfigType::BOOL,
+    	  "Send tags to this output",
+    	  "yes" },
+    	{ "always_on", ConfigType::BOOL,
+    	  "Keep device open even when idle",
+    	  "no" },
+    	{ "always_off", ConfigType::BOOL,
+    	  "Do not auto-open device",
+    	  "no" },
+    	{ nullptr, ConfigType::STRING, nullptr, nullptr },
+    };
+
 
 class SlesOutput final : AudioOutput  {
 	static constexpr unsigned N_BUFFERS = 3;
@@ -505,4 +545,5 @@ const struct AudioOutputPlugin sles_output_plugin = {
 	sles_test_default_device,
 	SlesOutput::Create,
 	&android_mixer_plugin,
+	audio_output_params_sles,
 };
