@@ -104,7 +104,7 @@ set(MPD_SOURCES
 
 # Platform-specific sources
 if(WIN32)
-  list(APPEND MPD_SOURCES win32/Win32Main.cxx win32/Daemon.cxx)
+  list(APPEND MPD_SOURCES win32/Win32Main.cxx)
 endif()
 
 # IS_ANDROID, а не ANDROID: переменной ANDROID в CMake нет (CMake задаёт

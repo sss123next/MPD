@@ -40,7 +40,6 @@
 - **8 个严重**缺陷（未定义行为、内存泄漏）：MadDecoder、ShineEncoder、IcyMetaDataParser、Queue、Tag 中的原始 `new[]`/`delete[]`；FfmpegIo 中的泄漏。
 - **12 个性能**问题：`std::deque` 队列、注册表中的 `unordered_set`、无锁计数器。
 - **11 个代码质量**问题：C 风格类型转换、103 个文件中的 `#include <string.h>`、`sscanf`/`sprintf`/`strcpy`、工厂中的裸 `new`。
-- **4 个集成**错误：`SimpleDatabase::assert(false)`、3 个不匹配的 guard 宏（mikmod/bzip2/tremor）、数据库计时器竞态。
 
 详情 — [docs/audit.zh.md](docs/audit.zh.md)。
 

@@ -54,8 +54,6 @@
   в реестрах, lock-free счётчики.
 - **11 проблем качества**: C-casts, `#include <string.h>` в 103 файлах,
   `sscanf`/`sprintf`/`strcpy`, голые `new` на фабриках.
-- **4 бага** интеграции: `SimpleDatabase::assert(false)`,
-  3 рассогласованных guard-макроса (mikmod/bzip2/tremor), гонка таймера БД.
 
 Подробнее — [docs/audit.md](docs/audit.md).
 

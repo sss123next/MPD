@@ -77,8 +77,10 @@ constexpr auto USER_CONFIG_FILE_LOCATION_XDG = Path::FromFS(PATH_LITERAL("mpd/mp
 
 enum Option {
 	OPTION_NO_CONFIG,
+#ifndef _WIN32
 	OPTION_DAEMON,
 	OPTION_NO_DAEMON,
+#endif
 #ifdef __linux__
 	OPTION_SYSTEMD,
 #endif
@@ -93,8 +95,10 @@ enum Option {
 
 static constexpr OptionDef option_defs[] = {
 	{"no-config", "don't read from config"},
+#ifndef _WIN32
 	{"daemon", "fork to background and detach from console"},
 	{"no-daemon", nullptr}, // hidden, compatibility with old versions
+#endif
 #ifdef __linux__
 	{"systemd", nullptr}, // hidden, compatibility with old versions
 #endif
@@ -349,6 +353,7 @@ ParseCommandLine(int argc, char **argv, CommandLineOptions &options,
 			use_config_file = false;
 			break;
 
+#ifndef _WIN32
 		case OPTION_DAEMON:
 			options.daemon = true;
 			break;
@@ -358,6 +363,7 @@ ParseCommandLine(int argc, char **argv, CommandLineOptions &options,
 		case OPTION_SYSTEMD:
 #endif
 			break;
+#endif
 
 		case OPTION_STDOUT:
 		case OPTION_STDERR:

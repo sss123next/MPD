@@ -50,7 +50,9 @@
 #include "output/Registry.hxx"
 #include "util/ScopeExit.hxx"
 
+#ifndef _WIN32
 #include "unix/Daemon.hxx"
+#endif
 
 #ifdef __linux__
 #include "io/linux/ProcStatus.hxx"
@@ -325,8 +327,10 @@ MainConfigured(const CommandLineOptions &options,
 	CheckUserGroup();
 #endif
 
+#ifndef _WIN32
 	auto pid_file = ConfigRegistry::Instance().GetPath("pid_file");
 	DaemonInit(std::move(pid_file));
+#endif
 
 	TagLoadConfig(raw_config);
 
@@ -367,8 +371,10 @@ MainConfigured(const CommandLineOptions &options,
 	ConfigureFS(raw_config);
 	AtScopeExit() { DeinitFS(); };
 
+#ifndef _WIN32
 	DaemonBegin(options.daemon);
 	AtScopeExit() { DaemonFinish(); };
+#endif
 
 	glue_mapper_init(instance);
 
@@ -422,7 +428,9 @@ MainConfigured(const CommandLineOptions &options,
 
 	const ScopePlaylistPluginsInit playlist_plugins_init(raw_config);
 
+#ifndef _WIN32
 	DaemonCommit();
+#endif
 
 #ifdef ENABLE_DBUS
 	instance.inhibit_idle = ConfigRegistry::Instance().GetBool("inhibit_idle", false);

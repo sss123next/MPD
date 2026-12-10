@@ -7,7 +7,9 @@
 struct ConfigData;
 
 struct CommandLineOptions {
+#ifndef _WIN32
 	bool daemon = false;
+#endif
 	bool log_stderr = false;
 	bool verbose = false;
 };
