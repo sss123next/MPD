@@ -100,6 +100,7 @@ enum class ConfigBlockOption {
 	DATABASE,
 	NEIGHBORS,
 	PARTITION,
+	QUEUE,
 	MAX
 };
 

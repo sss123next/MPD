@@ -9,9 +9,31 @@
 PartitionConfig::PartitionConfig()
 	:player()
 {
-	queue.max_length =
-		ConfigRegistry::Instance().GetPositive("max_playlist_length",
-						       QueueConfig::DEFAULT_MAX_LENGTH);
+	const auto queue_block = ConfigRegistry::Instance().GetBlock("queue");
+
+	if (queue_block.IsDefined()) {
+		/* read from queue { } block */
+		queue.max_length =
+			queue_block.GetPositive("max_playlist_length",
+						QueueConfig::DEFAULT_MAX_LENGTH);
+		queue.lazy_queue =
+			queue_block.GetBool("lazy_queue", false);
+		queue.max_loaded_tail =
+			queue_block.GetUnsigned("max_loaded_tail", 0);
+		queue.max_loaded_lookahead =
+			queue_block.GetUnsigned("max_loaded_lookahead", 0);
+	} else {
+		/* fallback to flat global options */
+		queue.max_length =
+			ConfigRegistry::Instance().GetPositive("max_playlist_length",
+							       QueueConfig::DEFAULT_MAX_LENGTH);
+		queue.lazy_queue =
+			ConfigRegistry::Instance().GetBool("lazy_queue", false);
+		queue.max_loaded_tail =
+			ConfigRegistry::Instance().GetUnsigned("max_loaded_tail", 0);
+		queue.max_loaded_lookahead =
+			ConfigRegistry::Instance().GetUnsigned("max_loaded_lookahead", 0);
+	}
 
 	if (queue.max_length > QueueConfig::MAX_MAX_LENGTH)
 		/* silently clip max_playlist_length to a resonable
@@ -19,13 +41,6 @@ PartitionConfig::PartitionConfig()
 		   worse, an integer overflow because the allocation
 		   size is larger than SIZE_MAX) */
 		queue.max_length = QueueConfig::MAX_MAX_LENGTH;
-
-	queue.lazy_queue =
-		ConfigRegistry::Instance().GetBool("lazy_queue", false);
-	queue.max_loaded_tail =
-		ConfigRegistry::Instance().GetUnsigned("max_loaded_tail", 0);
-	queue.max_loaded_lookahead =
-		ConfigRegistry::Instance().GetUnsigned("max_loaded_lookahead", 0);
 
 	/* When lazy_queue is enabled and neither limit was
 	   explicitly configured, default to a reasonable

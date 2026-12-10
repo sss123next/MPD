@@ -162,6 +162,9 @@ const ConfigTemplate config_block_templates[] = {
 	{ "partition", ConfigType::BLOCK,
 	  "Partition configuration",
 	  true },
+	{ "queue", ConfigType::BLOCK,
+	  "Queue configuration (max_playlist_length, lazy_queue, max_loaded_tail, max_loaded_lookahead)",
+	  false },
 };
 
 static constexpr unsigned n_config_block_templates =

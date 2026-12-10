@@ -739,6 +739,27 @@ struct ConfigRegistryInit {
 		}
 
 		{
+			static constexpr ConfigBlockParam queue_params[] = {
+				{ "max_playlist_length", ConfigType::POSITIVE,
+				  "Maximum playlist length (number of songs)",
+				  nullptr },
+				{ "lazy_queue", ConfigType::BOOL,
+				  "Enable lazy queue loading from database",
+				  nullptr },
+				{ "max_loaded_tail", ConfigType::UNSIGNED,
+				  "Maximum tail songs (before current) to keep loaded with lazy_queue",
+				  nullptr },
+				{ "max_loaded_lookahead", ConfigType::UNSIGNED,
+				  "Maximum lookahead songs (after current) to keep loaded with lazy_queue",
+				  nullptr },
+				{ nullptr, ConfigType::STRING,
+				  nullptr, nullptr },
+			};
+			r.RegisterBlockParam("queue", "",
+					     queue_params);
+		}
+
+		{
 			static constexpr ConfigBlockParam resampler_params[] = {
 				{ "plugin", ConfigType::STRING,
 				  "Resampler plugin: internal, soxr, libsamplerate",
