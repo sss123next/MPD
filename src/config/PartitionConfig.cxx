@@ -22,18 +22,21 @@ PartitionConfig::PartitionConfig()
 
 	queue.lazy_queue =
 		ConfigRegistry::Instance().GetBool("lazy_queue", false);
-	queue.max_loaded_songs =
-		ConfigRegistry::Instance().GetUnsigned("max_loaded_songs", 0);
+	queue.max_loaded_tail =
+		ConfigRegistry::Instance().GetUnsigned("max_loaded_tail", 0);
+	queue.max_loaded_lookahead =
+		ConfigRegistry::Instance().GetUnsigned("max_loaded_lookahead", 0);
 
-	/* When lazy_queue is enabled and max_loaded_songs was
-	   not explicitly configured, default to a reasonable
-	   limit instead of "unlimited" (0).  A queue with
-	   65000 songs each holding ~550 bytes of metadata adds
-	   35+ MB — evicting excess after a bulk request keeps
-	   RSS under control. */
-	if (queue.lazy_queue && queue.max_loaded_songs == 0) {
+	/* When lazy_queue is enabled and neither limit was
+	   explicitly configured, default to a reasonable
+	   lookahead instead of "unlimited" (0), so that
+	   bulk playlist requests don't blow RSS.  Tail
+	   defaults to unlimited (keep played songs loaded
+	   for instant back-skip). */
+	if (queue.lazy_queue && queue.max_loaded_tail == 0 &&
+	    queue.max_loaded_lookahead == 0) {
 		static constexpr unsigned MIN_LOADED = 1024;
-		queue.max_loaded_songs = std::max(MIN_LOADED,
-						   queue.max_length / 16);
+		queue.max_loaded_lookahead = std::max(MIN_LOADED,
+						      queue.max_length / 16);
 	}
 }

@@ -146,7 +146,8 @@ Partition::SetupLazyQueue() noexcept
 		return;
 
 	playlist.queue.SetLazyLoader(*db, *storage,
-				   config.queue.max_loaded_songs);
+				   config.queue.max_loaded_tail,
+				   config.queue.max_loaded_lookahead);
 	playlist.queue.SetUriPool(uri_pool);
 
 	/* songs loaded from state file before SetupLazyQueue()

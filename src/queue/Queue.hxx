@@ -149,14 +149,33 @@ struct Queue {
 
 	/**
 	 * When lazy loading is active, maximum number of songs
-	 * that may hold a loaded DetachedSong at any time.
+	 * *before* the current playing position (the tail) that
+	 * may hold a loaded DetachedSong at any time.
 	 * 0 means unlimited.
+	 *
+	 * Current and queued songs are always protected from
+	 * eviction regardless of these limits.
 	 *
 	 * This is a soft limit enforced by EvictExcess(),
 	 * not during LoadLazy(), to avoid slowing down
 	 * bulk playlist queries.
 	 */
-	unsigned max_loaded = 0;
+	unsigned max_loaded_tail = 0;
+
+	/**
+	 * When lazy loading is active, maximum number of songs
+	 * *after* the current playing position (the lookahead)
+	 * that may hold a loaded DetachedSong at any time.
+	 * 0 means unlimited.
+	 *
+	 * Current and queued songs are always protected from
+	 * eviction regardless of these limits.
+	 *
+	 * This is a soft limit enforced by EvictExcess(),
+	 * not during LoadLazy(), to avoid slowing down
+	 * bulk playlist queries.
+	 */
+	unsigned max_loaded_lookahead = 0;
 
 	/**
 	 * Arena for allocating DetachedSong objects in mmap'd blocks.
@@ -204,15 +223,20 @@ struct Queue {
 	 * fully loaded into memory; the queue stores only URIs
 	 * and loads DetachedSong on demand via Get().
 	 *
-	 * @param _max_loaded maximum number of songs to keep
-	 * loaded at once; 0 = unlimited.  This is a soft limit
-	 * enforced by EvictExcess(), not during Get(), to avoid
-	 * slowing down bulk playlist queries.
+	 * @param _max_loaded_tail maximum number of tail (before
+	 * current) songs to keep loaded; 0 = unlimited.
+	 * @param _max_loaded_lookahead maximum number of
+	 * lookahead (after current) songs to keep loaded;
+	 * 0 = unlimited.  These are soft limits enforced by
+	 * EvictExcess(), not during Get(), to avoid slowing
+	 * down bulk playlist queries.
 	 */
 	void SetLazyLoader(const Database &db, Storage &storage,
-			   unsigned _max_loaded = 0) noexcept {
+			   unsigned _max_loaded_tail = 0,
+			   unsigned _max_loaded_lookahead = 0) noexcept {
 		lazy = true;
-		max_loaded = _max_loaded;
+		max_loaded_tail = _max_loaded_tail;
+		max_loaded_lookahead = _max_loaded_lookahead;
 		lazy_db = &db;
 		lazy_storage = &storage;
 	}
@@ -489,10 +513,19 @@ struct Queue {
 	void Clear() noexcept;
 
 	/**
-	 * Evict loaded songs in excess of #max_loaded.
-	 * Keeps the most recent ones (walking from the front,
-	 * evicting loaded songs until the count is at or below
-	 * the limit).  Does nothing if max_loaded is 0.
+	 * Evict loaded songs in excess of #max_loaded_tail and
+	 * #max_loaded_lookahead.
+	 *
+	 * Tail zone: positions 0 up to (but not including) the
+	 * current playing position.  Songs in excess of
+	 * #max_loaded_tail are evicted from the front, keeping
+	 * the most recent tail songs loaded.
+	 *
+	 * Lookahead zone: positions after the current playing
+	 * position.  Songs in excess of #max_loaded_lookahead
+	 * are evicted from the far end (deepest lookahead first).
+	 *
+	 * Does nothing if both limits are 0 (unlimited).
 	 *
 	 * Positions listed in @a protect will not be evicted
 	 * even if they are loaded (e.g. the currently playing

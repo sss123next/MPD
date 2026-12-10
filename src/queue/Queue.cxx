@@ -74,56 +74,87 @@ Queue::LoadLazy(unsigned position) const noexcept
 #endif
 
 /* EvictExcess() is deliberately outside #ifdef ENABLE_DATABASE above: it
- * reads max_loaded and DetachedSong::Destroy() only, no database or storage,
- * while its declaration (src/queue/Queue.hxx) and both call sites
- * (src/Partition.cxx) are unconditional.  Without a lazy loader max_loaded
- * stays 0 and the function returns on its first line.
+ * reads max_loaded_tail/max_loaded_lookahead and DetachedSong::Destroy()
+ * only, no database or storage, while its declaration (src/queue/Queue.hxx)
+ * and both call sites (src/Partition.cxx) are unconditional.  Without a
+ * lazy loader both limits stay 0 and the function returns on its first line.
  */
 void
 Queue::EvictExcess(std::span<const unsigned> protect) noexcept
 {
-	if (max_loaded == 0)
+	if (max_loaded_tail == 0 && max_loaded_lookahead == 0)
 		return;
 
-	/* Count the loaded songs with a complete scan.  Stopping as
-	   soon as the limit is exceeded would leave #count at
-	   max_loaded+1, and the eviction loop below stops when #count
-	   reaches the limit, so it would evict a single song per
-	   call. */
-	unsigned count = 0;
-	for (unsigned i = 0; i < length; ++i)
-		if (items[i].song != nullptr)
-			++count;
+	/* The first protected position (if any) marks the boundary
+	   between the tail zone (already played) and the lookahead
+	   zone (upcoming).  If there is no current position (protect
+	   is empty), the whole queue is lookahead. */
+	const unsigned boundary = protect.empty()
+		? length
+		: protect.front();
 
-	if (count <= max_loaded)
-		/* we're at or under the limit — nothing to do */
-		return;
+	/* ---- tail zone: positions before current, evict from front ---- */
+	if (max_loaded_tail > 0 && boundary > 0) {
+		unsigned tail_loaded = 0;
+		for (unsigned i = 0; i < boundary; ++i)
+			if (items[i].song != nullptr)
+				++tail_loaded;
 
-	/* evict excess loaded songs; we walk from the end
-	   so freed DetachedSong blocks sit at the TOP of the
-	   heap, allowing malloc_trim(0) to return memory to
-	   the OS.  Positions listed in @a protect are
-	   skipped. */
-	for (unsigned i = length; i > 0 && count > max_loaded; ) {
-		--i;
+		if (tail_loaded > max_loaded_tail) [[unlikely]] {
+			unsigned excess = tail_loaded - max_loaded_tail;
+			for (unsigned i = 0; i < boundary && excess > 0; ++i) {
+				if (items[i].song == nullptr)
+					continue;
 
-		if (items[i].song == nullptr)
-			continue;
+				/* skip protected positions */
+				bool is_protected = false;
+				for (auto p : protect) {
+					if (p == i) {
+						is_protected = true;
+						break;
+					}
+				}
+				if (is_protected)
+					continue;
 
-		/* check if this position is protected */
-		bool is_protected = false;
-		for (auto p : protect) {
-			if (p == i) {
-				is_protected = true;
-				break;
+				DetachedSong::Destroy(items[i].song);
+				items[i].song = nullptr;
+				--excess;
 			}
 		}
-		if (is_protected)
-			continue;
+	}
 
-		DetachedSong::Destroy(items[i].song);
-		items[i].song = nullptr;
-		--count;
+	/* ---- lookahead zone: positions from current onward,
+	   evict from far end (deepest lookahead first) ---- */
+	if (max_loaded_lookahead > 0 && boundary < length) {
+		unsigned lookahead_loaded = 0;
+		for (unsigned i = boundary; i < length; ++i)
+			if (items[i].song != nullptr)
+				++lookahead_loaded;
+
+		if (lookahead_loaded > max_loaded_lookahead) [[unlikely]] {
+			unsigned excess = lookahead_loaded - max_loaded_lookahead;
+			/* walk backwards so freed blocks sit at top of heap */
+			for (unsigned i = length; i > boundary && excess > 0; ) {
+				--i;
+				if (items[i].song == nullptr)
+					continue;
+
+				bool is_protected = false;
+				for (auto p : protect) {
+					if (p == i) {
+						is_protected = true;
+						break;
+					}
+				}
+				if (is_protected)
+					continue;
+
+				DetachedSong::Destroy(items[i].song);
+				items[i].song = nullptr;
+				--excess;
+			}
+		}
 	}
 }
 

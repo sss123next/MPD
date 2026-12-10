@@ -18,9 +18,24 @@ struct QueueConfig {
 	bool lazy_queue = false;
 
 	/**
-	 * Maximum number of songs loaded in memory at once when
-	 * lazy_queue is enabled.  0 means unlimited (load all
-	 * accessed songs permanently).
+	 * When lazy_queue is enabled, maximum number of songs
+	 * *before* the current playing position (the "tail",
+	 * already played) to keep fully loaded.  0 means
+	 * unlimited (keep all tail songs loaded).
+	 *
+	 * The current and queued songs are always protected
+	 * from eviction regardless of these limits.
 	 */
-	unsigned max_loaded_songs = 0;
+	unsigned max_loaded_tail = 0;
+
+	/**
+	 * When lazy_queue is enabled, maximum number of songs
+	 * *after* the current playing position (the "lookahead",
+	 * upcoming) to keep fully loaded.  0 means unlimited
+	 * (keep all lookahead songs loaded).
+	 *
+	 * The current and queued songs are always protected
+	 * from eviction regardless of these limits.
+	 */
+	unsigned max_loaded_lookahead = 0;
 };
