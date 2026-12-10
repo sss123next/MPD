@@ -1334,4 +1334,3 @@ const struct AudioOutputPlugin wasapi_output_plugin = {
 	&wasapi_mixer_plugin,
 	audio_output_params_wasapi,
 };
-};
