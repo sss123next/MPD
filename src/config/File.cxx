@@ -169,8 +169,9 @@ ReadConfigBlock(ConfigData &config_data, BufferedReader &reader,
 
 	if (option.deprecated)
 		FmtWarning(config_file_domain,
-			   "config parameter {:?} on line {} is deprecated",
-			   name, reader.GetLineNumber());
+			   "config parameter {:?} on line {} is deprecated. {}",
+			   name, reader.GetLineNumber(),
+			   option.description);
 
 	if (!option.repeatable)
 		if (const auto *block = config_data.GetBlock(o))
@@ -201,8 +202,9 @@ ReadConfigParam(ConfigData &config_data, BufferedReader &reader,
 
 	if (option.deprecated)
 		FmtWarning(config_file_domain,
-			   "config parameter {:?} on line {} is deprecated",
-			   name, reader.GetLineNumber());
+			   "config parameter {:?} on line {} is deprecated. {}",
+			   name, reader.GetLineNumber(),
+			   option.description);
 
 	auto value = ExpectValueAndEnd(tokenizer, option.repeatable);
 
