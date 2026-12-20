@@ -218,6 +218,7 @@
               "-DENABLE_SAMPLERATE=ON"
               # Music libraries (optional, enabled for basic functionality)
               "-DENABLE_CURL=ON"
+              "-DENABLE_NFS=ON"
               "-DENABLE_EXPAT=ON"
               "-DENABLE_SQLITE=ON"
               "-DENABLE_ZLIB=ON"
