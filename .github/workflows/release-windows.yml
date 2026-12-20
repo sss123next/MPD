@@ -95,7 +95,6 @@ jobs:
             mingw-w64-${{ matrix.toolchain }}-libmikmod
             mingw-w64-${{ matrix.toolchain }}-libmodplug
             mingw-w64-${{ matrix.toolchain }}-libsidplayfp
-            mingw-w64-${{ matrix.toolchain }}-libiso9660
 
       - name: Configure
         run: |
@@ -148,8 +147,7 @@ jobs:
             -DENABLE_ZLIB=ON \
             -DENABLE_LIBSAMPLERATE=ON \
             -DENABLE_SOXR=ON \
-            -DENABLE_BZIP2=ON \
-            -DENABLE_ISO9660=ON
+            -DENABLE_BZIP2=ON
 
       - name: Build
         run: ninja -C build
