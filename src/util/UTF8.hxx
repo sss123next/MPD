@@ -3,7 +3,10 @@
 
 #pragma once
 
+#include "AllocatedArray.hxx"
+
 #include <cstddef>
+#include <stdio.h>
 #include <string_view>
 
 /**
@@ -16,6 +19,27 @@ ValidateUTF8(const char *p) noexcept;
 [[gnu::pure]]
 bool
 ValidateUTF8(std::string_view s) noexcept;
+
+/**
+ * Replace each byte which does not fit a valid UTF-8 sequence with a
+ * question mark, keeping the length.  Needed before handing a string to
+ * libfmt whose Windows console writer converts via UTF-16 and throws on
+ * invalid input (every other platform just writes the bytes).
+ *
+ * @return the repaired copy, or nullptr if nothing needs repairing
+ */
+[[gnu::pure]]
+AllocatedArray<char>
+RepairInvalidUTF8(std::string_view s) noexcept;
+
+/**
+ * Write a line to @f, repairing invalid UTF-8 on the way: libfmt throws
+ * when it must convert such a string for the Windows console.  This is
+ * the single choke-point through which all our own console and log output
+ * passes for validation.
+ */
+void
+PrintLineUTF8(FILE *f, std::string_view line) noexcept;
 
 /**
  * @return the number of the sequence beginning with the given

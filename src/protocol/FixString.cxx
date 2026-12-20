@@ -7,66 +7,7 @@
 #include "util/StringVerify.hxx"
 #include "util/UTF8.hxx"
 
-#include <cassert>
-
 #include <stdlib.h>
-
-[[gnu::pure]]
-static const char *
-FindInvalidUTF8(const char *p, const char *const end) noexcept
-{
-	while (p < end) {
-		const size_t s = SequenceLengthUTF8(*p);
-		if (p + s > end)
-			/* partial sequence at end of string */
-			return p;
-
-		/* now call the other SequenceLengthUTF8() overload
-		   which also validates the continuations */
-		const size_t t = SequenceLengthUTF8(p);
-		if (t == 0)
-			return p;
-		assert(s == t);
-
-		p += s;
-	}
-
-	return nullptr;
-}
-
-/**
- * Replace invalid sequences with the question mark.
- */
-static AllocatedArray<char>
-patch_utf8(std::string_view src, const char *_invalid) noexcept
-{
-	/* duplicate the string, and replace invalid bytes in that
-	   buffer */
-	AllocatedArray<char> dest{src};
-	char *const end = dest.data() + src.size();
-
-	char *invalid = dest.data() + (_invalid - src.data());
-	do {
-		*invalid = '?';
-
-		const char *__invalid = FindInvalidUTF8(invalid + 1, end);
-		invalid = const_cast<char *>(__invalid);
-	} while (invalid != nullptr);
-
-	return dest;
-}
-
-static AllocatedArray<char>
-fix_utf8(std::string_view p) noexcept
-{
-	/* check if the string is already valid UTF-8 */
-	const char *invalid = FindInvalidUTF8(p.data(), p.data() + p.size());
-	if (invalid == nullptr)
-		return nullptr;
-
-	/* no, broken - patch invalid sequences */
-	return patch_utf8(p, invalid);
-}
 
 [[gnu::pure]]
 static const char *
@@ -115,7 +56,7 @@ FixStringUTF8(std::string_view p) noexcept
 		/* optimistic optimization for the common case */
 		return nullptr;
 
-	auto utf8 = fix_utf8(p);
+	auto utf8 = RepairInvalidUTF8(p);
 	if (utf8 != nullptr)
 		p = {utf8.data(), utf8.size()};
 

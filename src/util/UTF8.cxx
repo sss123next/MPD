@@ -6,7 +6,10 @@
 #include "Compiler.h"
 
 #include <algorithm>
+#include <cassert>
 #include <cstdint>
+
+#include <fmt/core.h>
 
 /**
  * Is this a leading byte that is followed by 1 continuation byte?
@@ -181,6 +184,63 @@ ValidateUTF8(std::string_view s) noexcept
 	}
 
 	return true;
+}
+
+/**
+ * Return a pointer to the first byte which does not begin a valid UTF-8
+ * sequence, or nullptr if the whole string is valid.
+ */
+[[gnu::pure]] static const char *
+FindInvalidUTF8(const char *p, const char *const end) noexcept
+{
+	while (p < end) {
+		const size_t s = SequenceLengthUTF8(*p);
+		if (p + s > end)
+			/* partial sequence at end of string */
+			return p;
+
+		/* now call the other SequenceLengthUTF8() overload
+		   which also validates the continuations */
+		const size_t t = SequenceLengthUTF8(p);
+		if (t == 0)
+			return p;
+		assert(s == t);
+
+		p += s;
+	}
+
+	return nullptr;
+}
+
+AllocatedArray<char>
+RepairInvalidUTF8(std::string_view s) noexcept
+{
+	const char *const invalid = FindInvalidUTF8(s.data(), s.data() + s.size());
+	if (invalid == nullptr)
+		return nullptr;
+
+	/* duplicate the string, and replace invalid bytes in that buffer */
+	AllocatedArray<char> dest{s};
+	char *const end = dest.data() + s.size();
+
+	char *p = dest.data() + (invalid - s.data());
+	do {
+		*p = '?';
+
+		p = const_cast<char *>(FindInvalidUTF8(p + 1, end));
+	} while (p != nullptr);
+
+	return dest;
+}
+
+void
+PrintLineUTF8(FILE *f, std::string_view line) noexcept
+{
+	const auto fixed = RepairInvalidUTF8(line);
+	if (fixed != nullptr)
+		line = {fixed.data(), fixed.size()};
+
+	fmt::print(f, "{}\n", line);
 }
 
 std::size_t

@@ -929,6 +929,7 @@ endif()
 add_executable(test-output doctest_main.cxx
   ../src/output/Domain.cxx
   ../src/ReplayGainMode.cxx
+  ../src/config/ReplayGainConfig.cxx
   ../src/output/Filtered.cxx
   ../src/output/Init.cxx
   output/TestFilteredOutput.cxx

@@ -6,6 +6,7 @@
 #include "lib/fmt/Unsafe.hxx"
 #include "util/Domain.hxx"
 #include "util/StringStrip.hxx"
+#include "util/UTF8.hxx"
 #include "Version.h"
 #include "config.h"
 
@@ -153,10 +154,13 @@ LogFinishSysLog() noexcept
 static void
 FileLog(const Domain &domain, std::string_view message) noexcept
 {
-	fmt::print(stderr, "{}{}: {}\n",
-		   enable_timestamp ? log_date() : ""sv,
-		   domain.GetName(),
-		   StripRight(message));
+	message = StripRight(message);
+
+	PrintLineUTF8(stderr,
+		      fmt::format("{}{}: {}",
+				  enable_timestamp ? log_date() : ""sv,
+				  domain.GetName(),
+				  message));
 
 #ifdef _WIN32
 	/* force-flush the log file, because setvbuf() does not seem

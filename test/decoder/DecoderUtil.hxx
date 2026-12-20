@@ -5,7 +5,6 @@
 
 #include "decoder/Client.hxx"
 #include "decoder/DecoderPlugin.hxx"
-#include "config/Block.hxx"
 #include "pcm/AudioFormat.hxx"
 #include "tag/MixRampInfo.hxx"
 #include "tag/ReplayGainInfo.hxx"
@@ -31,7 +30,7 @@ class ScopeDecoderPluginInit {
 
 public:
 	explicit ScopeDecoderPluginInit(const DecoderPlugin &_plugin,
-					const ConfigBlock &block=ConfigBlock{})
+					const BlockView &block=BlockView{})
 		:plugin(_plugin), initialized(plugin.Init(block)) {}
 
 	~ScopeDecoderPluginInit() noexcept {

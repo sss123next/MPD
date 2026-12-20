@@ -20,6 +20,7 @@
 #include "output/Defaults.hxx"
 #include "output/Filtered.hxx"
 #include "config/Block.hxx"
+#include "config/Registry.hxx"
 #include "config/ReplayGainConfig.hxx"
 #include "event/Loop.hxx"
 #include "filter/Filter.hxx"
@@ -42,6 +43,24 @@
 
 namespace {
 
+/**
+ * Wrap a ConfigBlock into a BlockView for the "audio_output" block
+ * type.  Uses the global ConfigRegistry which is populated by the
+ * static ConfigRegistryInit constructor in Registry.cxx.
+ *
+ * If the ConfigBlock is null (default-constructed, line < 0), returns
+ * a default-constructed BlockView whose IsDefined() returns false,
+ * matching the original ConfigBlock::IsNull() semantics.
+ */
+[[gnu::pure]]
+static BlockView
+MakeOutputBlockView(const ConfigBlock &block) noexcept
+{
+	if (block.IsNull())
+		return {};
+	return ConfigRegistry::Instance().MakeBlockView("audio_output", block);
+}
+
 constexpr AudioFormat PCM{44100, SampleFormat::S16, 2};
 constexpr AudioFormat DSD{44100, SampleFormat::DSD, 2};
 constexpr AudioFormat FLOAT_PCM{44100, SampleFormat::FLOAT, 2};
@@ -62,8 +81,9 @@ std::unique_ptr<FilteredAudioOutput>
 NewOutput(std::unique_ptr<FakeOutput> fake, const ConfigBlock &block,
 	  const AudioOutputDefaults &defaults)
 {
+	const auto bv = MakeOutputBlockView(block);
 	return std::make_unique<FilteredAudioOutput>("fake",
-		UpcastOutput(std::move(fake)), block, defaults, nullptr);
+		UpcastOutput(std::move(fake)), bv, defaults, nullptr);
 }
 
 } // namespace
@@ -188,7 +208,7 @@ TEST_CASE("FilteredAudioOutput mixer type")
 
 		auto ao = NewOutput(std::make_unique<FakeOutput>(), block,
 				    defaults);
-		ao->Setup(event_loop, replay_gain, nullptr, block, defaults);
+		ao->Setup(event_loop, replay_gain, nullptr, MakeOutputBlockView(block), defaults);
 
 		INFO("mixer_type="
 			<< (c.block_type != nullptr ? c.block_type : "(unset)")
@@ -221,7 +241,7 @@ TEST_CASE("FilteredAudioOutput software mixer volume")
 	defaults.mixer_type = MixerType::SOFTWARE;
 
 	auto ao = NewOutput(std::make_unique<FakeOutput>(), block, defaults);
-	ao->Setup(event_loop, replay_gain, nullptr, block, defaults);
+	ao->Setup(event_loop, replay_gain, nullptr, MakeOutputBlockView(block), defaults);
 	REQUIRE(ao->mixer != nullptr);
 	REQUIRE(ao->mixer->IsPlugin(software_mixer_plugin));
 
@@ -356,7 +376,7 @@ TEST_CASE("FilteredAudioOutput replay gain handler")
 
 		auto ao = NewOutput(std::make_unique<FakeOutput>(), block,
 				    defaults);
-		ao->Setup(event_loop, replay_gain, nullptr, block, defaults);
+		ao->Setup(event_loop, replay_gain, nullptr, MakeOutputBlockView(block), defaults);
 
 		INFO("replay_gain_handler="
 			<< (c.handler != nullptr ? c.handler : "(unset)"));
@@ -386,7 +406,7 @@ TEST_CASE("FilteredAudioOutput replay gain handler")
 		auto ao = NewOutput(std::make_unique<FakeOutput>(), block,
 				    defaults);
 		CHECK_THROWS_WITH(ao->Setup(event_loop, replay_gain, nullptr,
-					    block, defaults),
+					    MakeOutputBlockView(block), defaults),
 			"Invalid \"replay_gain_handler\" value");
 	}
 }
@@ -411,7 +431,7 @@ TEST_CASE("FilteredAudioOutput needs a full audio format")
 		CHECK(ao->output->GetNeedFullyDefinedAudioFormat());
 		CHECK(!ao->config_audio_format.IsFullyDefined());
 		CHECK_THROWS_WITH(ao->Setup(event_loop, replay_gain, nullptr,
-					    block, defaults),
+					    MakeOutputBlockView(block), defaults),
 			"Need full audio format specification");
 	}
 
@@ -424,7 +444,7 @@ TEST_CASE("FilteredAudioOutput needs a full audio format")
 		auto ao = NewOutput(
 			std::make_unique<FakeOutput>(FakeOutput::NEED_FULL),
 			block, defaults);
-		ao->Setup(event_loop, replay_gain, nullptr, block, defaults);
+		ao->Setup(event_loop, replay_gain, nullptr, MakeOutputBlockView(block), defaults);
 		CHECK(ao->config_audio_format.IsFullyDefined());
 		CHECK(ao->prepared_filter != nullptr);
 	}
@@ -442,7 +462,7 @@ TEST_CASE("FilteredAudioOutput needs a full audio format")
 		auto ao = NewOutput(std::make_unique<FakeOutput>(), block,
 				    defaults);
 		CHECK_THROWS_WITH(ao->Setup(event_loop, replay_gain, nullptr,
-					    block, defaults),
+					    MakeOutputBlockView(block), defaults),
 			"Unrecognized mixer type");
 	}
 }
@@ -460,7 +480,7 @@ TEST_CASE("FilteredAudioOutput open and close")
 		block.AddBlockParam("name", name);
 		block.AddBlockParam("mixer_type", "none");
 		auto ao = NewOutput(std::move(fake), block, defaults);
-		ao->Setup(event_loop, replay_gain, nullptr, block, defaults);
+		ao->Setup(event_loop, replay_gain, nullptr, MakeOutputBlockView(block), defaults);
 		return std::tuple{std::move(block), std::move(ao)};
 	};
 
@@ -599,7 +619,7 @@ TEST_CASE("FilteredAudioOutput pause")
 		device->pause_result = hardware;
 
 		auto ao = NewOutput(std::move(fake), block, defaults);
-		ao->Setup(event_loop, replay_gain, nullptr, block, defaults);
+		ao->Setup(event_loop, replay_gain, nullptr, MakeOutputBlockView(block), defaults);
 
 		INFO("hardware_pause=" << hardware);
 
@@ -634,7 +654,7 @@ TEST_CASE("FilteredAudioOutput enable disable and play")
 	device->enable_throws = true;
 
 	auto ao = NewOutput(std::move(fake), block, defaults);
-	ao->Setup(event_loop, replay_gain, nullptr, block, defaults);
+	ao->Setup(event_loop, replay_gain, nullptr, MakeOutputBlockView(block), defaults);
 
 	CHECK(ao->SupportsEnableDisable());
 
@@ -694,7 +714,7 @@ TEST_CASE("FilteredAudioOutput mixer listener")
 	defaults.mixer_type = MixerType::SOFTWARE;
 
 	auto ao = NewOutput(std::make_unique<FakeOutput>(), block, defaults);
-	ao->Setup(event_loop, replay_gain, nullptr, block, defaults);
+	ao->Setup(event_loop, replay_gain, nullptr, MakeOutputBlockView(block), defaults);
 	REQUIRE(ao->mixer != nullptr);
 
 	/* The mixer's own listener is the output itself, which forwards to
@@ -723,7 +743,8 @@ TEST_CASE("FilteredAudioOutput mixer listener")
 	const ConfigBlock null_block = OutputBlock("N", "null");
 	auto null_ao = NewOutput(std::make_unique<FakeOutput>(), null_block,
 				 defaults);
-	null_ao->Setup(event_loop, replay_gain, nullptr, null_block, defaults);
+	null_ao->Setup(event_loop, replay_gain, nullptr,
+		       MakeOutputBlockView(null_block), defaults);
 	REQUIRE(null_ao->mixer != nullptr);
 	REQUIRE(null_ao->mixer->IsPlugin(null_mixer_plugin));
 	null_ao->OpenSoftwareMixer();

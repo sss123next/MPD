@@ -3,21 +3,22 @@
 // author: Max Kellermann <max.kellermann@ionos.com>
 
 #include "PrintException.hxx"
+#include "UTF8.hxx"
 
 #include <fmt/core.h>
 
 void
 PrintException(const std::exception &e) noexcept
 {
-	fmt::print(stderr, "{}\n", e.what());
+	PrintLineUTF8(stderr, e.what());
 	try {
 		std::rethrow_if_nested(e);
 	} catch (const std::exception &nested) {
 		PrintException(nested);
 	} catch (const char *s) {
-		fmt::print(stderr, "{}\n", s);
+		PrintLineUTF8(stderr, s);
 	} catch (...) {
-		fmt::print(stderr, "Unrecognized nested exception\n");
+		PrintLineUTF8(stderr, "Unrecognized nested exception");
 	}
 }
 
@@ -29,8 +30,8 @@ PrintException(const std::exception_ptr &ep) noexcept
 	} catch (const std::exception &e) {
 		PrintException(e);
 	} catch (const char *s) {
-		fmt::print(stderr, "{}\n", s);
+		PrintLineUTF8(stderr, s);
 	} catch (...) {
-		fmt::print(stderr, "Unrecognized exception\n");
+		PrintLineUTF8(stderr, "Unrecognized exception");
 	}
 }

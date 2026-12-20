@@ -19,6 +19,7 @@
 #include "output/Registry.hxx"
 #include "output/plugins/NullOutputPlugin.hxx"
 #include "config/Block.hxx"
+#include "config/Registry.hxx"
 #include "config/ReplayGainConfig.hxx"
 #include "event/Loop.hxx"
 #include "filter/Filter.hxx"
@@ -31,6 +32,28 @@
 #include <cstddef>
 #include <string>
 #include <string_view>
+
+namespace {
+
+/**
+ * Wrap a ConfigBlock into a BlockView for the "audio_output" block
+ * type.  Uses the global ConfigRegistry which is populated by the
+ * static ConfigRegistryInit constructor in Registry.cxx.
+ *
+ * If the ConfigBlock is null (default-constructed, line < 0), returns
+ * a default-constructed BlockView whose IsDefined() returns false,
+ * matching the original ConfigBlock::IsNull() semantics.
+ */
+[[gnu::pure]]
+static BlockView
+MakeOutputBlockView(const ConfigBlock &block) noexcept
+{
+	if (block.IsNull())
+		return {};
+	return ConfigRegistry::Instance().MakeBlockView("audio_output", block);
+}
+
+} // namespace
 
 TEST_CASE("audio output registry")
 {
@@ -96,7 +119,8 @@ TEST_CASE("audio_output_new without configuration")
 	CHECK(null_block.IsNull());
 
 	CHECK_THROWS_WITH(audio_output_new(event_loop, event_loop, replay_gain,
-					   null_block, defaults, nullptr),
+					   MakeOutputBlockView(null_block),
+					   defaults, nullptr),
 		"Unable to detect an audio device");
 }
 
@@ -107,9 +131,10 @@ TEST_CASE("audio_output_new configuration errors")
 	const AudioOutputDefaults defaults;
 
 	auto attempt = [&](const ConfigBlock &block) {
+		const auto bv = MakeOutputBlockView(block);
 		return CaptureException([&]{
 			audio_output_new(event_loop, event_loop, replay_gain,
-					 block, defaults, nullptr);
+					 bv, defaults, nullptr);
 		});
 	};
 
@@ -182,7 +207,8 @@ TEST_CASE("audio_output_new with the null plugin")
 	block.AddBlockParam("format", "48000:16:2");
 	block.AddBlockParam("mixer_type", "none");
 
-	auto ao = audio_output_new(event_loop, event_loop, replay_gain, block,
+	const auto bv = MakeOutputBlockView(block);
+	auto ao = audio_output_new(event_loop, event_loop, replay_gain, bv,
 				   defaults, nullptr);
 	REQUIRE(ao != nullptr);
 
@@ -245,7 +271,8 @@ TEST_CASE("audio_output_new with a partial format")
 	block.AddBlockParam("format", "44100:*:*");
 	block.AddBlockParam("mixer_type", "none");
 
-	auto ao = audio_output_new(event_loop, event_loop, replay_gain, block,
+	const auto bv = MakeOutputBlockView(block);
+	auto ao = audio_output_new(event_loop, event_loop, replay_gain, bv,
 				   defaults, nullptr);
 	REQUIRE(ao != nullptr);
 
