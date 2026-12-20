@@ -91,6 +91,11 @@ jobs:
             mingw-w64-${{ matrix.toolchain }}-libao
             mingw-w64-${{ matrix.toolchain }}-libmpcdec
             mingw-w64-${{ matrix.toolchain }}-libgme
+            mingw-w64-${{ matrix.toolchain }}-bzip2
+            mingw-w64-${{ matrix.toolchain }}-libmikmod
+            mingw-w64-${{ matrix.toolchain }}-libmodplug
+            mingw-w64-${{ matrix.toolchain }}-libsidplayfp
+            mingw-w64-${{ matrix.toolchain }}-libiso9660
 
       - name: Configure
         run: |
@@ -107,7 +112,44 @@ jobs:
             -DENABLE_PIPEWIRE=OFF \
             -DENABLE_UDISKS=OFF \
             -DENABLE_SYSTEMD_DAEMON=OFF \
-            -DENABLE_UPNP=OFF
+            -DENABLE_UPNP=OFF \
+            -DENABLE_FLAC=ON \
+            -DENABLE_FAAD=ON \
+            -DENABLE_FFMPEG=ON \
+            -DENABLE_FLUIDSYNTH=ON \
+            -DENABLE_GME=ON \
+            -DENABLE_MAD=ON \
+            -DENABLE_MPG123=ON \
+            -DENABLE_OPENMPT=ON \
+            -DENABLE_OPUS=ON \
+            -DENABLE_SNDFILE=ON \
+            -DENABLE_VORBIS_DECODER=ON \
+            -DENABLE_WAVPACK=ON \
+            -DENABLE_MPCDEC=ON \
+            -DENABLE_MODPLUG=ON \
+            -DENABLE_MIKMOD=ON \
+            -DENABLE_SIDPLAY=ON \
+            -DENABLE_LAME=ON \
+            -DENABLE_TWOLAME=ON \
+            -DENABLE_SHINE=ON \
+            -DENABLE_VORBISENC=ON \
+            -DENABLE_SHOUT=ON \
+            -DENABLE_AO=ON \
+            -DENABLE_EXPAT=ON \
+            -DENABLE_ICU=ON \
+            -DENABLE_SQLITE=ON \
+            -DENABLE_CURL=ON \
+            -DENABLE_NFS=ON \
+            -DENABLE_ZZIP=ON \
+            -DENABLE_ID3TAG=ON \
+            -DENABLE_CHROMAPRINT=ON \
+            -DENABLE_NLOHMANN_JSON=ON \
+            -DENABLE_PCRE=ON \
+            -DENABLE_ZLIB=ON \
+            -DENABLE_LIBSAMPLERATE=ON \
+            -DENABLE_SOXR=ON \
+            -DENABLE_BZIP2=ON \
+            -DENABLE_ISO9660=ON
 
       - name: Build
         run: ninja -C build

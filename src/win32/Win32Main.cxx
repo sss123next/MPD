@@ -189,6 +189,7 @@ int win32_main(int argc, char *argv[])
 		/* running as console app */
 		SetConsoleTitle(_T("Music Player Daemon"));
 		SetConsoleCtrlHandler(console_handler, TRUE);
+		SetConsoleOutputCP(CP_UTF8);
 		return mpd_main(argc, argv);
 	}
 
