@@ -1,11 +1,13 @@
 if(ENABLE_NFS)
   add_library(nfs STATIC
-    NfsConnection.cxx
-    NfsFileReader.cxx
-    NfsLease.cxx
-    NfsStorage.cxx
-    Glue.cxx
+    Base.cxx
+    Blocking.cxx
+    Connection.cxx
+    Context.cxx
     Error.cxx
+    FileReader.cxx
+    Glue.cxx
+    Manager.cxx
   )
   target_include_directories(nfs PUBLIC ${INC_BASE} ${INC_BUILD})
   target_link_libraries(nfs PUBLIC ${NFS_LIBRARIES})
