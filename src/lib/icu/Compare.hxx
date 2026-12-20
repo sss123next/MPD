@@ -4,6 +4,8 @@
 #ifndef MPD_ICU_COMPARE_HXX
 #define MPD_ICU_COMPARE_HXX
 
+#include "lib/icu/Features.h" // for HAVE_ICU
+
 #include "util/AllocatedString.hxx"
 
 #include <string_view>
@@ -18,9 +20,10 @@
  * configurations, it can prepare a case-folded version of the needle.
  */
 class IcuCompare {
-#ifdef _WIN32
-	/* Windows API functions work with wchar_t strings, so let's
-	   cache the MultiByteToWideChar() result for performance */
+#if defined(_WIN32) && !defined(HAVE_ICU)
+	/* Without ICU, the Windows API functions work with wchar_t
+	   strings, so let's cache the MultiByteToWideChar() result for
+	   performance; with ICU, we use normal UTF-8 char strings */
 	using AllocatedString = BasicAllocatedString<wchar_t>;
 #endif
 
