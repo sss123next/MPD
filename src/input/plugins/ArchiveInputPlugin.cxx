@@ -33,16 +33,22 @@ OpenArchiveInputStream(Path path, Mutex &mutex)
 		return nullptr;
 	}
 
-	const char *suffix = l.archive.GetExtension();
+	const auto *suffix = l.archive.GetExtension();
 	if (suffix == nullptr)
 		return nullptr;
 
+	// AllocatedPath stores the native FS charset (wchar_t on Windows);
+	// plugin registration works with UTF-8 char strings.
+	const std::string suffix_utf8(Path::FromFS(suffix).ToUTF8());
+
 	//check which archive plugin to use (by ext)
-	arplug = archive_plugin_from_suffix(suffix);
+	arplug = archive_plugin_from_suffix(suffix_utf8.c_str());
 	if (!arplug) {
 		return nullptr;
 	}
 
+	const std::string inside_utf8(l.inside.ToUTF8());
+
 	return archive_file_open(arplug, l.archive)
-		->OpenStream(l.inside.c_str(), mutex);
+		->OpenStream(inside_utf8.c_str(), mutex);
 }
